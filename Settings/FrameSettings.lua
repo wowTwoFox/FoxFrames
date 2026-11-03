@@ -44,7 +44,7 @@ local function CreatePlayerElementSettings(category, options)
     local function CreateCustomizeControl(section, label, controlName)
         local key = "customize" .. section
         if opts.isRaid then
-            SettingsCommon:CreateDropdown(category, {
+            local element = SettingsCommon:CreateDropdown(category, {
                 path = path .. "." .. key .. "Type",
                 name = controlName,
                 values = {
@@ -62,10 +62,13 @@ local function CreatePlayerElementSettings(category, options)
                 prefix = prefix,
                 desc = "Same as Party uses the Party " .. label .. " settings. Custom uses the settings below. Blizzard Default leaves it untouched.",
             })
+            return element, function()
+                return DB.storage:GetOptionAtPath(path .. "." .. key .. "Type", DB.RAID_FRAME_OVERRIDE_TYPES) == "ENABLED"
+            end
         else
             local booleanPath = path .. "." .. key
             local defaultCustom = DB.storage:GetDefaultAtPath(booleanPath) == true
-            SettingsCommon:CreateDropdown(category, {
+            local element = SettingsCommon:CreateDropdown(category, {
                 key = booleanPath,
                 name = controlName,
                 default = defaultCustom and "CUSTOM" or "DEFAULT",
@@ -85,6 +88,9 @@ local function CreatePlayerElementSettings(category, options)
                 prefix = prefix,
                 desc = "Custom uses the settings below. Blizzard Default leaves the " .. label .. " untouched.",
             })
+            return element, function()
+                return DB.storage:GetBooleanAtPath(booleanPath) == true
+            end
         end
     end
 
@@ -94,10 +100,12 @@ local function CreatePlayerElementSettings(category, options)
         name = title .. ": Text",
     })
 
-    CreateCustomizeControl("Text", "text style", "Text Style")
+    local textElement, textIsCustom = CreateCustomizeControl("Text", "text style", "Text Style")
 
     SettingsCommon:AddTextSettings(category, {
         path = path .. ".text",
+        parent = textElement,
+        parentCheck = textIsCustom,
         prefix = prefix,
         onChanged = function(settingKey)
             onChanged(settingKey)
@@ -108,10 +116,12 @@ local function CreatePlayerElementSettings(category, options)
         name = title .. ": Placement",
     })
 
-    CreateCustomizeControl("Frame", "placement", "Placement")
+    local frameElement, frameIsCustom = CreateCustomizeControl("Frame", "placement", "Placement")
 
     SettingsCommon:AddFrameSettings(category, {
         path = path .. ".frame",
+        parent = frameElement,
+        parentCheck = frameIsCustom,
         prefix = prefix,
         onChanged = function(settingKey)
             onChanged(settingKey)

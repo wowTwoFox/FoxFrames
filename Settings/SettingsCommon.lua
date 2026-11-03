@@ -134,7 +134,7 @@ function SettingsCommon:AddFrameSettings(category, options)
     local defaultPositionOffset = Utils:ClampInteger(defaults.positionOffset, -40, 40, 0)
     local defaultAlignOffset = Utils:ClampInteger(defaults.alignOffset, -40, 40, 0)
 
-    local positionElement = self:CreateDropdown(category, {
+    self:CreateDropdown(category, {
         path = path .. ".position",
         name = "Position",
         default = defaultPosition,
@@ -148,6 +148,8 @@ function SettingsCommon:AddFrameSettings(category, options)
         end,
         desc = "Inside places the element within the frame. Outside places it next to the frame.",
         prefix = prefix,
+        parent = opts.parent,
+        parentCheck = opts.parentCheck,
     })
 
     self:CreateSlider(category, {
@@ -167,13 +169,11 @@ function SettingsCommon:AddFrameSettings(category, options)
         end,
         desc = "Gap between the element and the frame edge. Positive moves further inside for Inside positions and further out for Outside ones. For Inside: Center, positive moves down.",
         prefix = prefix,
-        parent = positionElement,
-        parentCheck = function()
-            return true
-        end,
+        parent = opts.parent,
+        parentCheck = opts.parentCheck,
     })
 
-    local alignElement = self:CreateDropdown(category, {
+    self:CreateDropdown(category, {
         path = path .. ".align",
         name = "Align",
         default = defaultAlign,
@@ -187,6 +187,8 @@ function SettingsCommon:AddFrameSettings(category, options)
         end,
         desc = "Which edge to line up with along the chosen position. Use left, center or right for Inside, Above and Below. Use top, middle or bottom for Left and Right of the frame.",
         prefix = prefix,
+        parent = opts.parent,
+        parentCheck = opts.parentCheck,
     })
 
     self:CreateSlider(category, {
@@ -206,10 +208,8 @@ function SettingsCommon:AddFrameSettings(category, options)
         end,
         desc = "Slides the element along the aligned edge. Positive moves away from the edge chosen in Align. When centered, positive moves right (or up beside the frame).",
         prefix = prefix,
-        parent = alignElement,
-        parentCheck = function()
-            return true
-        end,
+        parent = opts.parent,
+        parentCheck = opts.parentCheck,
     })
 
     self:CreateDropdown(category, {
@@ -225,6 +225,8 @@ function SettingsCommon:AddFrameSettings(category, options)
         end,
         desc = "Advanced: place this element relative to the whole unit frame or only the health bar.",
         prefix = prefix,
+        parent = opts.parent,
+        parentCheck = opts.parentCheck,
     })
 end
 
@@ -281,6 +283,8 @@ function SettingsCommon:AddTextSettings(category, options)
         end,
         desc = "Adjust the text size on frames.",
         prefix = prefix,
+        parent = opts.parent,
+        parentCheck = opts.parentCheck,
     })
 
     self:CreateSlider(category, {
@@ -303,6 +307,8 @@ function SettingsCommon:AddTextSettings(category, options)
         end,
         desc = "Adjust opacity for text on frames.",
         prefix = prefix,
+        parent = opts.parent,
+        parentCheck = opts.parentCheck,
     })
 
     local useClassColorsElement = self:CreateCheckbox(category, {
@@ -310,6 +316,8 @@ function SettingsCommon:AddTextSettings(category, options)
         name = "Use Class Colors",
         desc = "Use class colors instead of the configured static text color.",
         prefix = prefix,
+        parent = opts.parent,
+        parentCheck = opts.parentCheck,
         onChanged = function()
             OnChanged("useClassColors")
         end,
@@ -336,6 +344,9 @@ function SettingsCommon:AddTextSettings(category, options)
         ,
         parent = useClassColorsElement,
         parentCheck = function()
+            if opts.parentCheck and not opts.parentCheck() then
+                return false
+            end
             return GetValue("useClassColors") ~= true
         end,
         minHeight = 36,
