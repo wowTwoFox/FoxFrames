@@ -4,6 +4,7 @@ local FF = assert(FoxFrames, "FoxFrames: global FoxFrames missing (load order is
 
 local Utils = addon.Utils
 local Blizzard = addon.Blizzard
+local DB = addon.DB
 
 -- Experimental, off by default (/ff auracontainer on). Shows buffs with Blizzard's AuraContainer widget
 -- (CustomAuraContainerTemplate): we only declare a group (filter, count, layout) and style each button
@@ -13,7 +14,8 @@ local GROUP_KEY = "buffs"
 local DEFAULT_FILTER = "HELPFUL|RAID_IN_COMBAT"
 local DEFAULT_MAX = 6
 local MAX_LIMIT = 12
-local DEFAULT_ICON_SIZE = 22
+-- Final icon size is the base icon size times the scale, like Edit Mode's Buff Icon Size (11 px at 200% is 22 px).
+local DEFAULT_ICON_SCALE = 200
 local ICON_SPACING = 2
 -- Blizzard's private aura buffs sit at absolute frame level 125 (debuffs 175, dispel overlay 200),
 -- so ours go just above the buffs and stay below their debuffs.
@@ -56,6 +58,8 @@ local function GetFilter()
 end
 
 local NATIVE_AURA_SIZE = 11
+-- Blizzard's party and raid frames always show up to 6 buffs.
+local BLIZZARD_MAX_BUFFS = 6
 
 -- Blizzard draws buffs at 11 px times the Edit Mode "Buff Icon Size" percentage (clamped to 50-200%).
 -- Read once per call from Edit Mode's own setting store, never written.
@@ -88,20 +92,11 @@ local function GetIconSize()
             return size
         end
     end
-    local value = profile and tonumber(profile.auraContainerIconSize)
-    return value and math.max(10, math.min(64, value)) or DEFAULT_ICON_SIZE
+    local base = profile and tonumber(profile.auraContainerIconSize) or NATIVE_AURA_SIZE
+    local percent = profile and tonumber(profile.auraContainerIconScale) or DEFAULT_ICON_SCALE
+    return math.max(4, math.min(64, base)) * math.max(50, math.min(200, percent)) / 100
 end
 
-local ANCHOR_POINTS = {
-    TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true,
-    RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true,
-}
-
-local function GetScale()
-    local profile = GetProfile()
-    local value = profile and tonumber(profile.auraContainerScale)
-    return value and math.max(0.5, math.min(3, value)) or 1
-end
 
 -- The container is anchored by the same point on itself and on the frame, so it sits inside the frame
 -- and grows away from that edge.
@@ -127,28 +122,27 @@ local function GetEditModeAnchor(frame)
     return "BOTTOMRIGHT", -2, 1
 end
 
+-- Returns the container point, the frame point, the frame to attach to and the offsets.
 local function GetAnchor(frame)
     local profile = GetProfile()
     if profile and profile.auraContainerMatchEditMode == true then
         local point, x, y = GetEditModeAnchor(frame)
         if point then
-            return point, x, y
+            return point, point, frame.healthBar or frame, x, y
         end
     end
-    local saved = profile and profile.auraContainerAnchor
-    if type(saved) ~= "table" then
-        saved = {}
+    local point, relativePoint, target, x, y = DB:GetBuffAnchors()
+    local anchorTo = frame
+    if target == DB.FRAME_ANCHOR_TARGETS.HEALTHBAR and frame.healthBar then
+        anchorTo = frame.healthBar
     end
-    local point = type(saved.point) == "string" and ANCHOR_POINTS[saved.point] and saved.point or "BOTTOMLEFT"
-    return point, tonumber(saved.x) or 2, tonumber(saved.y) or 2
+    return point, relativePoint, anchorTo, x, y
 end
 
 local function ApplyContainerPlacement(container, frame)
-    local point, x, y = GetAnchor(frame)
+    local point, relativePoint, anchorTo, x, y = GetAnchor(frame)
     container:ClearAllPoints()
-    local anchorTo = frame.healthBar or frame
-    container:SetPoint(point, anchorTo, point, x, y)
-    container:SetScale(GetScale())
+    container:SetPoint(point, anchorTo, relativePoint, x, y)
 end
 
 -- Blizzard's own buff grid has no gaps between icons, so matching Edit Mode forces 0.
@@ -172,6 +166,9 @@ end
 
 local function GetMax()
     local profile = GetProfile()
+    if profile and profile.auraContainerMatchEditMode == true then
+        return BLIZZARD_MAX_BUFFS
+    end
     local value = profile and tonumber(profile.auraContainerMax)
     if not value then
         return DEFAULT_MAX
@@ -179,7 +176,7 @@ local function GetMax()
     return math.max(1, math.min(MAX_LIMIT, math.floor(value)))
 end
 
--- Glow look, tweakable in game with /ff auracontainer glow ... (applies to buttons created after a /reload).
+-- Glow look, tweakable in game with /ff auracontainer glow ....
 -- Size is the ring's scale relative to the icon for "ring", and the line thickness in pixels for "border".
 local GLOW_DEFAULTS = { style = "ring", color = { 1, 0.15, 0.1 }, alpha = 1, pulse = 0.7, minAlpha = 0.35 }
 local GLOW_DEFAULT_SIZE = { ring = 1.7, border = 2 }
@@ -314,12 +311,13 @@ function FF:HandleAuraContainerGlowCommand(args)
             .. "pulse <seconds, 0 = steady>, min <0-1>, size <ring scale, or border pixels>, reset")
     end
 
+    self:RebuildAuraContainers()
     local config = GetGlowConfig()
-    self:Print(("  glow: style %s, color %.2f %.2f %.2f, alpha %.2f, pulse %.2fs, min %.2f, size %.2f (/reload to apply)"):format(
+    self:Print(("  glow: style %s, color %.2f %.2f %.2f, alpha %.2f, pulse %.2fs, min %.2f, size %.2f"):format(
         config.style, config.color[1], config.color[2], config.color[3], config.alpha, config.pulse, config.minAlpha, config.size))
 end
 
--- Swipe look, tweakable in game with /ff auracontainer swipe ... (applies after a /reload).
+-- Swipe look, tweakable in game with /ff auracontainer swipe ....
 local SWIPE_DEFAULTS = { show = true, edge = false, reverse = true, color = { 0, 0, 0 }, alpha = 0.6 }
 
 local function GetSwipeConfig()
@@ -372,8 +370,9 @@ function FF:HandleAuraContainerSwipeCommand(args)
         self:Print("Usage: swipe on|off, edge on|off, reverse on|off, alpha <0-1>, color <RRGGBB>, reset")
     end
 
+    self:RebuildAuraContainers()
     local config = GetSwipeConfig()
-    self:Print(("  swipe: %s, edge %s, reverse %s, color %.2f %.2f %.2f, alpha %.2f (/reload to apply)"):format(
+    self:Print(("  swipe: %s, edge %s, reverse %s, color %.2f %.2f %.2f, alpha %.2f"):format(
         config.show and "on" or "off", config.edge and "on" or "off", config.reverse and "on" or "off",
         config.color[1], config.color[2], config.color[3], config.alpha))
 end
@@ -478,6 +477,29 @@ local function ForEachContainer(fn)
     end
 end
 
+-- Blizzard builds a container's buttons once, so look changes (size, glow, swipe, timer) need fresh
+-- containers. The old ones are disabled and hidden; the API can't destroy them. Debounced for slider drags.
+local rebuildPending = false
+
+function FF:RebuildAuraContainers()
+    if rebuildPending then
+        return
+    end
+    rebuildPending = true
+    C_Timer.After(0.25, function()
+        rebuildPending = false
+        for _, frame in ipairs(Blizzard:GetFrames()) do
+            local old = frame._ffAuraContainerWidget
+            if old then
+                Run("enable", old.SetEnabled, old, false)
+                old:Hide()
+                frame._ffAuraContainerWidget = nil
+            end
+            FF:UpdateAuraContainer(frame)
+        end
+    end)
+end
+
 function FF:SetAuraContainerEnabled(enabled)
     local profile = GetProfile()
     if not profile then
@@ -499,24 +521,33 @@ function FF:GetAuraContainerShowTimer()
     return profile ~= nil and profile.auraContainerTimer == true
 end
 
--- Applies to buttons created afterwards, so a /reload is needed for existing ones.
 function FF:SetAuraContainerShowTimer(show)
     local profile = GetProfile()
     if profile then
         profile.auraContainerTimer = show and true or nil
     end
+    self:RebuildAuraContainers()
 end
 
--- Applies to buttons created afterwards, so a /reload is needed.
+-- Base icon size in pixels, before the scale.
 function FF:SetAuraContainerIconSize(value)
     local profile = GetProfile()
     if profile then
         profile.auraContainerIconSize = tonumber(value)
     end
+    self:RebuildAuraContainers()
 end
 
--- Size applies to buttons created afterwards, so a /reload is needed (also after changing Edit Mode).
--- The anchor follows Edit Mode live and overrides anchor/offset while on.
+-- Percentage of Blizzard's base icon size, 50-200 like Edit Mode's Buff Icon Size.
+function FF:SetAuraContainerIconScale(value)
+    local profile = GetProfile()
+    if profile then
+        profile.auraContainerIconScale = tonumber(value)
+    end
+    self:RebuildAuraContainers()
+end
+
+-- Overrides size, spacing, anchor and offset while on. Rebuilds so the size is re-read from Edit Mode.
 function FF:SetAuraContainerMatchEditMode(enabled)
     local profile = GetProfile()
     if profile then
@@ -525,6 +556,14 @@ function FF:SetAuraContainerMatchEditMode(enabled)
     ForEachContainer(function(container, frame)
         Run("place", ApplyContainerPlacement, container, frame)
         Run("place", container.SetAuraGroupLayout, container, GROUP_KEY, GetLayoutOptions())
+        Run("group", container.SetAuraGroupMaxFrameCount, container, GROUP_KEY, GetMax())
+    end)
+    self:RebuildAuraContainers()
+end
+
+function FF:UpdateAuraContainerPlacement()
+    ForEachContainer(function(container, frame)
+        Run("place", ApplyContainerPlacement, container, frame)
     end)
 end
 
@@ -538,55 +577,7 @@ function FF:SetAuraContainerSpacing(value)
     end)
 end
 
-function FF:SetAuraContainerScale(value)
-    local profile = GetProfile()
-    if profile then
-        profile.auraContainerScale = tonumber(value)
-    end
-    ForEachContainer(function(container, frame)
-        Run("place", ApplyContainerPlacement, container, frame)
-    end)
-end
-
--- point and offsets are optional, so "anchor TOPRIGHT" keeps the current offsets and "offset 4 -2" keeps the point.
-function FF:SetAuraContainerAnchor(point, x, y)
-    local profile = GetProfile()
-    if not profile then
-        return
-    end
-    local currentPoint, currentX, currentY = GetAnchor()
-    profile.auraContainerAnchor = {
-        point = point or currentPoint,
-        x = tonumber(x) or currentX,
-        y = tonumber(y) or currentY,
-    }
-    ForEachContainer(function(container, frame)
-        Run("place", ApplyContainerPlacement, container, frame)
-    end)
-end
-
-function FF:HandleAuraContainerPlacementCommand(kind, args)
-    if kind == "scale" then
-        self:SetAuraContainerScale(args:match("^(%S+)"))
-    elseif kind == "anchor" then
-        local point, x, y = args:match("^(%a+)%s*(%-?[%d%.]*)%s*(%-?[%d%.]*)")
-        point = point and point:upper()
-        if not point or not ANCHOR_POINTS[point] then
-            self:Print("Anchor must be one of TOPLEFT TOP TOPRIGHT LEFT CENTER RIGHT BOTTOMLEFT BOTTOM BOTTOMRIGHT")
-            return
-        end
-        self:SetAuraContainerAnchor(point, x ~= "" and x or nil, y ~= "" and y or nil)
-    elseif kind == "offset" then
-        local x, y = args:match("^(%-?[%d%.]+)%s+(%-?[%d%.]+)")
-        if not x then
-            self:Print("Usage: /ff auracontainer offset <x> <y>")
-            return
-        end
-        self:SetAuraContainerAnchor(nil, x, y)
-    end
-end
-
--- Clears every aura container setting. Existing buttons keep their look until a /reload.
+-- Clears every aura container setting.
 function FF:ResetAuraContainer()
     local profile = GetProfile()
     if not profile then
@@ -596,13 +587,17 @@ function FF:ResetAuraContainer()
     profile.auraContainerFilter = nil
     profile.auraContainerMax = nil
     profile.auraContainerIconSize = nil
-    profile.auraContainerScale = nil
+    profile.auraContainerIconScale = nil
     profile.auraContainerSpacing = nil
     profile.auraContainerMatchEditMode = nil
-    profile.auraContainerAnchor = nil
     profile.auraContainerTimer = nil
     profile.auraContainerGlowConfig = nil
     profile.auraContainerSwipe = nil
+    DB:ResetBuffFrameSettings()
+    ForEachContainer(function(container, frame)
+        Run("place", ApplyContainerPlacement, container, frame)
+    end)
+    self:RebuildAuraContainers()
 end
 
 function FF:SetAuraContainerFilter(filter)
@@ -644,8 +639,7 @@ function FF:PrintAuraContainerStatus()
         self:GetAuraContainerMatchEditMode() and " (matches Edit Mode)" or "",
         self:GetAuraContainerShowTimer() and "shown" or "hidden",
         tostring(InCombatLockdown())))
-    local point, x, y = GetAnchor()
-    self:Print(("  scale %.2f, anchor %s %g %g, spacing %g"):format(GetScale(), point, x, y, GetSpacing()))
+    self:Print(("  spacing %g"):format(GetSpacing()))
     for _, step in ipairs(STEPS) do
         local record = results[step]
         local message = ("  %s: %d ok, %d failed"):format(step, record.ok, record.failed)
@@ -680,6 +674,85 @@ function FF:PrintAuraContainerSizes()
                 widget and ("%.2f"):format(widget:GetEffectiveScale()) or "none",
                 GetIconSize()))
         end
+    end
+end
+
+-- Settings page API. Reads return the stored value (not the Edit Mode override), so controls show what the user chose.
+local function RawNumber(key, default, min, max)
+    local profile = GetProfile()
+    local value = profile and tonumber(profile[key])
+    return value and math.max(min, math.min(max, value)) or default
+end
+
+local function SaveSub(key, field, value)
+    local profile = GetProfile()
+    if not profile then
+        return
+    end
+    profile[key] = profile[key] or {}
+    profile[key][field] = value
+    FF:RebuildAuraContainers()
+end
+
+function FF:GetAuraContainerSetting(name)
+    local glow, swipe = GetGlowConfig(), GetSwipeConfig()
+    if name == "mode" then
+        if not self:IsAuraContainerEnabled() then
+            return "OFF"
+        end
+        return self:GetAuraContainerMatchEditMode() and "MATCH" or "ENABLED"
+    elseif name == "max" then
+        return GetMax()
+    elseif name == "spacing" then
+        return RawNumber("auraContainerSpacing", ICON_SPACING, 0, 20)
+    elseif name == "iconSize" then
+        return RawNumber("auraContainerIconSize", NATIVE_AURA_SIZE, 4, 64)
+    elseif name == "scale" then
+        return RawNumber("auraContainerIconScale", DEFAULT_ICON_SCALE, 50, 200)
+    elseif name == "timer" then
+        return self:GetAuraContainerShowTimer()
+    elseif name == "glowStyle" then
+        return glow.style
+    elseif name == "glowPulse" then
+        return glow.pulse
+    elseif name == "swipeShow" then
+        return swipe.show
+    elseif name == "swipeEdge" then
+        return swipe.edge
+    elseif name == "swipeReverse" then
+        return swipe.reverse
+    elseif name == "swipeAlpha" then
+        return swipe.alpha
+    end
+end
+
+function FF:SetAuraContainerSetting(name, value)
+    if name == "mode" then
+        self:SetAuraContainerMatchEditMode(value == "MATCH")
+        self:SetAuraContainerEnabled(value ~= "OFF")
+    elseif name == "max" then
+        self:SetAuraContainerMax(value)
+    elseif name == "spacing" then
+        self:SetAuraContainerSpacing(value)
+    elseif name == "iconSize" then
+        self:SetAuraContainerIconSize(value)
+    elseif name == "scale" then
+        self:SetAuraContainerIconScale(value)
+    elseif name == "timer" then
+        self:SetAuraContainerShowTimer(value == true)
+    elseif name == "glowStyle" and GLOW_STYLES[value] then
+        SaveSub("auraContainerGlowConfig", "style", value)
+        SaveSub("auraContainerGlowConfig", "size", nil)
+    elseif name == "glowPulse" then
+        SaveSub("auraContainerGlowConfig", "pulse", tonumber(value))
+    elseif name == "swipeShow" then
+        SaveSub("auraContainerSwipe", "show", value == true)
+    elseif name == "swipeEdge" then
+        SaveSub("auraContainerSwipe", "edge", value == true)
+    elseif name == "swipeReverse" then
+        SaveSub("auraContainerSwipe", "reverse", value == true)
+    elseif name == "swipeAlpha" then
+        SaveSub("auraContainerSwipe", "alpha", tonumber(value))
     end
 end
 

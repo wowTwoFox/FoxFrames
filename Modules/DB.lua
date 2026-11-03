@@ -85,6 +85,15 @@ local defaultNameFrameSettings = {
     alignOffset = 0,
 }
 
+-- Experimental buffs start inside the bottom-left of the health bar, 2 px in from the left and bottom edges.
+local defaultBuffFrameSettings = {
+    anchorTarget = frameAnchorTargets.HEALTHBAR,
+    position = positions.INSIDE_BOTTOM,
+    align = alignments.START,
+    positionOffset = 2,
+    alignOffset = 2,
+}
+
 local defaultPlayerNameTextSettings = {
     fontSize = 8,
     opacity = 1,
@@ -148,6 +157,9 @@ local defaultSettings = {
         playerStatus = defaultPartyPlayerStatusSettings,
         playerName = defaultPartyPlayerNameSettings,
         allowAnyAnchoring = true,
+    },
+    buffs = {
+        frame = defaultBuffFrameSettings,
     },
     raidFrame = {
         playerStatus = defaultRaidPlayerStatusSettings,
@@ -295,6 +307,23 @@ end
 
 function Object:GetElementAnchors(element, isRaid)
     return GetElementAnchorsAndOffsets(self, isRaid, element)
+end
+
+-- Returns the buff container anchor, the frame anchor, the anchor target and the offsets.
+function Object:GetBuffAnchors()
+    local profile, defaults = self.storage:GetValueAndDefaultAtPath("profile.buffs.frame")
+    defaults = type(defaults) == "table" and defaults or {}
+    local target = Utils:SanitizeOption(profile and profile.anchorTarget, frameAnchorTargets)
+        or defaults.anchorTarget
+        or frameAnchorTargets.FRAME
+    local point, relativePoint, offsetX, offsetY = GetPlacementAnchorsAndOffsets(profile, defaults, -40, 40)
+    return point, relativePoint, target, offsetX, offsetY
+end
+
+function Object:ResetBuffFrameSettings()
+    for key, value in pairs(defaultBuffFrameSettings) do
+        self.storage:SetValue("profile.buffs.frame." .. key, value)
+    end
 end
 
 function Object:GetElementColor(element, isRaid)

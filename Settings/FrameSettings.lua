@@ -238,6 +238,10 @@ function FrameSettings:CreatePartySettings(rootCategory, options)
             FF:ApplyPlayerStatusSettings()
         end,
     })
+
+    addon.BuffSettings:CreateBuffSettings(category, {
+        prefix = prefix,
+    })
 end
 
 function FrameSettings:CreateRaidSettings(rootCategory, options)
