@@ -188,8 +188,6 @@ function FF:OnInitialize()
             if Auras and Auras.RefreshUnit and frame and frame.unit then
                 Auras:RefreshUnit(frame.unit)
             end
-            FF:ShowBuffCountdownIfNeededForFrame(frame)
-            FF:ShowDebuffCountdownIfNeededForFrame(frame)
         end)
     end
 

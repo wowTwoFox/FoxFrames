@@ -737,7 +737,11 @@ function Object:GetCooldownCountdownFontString(cooldown)
         return nil
     end
 
-    local fontString = cooldown:GetCountdownFontString()
+    local ok, fontString = pcall(cooldown.GetCountdownFontString, cooldown)
+    if not ok then
+        return nil
+    end
+
     if not (fontString and fontString.GetFont and fontString.SetFont) then
         return nil
     end
