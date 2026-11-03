@@ -20,13 +20,13 @@ globals = {
 read_globals = {
     "LibStub",
     "C_AddOns", "C_ClassColor", "C_EditMode", "C_PvP", "C_Timer", "C_UnitAuras",
-    "C_CurveUtil", "C_Secrets", "C_RestrictedActions",
+    "C_CurveUtil", "C_StringUtil", "C_Secrets", "C_RestrictedActions",
     "CompactPartyFrame", "CompactRaidFrameManager", "CompactRaidFrameManager_SetSetting",
     "DEFAULT_CHAT_FRAME", "EditModeManagerFrame", "Enum", "PlayerFrame", "RAID_CLASS_COLORS",
     "Settings", "SettingsInbound", "SettingsPanel",
     "GetAddOnMetadata", "GetBuildInfo", "GetCVar", "GetTime", "SetCVar",
     "InCombatLockdown", "IsInGroup", "IsInRaid",
     "UnitClass", "UnitGroupRolesAssigned", "UnitIsUnit",
-    "CreateFrame", "CreateFromMixins", "GameTooltip", "Mixin", "SettingsListElementMixin", "date",
+    "CreateColor", "STANDARD_TEXT_FONT", "CreateFrame", "CreateFromMixins", "GameTooltip", "Mixin", "SettingsListElementMixin", "date",
     "debugstack", "hooksecurefunc", "issecretvalue", "securecallfunction", "wipe",
 }

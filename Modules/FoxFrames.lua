@@ -143,6 +143,34 @@ function FF:SlashCommand(input)
         end
         Utils:SetDebugEnabled(enable)
         self:Print("Debug logging " .. (enable and "on" or "off"))
+    elseif command == "auracontainer" then
+        local filter = argument:match("^[Ff][Ii][Ll][Tt][Ee][Rr]%s*(.*)$")
+        if filter then
+            self:SetAuraContainerFilter(filter:upper())
+        elseif argument:lower():match("^max%s") then
+            self:SetAuraContainerMax(argument:match("^%S+%s+(%d+)"))
+        elseif argument:lower():match("^iconsize%s") then
+            self:SetAuraContainerIconSize(argument:match("^%S+%s+(%d+)"))
+        elseif argument:lower() == "reset" then
+            self:ResetAuraContainer()
+        elseif argument:lower():match("^swipe") then
+            self:HandleAuraContainerSwipeCommand(argument:match("^%S+%s*(.*)$"))
+            return
+        elseif argument:lower():match("^glow") then
+            self:HandleAuraContainerGlowCommand(argument:match("^%S+%s*(.*)$"))
+            return
+        elseif argument:lower():match("^timer%s") then
+            self:SetAuraContainerShowTimer(argument:lower():match("^timer%s+(%S+)") == "on")
+        elseif argument:lower() == "sizes" then
+            self:PrintAuraContainerSizes()
+            return
+        elseif argument:lower() == "enums" then
+            self:DumpAuraContainerEnums()
+            return
+        elseif argument:lower() == "on" or argument:lower() == "off" then
+            self:SetAuraContainerEnabled(argument:lower() == "on")
+        end
+        self:PrintAuraContainerStatus()
     elseif command == "auraproto" then
         local filter = argument:match("^[Ff][Ii][Ll][Tt][Ee][Rr]%s*(.*)$")
         if filter then
@@ -184,7 +212,8 @@ function FF:SlashCommand(input)
             Utils:C("80c0ff", "/ff") .. " open config\n" ..
             Utils:C("80c0ff", "/ff status") .. " show client and frame diagnostics\n" ..
             Utils:C("80c0ff", "/ff debug [on|off]") .. " toggle debug logging\n" ..
-            Utils:C("80c0ff", "/ff auraproto [on|off|dump|frames|probe|reset|container on|off|block|unblock|hide on|off|glow <seconds>|max <n>|filter <filter>]") .. " experimental aura icons and API results"
+            Utils:C("80c0ff", "/ff auracontainer [on|off|reset|max <n>|filter <filter>|iconsize <px>|timer on|off|glow ...|swipe ...|sizes|enums]") .. " experimental buffs drawn by Blizzard's AuraContainer\n" ..
+            Utils:C("80c0ff", "/ff auraproto [on|off|dump|frames|probe|reset|container on|off|block|unblock|glow <seconds>|max <n>|filter <filter>]") .. " experimental aura icons and API results"
         )
     end
 end
@@ -245,6 +274,7 @@ function FF:UpdateFrame(frame)
     self:ApplyPlayerNameSettingsForFrame(frame)
     self:UpdateTextures(frame)
     self:UpdateAuraPrototype(frame)
+    self:UpdateAuraContainer(frame)
 end
 
 function FF:UpdateFrames(reason)
