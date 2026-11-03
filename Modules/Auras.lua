@@ -29,6 +29,24 @@ local function GetUnitCache(self, unit)
     return cache
 end
 
+local function IsGroupUnit(unit)
+    return type(unit) == "string" and (unit == "player" or unit:find("^party%d") ~= nil or unit:find("^raid%d") ~= nil)
+end
+
+local function LogAuraChanges(unit, previous, current)
+    for auraInstanceID, aura in pairs(current) do
+        if not previous[auraInstanceID] then
+            Utils:Log("Aura added", { unit = unit, name = aura.name, spellId = aura.spellId, auraInstanceID = auraInstanceID })
+        end
+    end
+
+    for auraInstanceID, aura in pairs(previous) do
+        if not current[auraInstanceID] then
+            Utils:Log("Aura removed", { unit = unit, name = aura.name, spellId = aura.spellId, auraInstanceID = auraInstanceID })
+        end
+    end
+end
+
 local function AddAura(aura, cache, seen)
     if not aura then
         return
@@ -39,7 +57,7 @@ local function AddAura(aura, cache, seen)
         cache[auraInstanceID] = aura
 
         if seen[auraInstanceID] then
-            Utils:Log("Aura seen again in cache refresh", { spellId = aura.spellId, name = aura.name, auraInstanceID = auraInstanceID })
+            Utils:Log("Aura returned twice in one refresh", { spellId = aura.spellId, name = aura.name, auraInstanceID = auraInstanceID })
         end
 
         seen[auraInstanceID] = true
@@ -54,6 +72,11 @@ function Object:RefreshUnit(unit)
 
     local cache = GetUnitCache(self, unit)
     cache.seenAuras = cache.seenAuras or {}
+    wipe(cache.seenAuras)
+
+    -- Swap tables so the previous snapshot is available to diff against.
+    cache.previousByAuraInstanceID = cache.previousByAuraInstanceID or {}
+    cache.byAuraInstanceID, cache.previousByAuraInstanceID = cache.previousByAuraInstanceID, cache.byAuraInstanceID
     wipe(cache.byAuraInstanceID)
 
     local index = 1
@@ -70,6 +93,11 @@ function Object:RefreshUnit(unit)
         if not aura then break end
         AddAura(aura, cache.byAuraInstanceID, cache.seenAuras)
         index = index + 1
+    end
+
+    -- Skip the first refresh so only real changes are logged, not the initial snapshot.
+    if cache.updatedAt and IsGroupUnit(unit) and Utils:IsDebugEnabled() then
+        LogAuraChanges(unit, cache.previousByAuraInstanceID, cache.byAuraInstanceID)
     end
 
     cache.updatedAt = GetTime()
