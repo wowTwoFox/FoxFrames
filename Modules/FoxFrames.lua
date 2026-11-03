@@ -153,6 +153,9 @@ function FF:SlashCommand(input)
             self:SetAuraContainerIconSize(argument:match("^%S+%s+(%d+)"))
         elseif argument:lower() == "reset" then
             self:ResetAuraContainer()
+        elseif argument:lower():match("^scale%s") or argument:lower():match("^anchor%s") or argument:lower():match("^offset%s") then
+            local kind, rest = argument:match("^(%a+)%s+(.*)$")
+            self:HandleAuraContainerPlacementCommand(kind:lower(), rest)
         elseif argument:lower():match("^swipe") then
             self:HandleAuraContainerSwipeCommand(argument:match("^%S+%s*(.*)$"))
             return
@@ -212,7 +215,7 @@ function FF:SlashCommand(input)
             Utils:C("80c0ff", "/ff") .. " open config\n" ..
             Utils:C("80c0ff", "/ff status") .. " show client and frame diagnostics\n" ..
             Utils:C("80c0ff", "/ff debug [on|off]") .. " toggle debug logging\n" ..
-            Utils:C("80c0ff", "/ff auracontainer [on|off|reset|max <n>|filter <filter>|iconsize <px>|timer on|off|glow ...|swipe ...|sizes|enums]") .. " experimental buffs drawn by Blizzard's AuraContainer\n" ..
+            Utils:C("80c0ff", "/ff auracontainer [on|off|reset|max <n>|filter <filter>|iconsize <px>|scale <n>|anchor <point> [x y]|offset <x> <y>|timer on|off|glow ...|swipe ...|sizes|enums]") .. " experimental buffs drawn by Blizzard's AuraContainer\n" ..
             Utils:C("80c0ff", "/ff auraproto [on|off|dump|frames|probe|reset|container on|off|block|unblock|glow <seconds>|max <n>|filter <filter>]") .. " experimental aura icons and API results"
         )
     end

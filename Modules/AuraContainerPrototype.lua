@@ -18,7 +18,7 @@ local ICON_SPACING = 2
 -- AuraContainerSortMethod lives in Blizzard's secure environment, so the value is used directly (4 = Expiration).
 local SORT_EXPIRATION = 4
 
-local STEPS = { "create", "unit", "group", "enable", "button", "pandemic" }
+local STEPS = { "create", "unit", "group", "enable", "button", "pandemic", "place" }
 local results = {}
 for _, step in ipairs(STEPS) do
     results[step] = { ok = 0, failed = 0, lastError = nil }
@@ -56,6 +56,36 @@ local function GetIconSize()
     local profile = GetProfile()
     local value = profile and tonumber(profile.auraContainerIconSize)
     return value and math.max(10, math.min(64, value)) or DEFAULT_ICON_SIZE
+end
+
+local ANCHOR_POINTS = {
+    TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true,
+    RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true,
+}
+
+local function GetScale()
+    local profile = GetProfile()
+    local value = profile and tonumber(profile.auraContainerScale)
+    return value and math.max(0.5, math.min(3, value)) or 1
+end
+
+-- The container is anchored by the same point on itself and on the frame, so it sits inside the frame
+-- and grows away from that edge.
+local function GetAnchor()
+    local profile = GetProfile()
+    local saved = profile and profile.auraContainerAnchor
+    if type(saved) ~= "table" then
+        saved = {}
+    end
+    local point = type(saved.point) == "string" and ANCHOR_POINTS[saved.point] and saved.point or "BOTTOMLEFT"
+    return point, tonumber(saved.x) or 2, tonumber(saved.y) or 2
+end
+
+local function ApplyContainerPlacement(container, frame)
+    local point, x, y = GetAnchor()
+    container:ClearAllPoints()
+    container:SetPoint(point, frame, point, x, y)
+    container:SetScale(GetScale())
 end
 
 local function GetMax()
@@ -294,7 +324,7 @@ local function CreateContainer(frame)
         return nil
     end
 
-    container:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 2, 2)
+    ApplyContainerPlacement(container, frame)
     container:SetFrameLevel(frame:GetFrameLevel() + 5)
 
     local unit = frame.displayedUnit or frame.unit
@@ -405,6 +435,54 @@ function FF:SetAuraContainerIconSize(value)
     end
 end
 
+function FF:SetAuraContainerScale(value)
+    local profile = GetProfile()
+    if profile then
+        profile.auraContainerScale = tonumber(value)
+    end
+    ForEachContainer(function(container, frame)
+        Run("place", ApplyContainerPlacement, container, frame)
+    end)
+end
+
+-- point and offsets are optional, so "anchor TOPRIGHT" keeps the current offsets and "offset 4 -2" keeps the point.
+function FF:SetAuraContainerAnchor(point, x, y)
+    local profile = GetProfile()
+    if not profile then
+        return
+    end
+    local currentPoint, currentX, currentY = GetAnchor()
+    profile.auraContainerAnchor = {
+        point = point or currentPoint,
+        x = tonumber(x) or currentX,
+        y = tonumber(y) or currentY,
+    }
+    ForEachContainer(function(container, frame)
+        Run("place", ApplyContainerPlacement, container, frame)
+    end)
+end
+
+function FF:HandleAuraContainerPlacementCommand(kind, args)
+    if kind == "scale" then
+        self:SetAuraContainerScale(args:match("^(%S+)"))
+    elseif kind == "anchor" then
+        local point, x, y = args:match("^(%a+)%s*(%-?[%d%.]*)%s*(%-?[%d%.]*)")
+        point = point and point:upper()
+        if not point or not ANCHOR_POINTS[point] then
+            self:Print("Anchor must be one of TOPLEFT TOP TOPRIGHT LEFT CENTER RIGHT BOTTOMLEFT BOTTOM BOTTOMRIGHT")
+            return
+        end
+        self:SetAuraContainerAnchor(point, x ~= "" and x or nil, y ~= "" and y or nil)
+    elseif kind == "offset" then
+        local x, y = args:match("^(%-?[%d%.]+)%s+(%-?[%d%.]+)")
+        if not x then
+            self:Print("Usage: /ff auracontainer offset <x> <y>")
+            return
+        end
+        self:SetAuraContainerAnchor(nil, x, y)
+    end
+end
+
 -- Clears every aura container setting. Existing buttons keep their look until a /reload.
 function FF:ResetAuraContainer()
     local profile = GetProfile()
@@ -415,6 +493,8 @@ function FF:ResetAuraContainer()
     profile.auraContainerFilter = nil
     profile.auraContainerMax = nil
     profile.auraContainerIconSize = nil
+    profile.auraContainerScale = nil
+    profile.auraContainerAnchor = nil
     profile.auraContainerTimer = nil
     profile.auraContainerGlowConfig = nil
     profile.auraContainerSwipe = nil
@@ -458,6 +538,8 @@ function FF:PrintAuraContainerStatus()
         self:IsAuraContainerEnabled() and "on" or "off", (GetFilter():gsub("|", "||")), GetMax(), GetIconSize(),
         self:GetAuraContainerShowTimer() and "shown" or "hidden",
         tostring(InCombatLockdown())))
+    local point, x, y = GetAnchor()
+    self:Print(("  scale %.2f, anchor %s %g %g"):format(GetScale(), point, x, y))
     for _, step in ipairs(STEPS) do
         local record = results[step]
         local message = ("  %s: %d ok, %d failed"):format(step, record.ok, record.failed)
