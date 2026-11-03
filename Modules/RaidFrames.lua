@@ -33,13 +33,6 @@ function FF:ApplyPlayerStatusAnchorForFrame(frame)
     Utils:SetRevertingPoint(fontString, point, relativeTo, relativePoint, offsetX, offsetY)
 end
 
-function FF:UpdatePlayerStatusAnchoring()
-    for _, frame in ipairs(Blizzard:GetFrames()) do
-        Utils:Log("Updating player status anchoring for frame", frame)
-        self:ApplyPlayerStatusAnchorForFrame(frame)
-    end
-end
-
 function FF:ApplyPlayerStatusColorForFrame(frame)
     local fontString = Utils:EnsureFontString(frame and frame.statusText)
     if not (fontString and fontString.SetTextColor) then
@@ -69,12 +62,6 @@ function FF:ApplyPlayerStatusColorForFrame(frame)
     Utils:SetRevertingTextColor(fontString, r, g, b, a)
 end
 
-function FF:UpdatePlayerStatusColor()
-    for _, frame in ipairs(Blizzard:GetFrames()) do
-        self:ApplyPlayerStatusColorForFrame(frame)
-    end
-end
-
 function FF:ApplyPlayerStatusFontSizeForFrame(frame)
     local fontString = Utils:EnsureFontString(frame and frame.statusText)
     if not (fontString and fontString.GetFont and fontString.SetFont) then
@@ -96,12 +83,6 @@ function FF:ApplyPlayerStatusFontSizeForFrame(frame)
         Utils:SetRevertingFont(fontString, fontFile, size, flags)
     else
         Utils:SetRevertingFont(fontString, fontFile, size)
-    end
-end
-
-function FF:UpdatePlayerStatusFontSize()
-    for _, frame in ipairs(Blizzard:GetFrames()) do
-        self:ApplyPlayerStatusFontSizeForFrame(frame)
     end
 end
 
@@ -145,12 +126,6 @@ function FF:ApplyPlayerNameAnchorForFrame(frame)
     Utils:SetRevertingPoint(fontString, point, relativeTo, relativePoint, offsetX, offsetY)
 end
 
-function FF:UpdatePlayerNameAnchoring()
-    for _, frame in ipairs(Blizzard:GetFrames()) do
-        self:ApplyPlayerNameAnchorForFrame(frame)
-    end
-end
-
 function FF:ApplyPlayerNameColorForFrame(frame)
     local fontString = Utils:EnsureFontString(frame and frame.name)
     if not (fontString and fontString.SetTextColor) then
@@ -180,12 +155,6 @@ function FF:ApplyPlayerNameColorForFrame(frame)
     Utils:SetRevertingTextColor(fontString, r, g, b, a)
 end
 
-function FF:UpdatePlayerNameColor()
-    for _, frame in ipairs(Blizzard:GetFrames()) do
-        self:ApplyPlayerNameColorForFrame(frame)
-    end
-end
-
 function FF:ApplyPlayerNameFontSizeForFrame(frame)
     local fontString = Utils:EnsureFontString(frame and frame.name)
     if not (fontString and fontString.GetFont and fontString.SetFont) then
@@ -207,12 +176,6 @@ function FF:ApplyPlayerNameFontSizeForFrame(frame)
         Utils:SetRevertingFont(fontString, fontFile, size, flags)
     else
         Utils:SetRevertingFont(fontString, fontFile, size)
-    end
-end
-
-function FF:UpdatePlayerNameFontSize()
-    for _, frame in ipairs(Blizzard:GetFrames()) do
-        self:ApplyPlayerNameFontSizeForFrame(frame)
     end
 end
 

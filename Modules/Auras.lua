@@ -114,47 +114,6 @@ function Object:RefreshFromFrames(frames)
     end
 end
 
-function Object:GetRemainingSeconds(unit, auraInstanceID)
-    if not (unit and auraInstanceID) then
-        return nil
-    end
-
-    local cache = self._units[unit]
-    if not cache then
-        return nil
-    end
-
-    local aura = cache.byAuraInstanceID[auraInstanceID]
-    if not aura or not aura.expirationTime then
-        return nil
-    end
-
-    local remaining = aura.expirationTime - GetTime()
-    if remaining < 0 or remaining > 60 * 3 then
-        return nil
-    end
-
-    return remaining
-end
-
-function Object:GetAura(unit, auraInstanceID)
-    if not (unit and auraInstanceID) then
-        return nil
-    end
-
-    local cache = self._units[unit]
-    if not cache then
-        return nil
-    end
-
-    return cache.byAuraInstanceID[auraInstanceID]
-end
-
-function Object:CanApplyAura(unit, auraInstanceID)
-    local aura = self:GetAura(unit, auraInstanceID)
-    return aura and aura.canApplyAura == true
-end
-
 local auras = Object:New()
 
 if addon then

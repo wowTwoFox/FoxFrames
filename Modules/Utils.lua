@@ -2,11 +2,6 @@ local addonName, addon = ...
 
 assert(addon and addon.Constants, "FoxFrames: addon table or Constants missing (load order issue)")
 
-local Constants = addon.Constants
-local anchorPoints = Constants.ANCHOR_POINTS
-local flipVerticalAnchorPoints = Constants.FLIP_VERTICAL_ANCHOR_POINTS
-local flipHorizontalAnchorPoints = Constants.FLIP_HORIZONTAL_ANCHOR_POINTS
-
 local Object = {}
 Object.__index = Object -- When a key is missing, look in BlizzardSettings
 
@@ -137,86 +132,6 @@ function Object:Log(title, ...)
     end
 end
 
-function Object:ShallowCopy(source, options)
-    if source == nil then
-        return source, nil
-    end
-
-    options = type(options) == "table" and options or nil
-    local skipPrefixes = options and options.skipPrefixes
-    local skipTypes = options and options.skipTypes
-
-    local skipPrefixesTable = type(skipPrefixes) == "table" and skipPrefixes or nil
-    local skipTypesTable = type(skipTypes) == "table" and skipTypes or nil
-
-    local hasSkipPrefixes = skipPrefixesTable ~= nil and (#skipPrefixesTable > 0 or next(skipPrefixesTable) ~= nil)
-    local hasSkipTypes = skipTypesTable ~= nil and (#skipTypesTable > 0 or next(skipTypesTable) ~= nil)
-
-    if not hasSkipPrefixes and not hasSkipTypes then
-        return source, nil
-    end
-
-    local skipTypeSet
-    if hasSkipTypes and skipTypesTable ~= nil then
-        skipTypeSet = {}
-        if #skipTypesTable > 0 then
-            for _, t in ipairs(skipTypesTable) do
-                if type(t) == "string" and t ~= "" then
-                    skipTypeSet[t] = true
-                end
-            end
-        else
-            for t, enabled in pairs(skipTypesTable) do
-                if enabled and type(t) == "string" and t ~= "" then
-                    skipTypeSet[t] = true
-                end
-            end
-        end
-        if next(skipTypeSet) == nil then
-            skipTypeSet = nil
-        end
-    end
-
-    local copied = {}
-    local skippedKeys = {}
-    for k, v in pairs(source) do
-        local keyString = type(k) == "string" and k or nil
-
-        local shouldSkip = false
-
-        if hasSkipPrefixes and skipPrefixesTable ~= nil and keyString then
-            local lowerKey = keyString:lower()
-            for _, prefix in ipairs(skipPrefixesTable) do
-                if type(prefix) == "string" and prefix ~= "" and lowerKey:sub(1, #prefix) == prefix:lower() then
-                    shouldSkip = true
-                    break
-                end
-            end
-        end
-
-        if not shouldSkip and skipTypeSet then
-            local valueType = type(v)
-            if skipTypeSet[valueType] then
-                shouldSkip = true
-            end
-        end
-
-        if shouldSkip then
-            if keyString then
-                skippedKeys[#skippedKeys + 1] = keyString
-            end
-        else
-            copied[k] = v
-        end
-    end
-
-    if #skippedKeys > 1 then
-        table.sort(skippedKeys)
-    end
-
-    return copied, skippedKeys
-end
-
 function Object:LogBlockedAddon(event, blockedAddon, blockedFunction)
     -- Taint attribution can point at whichever embedded Ace3/CallbackHandler copy is active.
     -- Filter by addon name *or* by stack containing FoxFrames, to avoid missing the signal.
@@ -266,17 +181,6 @@ function Object:LogBlockedAddon(event, blockedAddon, blockedFunction)
         end
     end
     self._ffBlockedActionsLogging = false
-end
-
-function Object:GetRect(frame)
-    local point, relativeTo, relativePoint, xOfs, yOfs = frame:GetPoint()
-    return {
-        point = point,
-        relativeTo = relativeTo,
-        relativePoint = relativePoint,
-        xOfs = xOfs,
-        yOfs = yOfs,
-    }
 end
 
 local function CapturePointDefaults(frame)
@@ -651,33 +555,6 @@ function Object:SanitizeOption(value, options)
     return nil
 end
 
-function Object:SanitizeAxis(value, fallback)
-    return self:SanitizeLayoutAxis(value, fallback)
-end
-
-function Object:SanitizeLayoutAxis(value, fallback)
-    return self:SanitizeOption(value, Constants.LAYOUT_AXIS) or fallback
-end
-
-function Object:SanitizeGrowthDirection(value, fallback)
-    return self:SanitizeOption(value, Constants.GROWTH_DIRECTIONS) or fallback
-end
-
-function Object:SanitizeAnchorPoint(value, fallback)
-    return self:SanitizeOption(value, Constants.ANCHOR_POINTS) or fallback
-end
-
-function Object:SanitizeAnchorMode(value, fallback)
-    local mode = value
-
-    -- Compatibility: old "OUTSIDE" mode was renamed to AUTO.
-    if mode == "OUTSIDE" then
-        mode = Constants.ANCHOR_MODES.AUTO
-    end
-
-    return self:SanitizeOption(mode, Constants.ANCHOR_MODES) or fallback
-end
-
 function Object:SanitizeColor(value, fallback)
     local fallbackColor = fallback
     if type(fallbackColor) ~= "table" then
@@ -694,13 +571,6 @@ function Object:SanitizeColor(value, fallback)
         g = self:ClampNumber(color.g, 0, 1, fallbackColor.g or 1),
         b = self:ClampNumber(color.b, 0, 1, fallbackColor.b or 1),
     }
-end
-
-function Object:SanitizeBoolean(value, fallback)
-    if value == nil then
-        return fallback
-    end
-    return value == true
 end
 
 function Object:SanitizeString(value, fallback, allowEmpty)
@@ -723,61 +593,6 @@ function Object:SanitizeOpacity(value, fallback)
     local sanitizedFallback = self:ClampNumber(fallback, 0, 1, 1)
     local opacity = self:ClampNumber(value, 0, 1, sanitizedFallback)
     return self:RoundToDecimals(opacity, 2, sanitizedFallback)
-end
-
-function Object:IsAnchorRightAligned(point)
-    return point == anchorPoints.TOPRIGHT or point == anchorPoints.RIGHT or point == anchorPoints.BOTTOMRIGHT
-end
-
-function Object:IsAnchorLeftAligned(point)
-    return point == anchorPoints.TOPLEFT or point == anchorPoints.LEFT or point == anchorPoints.BOTTOMLEFT
-end
-
-function Object:IsAnchorTopAligned(point)
-    return point == anchorPoints.TOPLEFT or point == anchorPoints.TOP or point == anchorPoints.TOPRIGHT
-end
-
-function Object:IsAnchorBottomAligned(point)
-    return point == anchorPoints.BOTTOMLEFT or point == anchorPoints.BOTTOM or point == anchorPoints.BOTTOMRIGHT
-end
-
-function Object:IsAnchorVerticalAligned(point)
-    return point == anchorPoints.LEFT or point == anchorPoints.CENTER or point == anchorPoints.RIGHT
-end
-
-function Object:IsAnchorHorizontalAligned(point)
-    return point == anchorPoints.TOP or point == anchorPoints.CENTER or point == anchorPoints.BOTTOM
-end
-
-local function FlipVerticalAnchorPoint(point)
-    return flipVerticalAnchorPoints[point] or point
-end
-
-local function FlipHorizontalAnchorPoint(point)
-    return flipHorizontalAnchorPoints[point] or point
-end
-
-function Object:FlipVerticalAnchorPoint(point)
-    return FlipVerticalAnchorPoint(point)
-end
-
-function Object:FlipHorizontalAnchorPoint(point)
-    return FlipHorizontalAnchorPoint(point)
-end
-
-function Object:FlipToRelativeOffsets(offsetX, offsetY, point)
-    local x = offsetX
-    local y = offsetY
-
-    if self:IsAnchorRightAligned(point) and type(x) == "number" then
-        x = -x
-    end
-
-    if (self:IsAnchorTopAligned(point) or self:IsAnchorVerticalAligned(point)) and type(y) == "number" then
-        y = -y
-    end
-
-    return x, y
 end
 
 function Object:EnsureFontString(region)
@@ -829,31 +644,6 @@ function Object:EnsureTexturePath(statusBar)
     end
 
     return nil
-end
-
-function Object:GetCooldownCountdownFontString(cooldown)
-    if not (cooldown and cooldown.GetCountdownFontString) then
-        return nil
-    end
-
-    local ok, fontString = pcall(cooldown.GetCountdownFontString, cooldown)
-    if not ok then
-        return nil
-    end
-
-    if not (fontString and fontString.GetFont and fontString.SetFont) then
-        return nil
-    end
-
-    return fontString
-end
-
-function Object:SetHideCountdownNumbersSafe(cooldown, hideCountdownNumbers)
-    if not (cooldown and cooldown.SetHideCountdownNumbers) then
-        return false
-    end
-
-    return pcall(cooldown.SetHideCountdownNumbers, cooldown, hideCountdownNumbers)
 end
 
 function Object:C(hex, text)

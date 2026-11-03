@@ -157,40 +157,6 @@ function Object:InSoloMode()
     return not IsInGroup()
 end
 
-function Object:InPVPGroup()
-    if not (IsInGroup() or IsInRaid()) then
-        return false
-    end
-
-    return C_PvP.IsBattleground()
-end
-
-function Object:IsManagedPartyFrame(frame)
-    if not frame then
-        return false
-    end
-
-    local partyFrames = CompactPartyFrame and CompactPartyFrame.memberUnitFrames
-    if type(partyFrames) == "table" then
-        for _, memberFrame in pairs(partyFrames) do
-            if frame == memberFrame then
-                return true
-            end
-        end
-    end
-
-    local raidFrames = CompactRaidFrameContainer and CompactRaidFrameContainer.memberUnitFrames
-    if type(raidFrames) == "table" then
-        for _, memberFrame in pairs(raidFrames) do
-            if frame == memberFrame then
-                return true
-            end
-        end
-    end
-
-    return false
-end
-
 function Object:GetClassColorForUnit(unit)
     if type(unit) ~= "string" or unit == "" then
         return nil
@@ -228,52 +194,6 @@ local function GetBuiltInEditModeLayoutName(layoutIndex)
         return rawget(_G, "LAYOUT_STYLE_CLASSIC") or "Classic"
     end
     return nil
-end
-
-function Object:GetCurrentEditModeLayoutIndex()
-    if not (C_EditMode and C_EditMode.GetLayouts) then
-        return nil
-    end
-
-    local ok, layouts = pcall(C_EditMode.GetLayouts)
-    if not ok or type(layouts) ~= "table" then
-        return nil
-    end
-
-    local index = layouts.activeLayout
-    if type(index) ~= "number" then
-        return nil
-    end
-
-    return index
-end
-
-function Object:GetEditModeLayout(layoutIndex)
-    if type(layoutIndex) ~= "number" then
-        return nil
-    end
-
-    local builtInName = GetBuiltInEditModeLayoutName(layoutIndex)
-    if builtInName then
-        return {
-            layoutIndex = layoutIndex,
-            layoutName = builtInName,
-        }
-    end
-
-    if not (C_EditMode and C_EditMode.GetLayouts) then
-        return nil
-    end
-
-    local ok, layouts = pcall(C_EditMode.GetLayouts)
-    if not ok or type(layouts) ~= "table" then
-        return nil
-    end
-
-    Utils:Log("Layouts", layouts)
-
-    local customIndex = layoutIndex - 2
-    return layouts.layouts and layouts.layouts[customIndex]
 end
 
 function Object:GetCurrentEditModeLayout()

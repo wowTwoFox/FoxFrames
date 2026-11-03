@@ -10,14 +10,6 @@ function FF:InAllowedGroup()
     return BlizzardSettings:GetUseRaidStylePartyFrames() and Blizzard:InPartyGroup()
 end
 
-function FF:IsPlayerUnit(unit)
-    if type(unit) ~= "string" or unit == "" then
-        return false
-    end
-
-    return UnitIsUnit(unit, "player")
-end
-
 function FF:SetAllowAnyAnchoring()
     local alwaysUseTopLeftAnchor = not DB:GetAllowAnyAnchoring()
 

@@ -294,44 +294,6 @@ function Object:GetBooleanAtPath(path)
     return currentValue
 end
 
-function Object:GetNumberAtPath(path, minValue, maxValue)
-    local currentValue, defaultValue = self:GetValueAndDefaultAtPath(path)
-
-    if defaultValue == nil then
-        if currentValue == nil then
-            return nil
-        end
-
-        LogMissingDefaultValue(self, path, currentValue)
-        if type(currentValue) ~= "number" then
-            LogInvalidStoredValueTypeWithExpectedType(self, path, currentValue, "number")
-            return nil
-        end
-
-        local min = type(minValue) == "number" and minValue or -math.huge
-        local max = type(maxValue) == "number" and maxValue or math.huge
-        return Utils:ClampNumber(currentValue, min, max, currentValue)
-    end
-
-    if type(defaultValue) ~= "number" then
-        LogInvalidDefaultValueType(self, path, defaultValue, "number")
-        return defaultValue
-    end
-
-    if currentValue == nil then
-        return defaultValue
-    end
-
-    if type(currentValue) ~= "number" then
-        LogInvalidStoredValueType(self, path, currentValue, defaultValue)
-        return defaultValue
-    end
-
-    local min = type(minValue) == "number" and minValue or -math.huge
-    local max = type(maxValue) == "number" and maxValue or math.huge
-    return Utils:ClampNumber(currentValue, min, max, defaultValue)
-end
-
 function Object:GetIntegerAtPath(path, minValue, maxValue)
     local currentValue, defaultValue = self:GetValueAndDefaultAtPath(path)
 
@@ -368,41 +330,6 @@ function Object:GetIntegerAtPath(path, minValue, maxValue)
     local min = type(minValue) == "number" and minValue or -math.huge
     local max = type(maxValue) == "number" and maxValue or math.huge
     return Utils:ClampInteger(currentValue, min, max, defaultValue)
-end
-
-function Object:GetColorAtPath(path)
-    local currentValue, defaultValue = self:GetValueAndDefaultAtPath(path)
-
-    if defaultValue == nil then
-        if currentValue == nil then
-            return nil
-        end
-
-        LogMissingDefaultValue(self, path, currentValue)
-        if type(currentValue) ~= "table" then
-            LogInvalidStoredValueTypeWithExpectedType(self, path, currentValue, "table")
-            return nil
-        end
-        return Utils:SanitizeColor(currentValue, nil)
-    end
-
-    if type(defaultValue) ~= "table" then
-        LogInvalidDefaultValueType(self, path, defaultValue, "table")
-        return defaultValue
-    end
-
-    local sanitizedDefault = Utils:SanitizeColor(defaultValue, nil)
-
-    if currentValue == nil then
-        return sanitizedDefault
-    end
-
-    if type(currentValue) ~= "table" then
-        LogInvalidStoredValueType(self, path, currentValue, defaultValue)
-        return sanitizedDefault
-    end
-
-    return Utils:SanitizeColor(currentValue, sanitizedDefault)
 end
 
 function Object:GetOptionAtPath(path, allowedOptions)
@@ -462,20 +389,6 @@ function Object:SetValue(path, value)
 
     parentTable[key] = value
     return true
-end
-
-function Object:GetDefaultsTableAtPath(path)
-    local pathParts = self:NormalizePath(path)
-    if not pathParts then
-        return {}
-    end
-
-    local defaults = GetTableAtPath(self.db and self.db.defaults, pathParts)
-    if type(defaults) ~= "table" then
-        defaults = {}
-    end
-
-    return defaults
 end
 
 function Object:GetDefaultAtPath(path)
