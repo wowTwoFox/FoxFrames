@@ -146,6 +146,25 @@ function FF:UNIT_MODEL_CHANGED(event, ...)
     ReassertPlayerFrameVisibility()
 end
 
+-- Hooks a global function (target is a string) or an object method, and logs when it can't be hooked.
+local function SafeHook(target, method, handler)
+    if type(target) == "string" then
+        if type(_G[target]) ~= "function" then
+            Utils:Log("Hook skipped, function missing", target)
+            return false
+        end
+        hooksecurefunc(target, handler)
+        return true
+    end
+
+    if type(target) ~= "table" or type(target[method]) ~= "function" then
+        Utils:Log("Hook skipped, method missing", tostring(method))
+        return false
+    end
+    hooksecurefunc(target, method, handler)
+    return true
+end
+
 function FF:OnInitialize()
     -- Register as early as possible so we catch blocks that happen during initialization.
     self:RegisterEvent("ADDON_ACTION_BLOCKED")
@@ -166,11 +185,16 @@ function FF:OnInitialize()
     self:RegisterChatCommand("ff", "SlashCommand")
     self:RegisterChatCommand("foxframes", "SlashCommand")
 
-    hooksecurefunc(CompactPartyFrame, "UpdateVisibility", function()
+    local issues = self:GetCompatibilityIssues()
+    if #issues > 0 then
+        self:Print("Some Blizzard frames or APIs are missing in this client (" .. table.concat(issues, ", ") .. "). Some features may not work. Use /ff status for details.")
+    end
+
+    SafeHook(CompactPartyFrame, "UpdateVisibility", function()
         FF:ShowPartyFrameIfNeeded()
     end)
 
-    hooksecurefunc(PartyFrame, "SetPoint", function(...)
+    SafeHook(PartyFrame, "SetPoint", function()
         -- This is needed to re-align the player frames
         RequestPartyFrameLayoutUpdate("PartyFrame:SetPoint")
     end)
@@ -181,37 +205,17 @@ function FF:OnInitialize()
         end)
     end
 
-    if type(CompactUnitFrame_UpdateAuras) == "function" then
-        hooksecurefunc("CompactUnitFrame_UpdateAuras", function(frame)
-            if Auras and Auras.RefreshUnit and frame and frame.unit then
-                Auras:RefreshUnit(frame.unit)
-            end
-        end)
-    end
+    SafeHook("CompactUnitFrame_UpdateStatusText", nil, function(frame)
+        FF:ApplyPlayerStatusSettingsForFrame(frame)
+    end)
 
-    if type(_G["CompactUnitFrame_UpdateHealthText"]) == "function" then
-        hooksecurefunc("CompactUnitFrame_UpdateHealthText", function(frame)
-            FF:ApplyPlayerStatusSettingsForFrame(frame)
-        end)
-    end
+    SafeHook("CompactUnitFrame_UpdateAll", nil, function(frame)
+        FF:ApplyPlayerStatusSettingsForFrame(frame)
+    end)
 
-    if type(_G["CompactUnitFrame_UpdateStatusText"]) == "function" then
-        hooksecurefunc("CompactUnitFrame_UpdateStatusText", function(frame)
-            FF:ApplyPlayerStatusSettingsForFrame(frame)
-        end)
-    end
-
-    if type(_G["CompactUnitFrame_UpdateAll"]) == "function" then
-        hooksecurefunc("CompactUnitFrame_UpdateAll", function(frame)
-            FF:ApplyPlayerStatusSettingsForFrame(frame)
-        end)
-    end
-
-    if type(_G["CompactUnitFrame_UpdateName"]) == "function" then
-        hooksecurefunc("CompactUnitFrame_UpdateName", function(frame)
-            self:ApplyPlayerNameSettingsForFrame(frame)
-        end)
-    end
+    SafeHook("CompactUnitFrame_UpdateName", nil, function(frame)
+        self:ApplyPlayerNameSettingsForFrame(frame)
+    end)
 
     -- Setup options
     self:SetupOptions()
@@ -236,7 +240,7 @@ function FF:OnEnable()
     -- Switch DB profiles based on the active Edit Mode layout.
     self:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
 
-    hooksecurefunc("CompactUnitFrame_UpdateRoleIcon", function(frame)
+    SafeHook("CompactUnitFrame_UpdateRoleIcon", nil, function(frame)
         self:UpdateRoleIcon(frame)
     end)
 

@@ -89,6 +89,26 @@ function FF:UpdateRoleIcon(frame)
     end
 end
 
+-- Returns a list of Blizzard frames/APIs FoxFrames depends on that are missing in this client.
+function FF:GetCompatibilityIssues()
+    local required = {
+        { "CompactPartyFrame", CompactPartyFrame ~= nil },
+        { "PartyFrame", PartyFrame ~= nil },
+        { "CompactRaidFrameContainer", CompactRaidFrameContainer ~= nil },
+        { "EditModeManagerFrame", EditModeManagerFrame ~= nil },
+        { "C_EditMode", C_EditMode ~= nil },
+        { "C_UnitAuras", C_UnitAuras ~= nil },
+    }
+
+    local missing = {}
+    for _, entry in ipairs(required) do
+        if not entry[2] then
+            missing[#missing + 1] = entry[1]
+        end
+    end
+    return missing
+end
+
 function FF:PrintStatus()
     local version, build, _, interface = GetBuildInfo()
     local metadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
@@ -102,8 +122,8 @@ function FF:PrintStatus()
 
     line("Addon version", metadata and metadata(addonName, "Version") or "unknown")
     line("Client", string.format("%s (build %s, interface %s)", tostring(version), tostring(build), tostring(interface)))
-    line("Edit Mode", EditModeManagerFrame and "available" or "missing")
-    line("C_UnitAuras", C_UnitAuras and "available" or "missing")
+    local issues = self:GetCompatibilityIssues()
+    line("Compatibility", #issues == 0 and "ok" or ("missing " .. table.concat(issues, ", ")))
     line("Group", inRaid and "raid" or (IsInGroup() and "party" or "solo"))
     line("Allowed group", self:InAllowedGroup() and "yes" or "no")
     line("Frames found", #frames)

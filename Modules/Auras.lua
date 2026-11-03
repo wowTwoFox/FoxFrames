@@ -29,10 +29,6 @@ local function GetUnitCache(self, unit)
     return cache
 end
 
-local function IsGroupUnit(unit)
-    return type(unit) == "string" and (unit == "player" or unit:find("^party%d") ~= nil or unit:find("^raid%d") ~= nil)
-end
-
 local function LogAuraChanges(unit, previous, current)
     for auraInstanceID, aura in pairs(current) do
         if not previous[auraInstanceID] then
@@ -66,7 +62,8 @@ end
 
 
 function Object:RefreshUnit(unit)
-    if not unit then
+    -- Nameplates, targets and other non-group units also fire aura events; don't scan them.
+    if not Utils:IsGroupUnit(unit) then
         return
     end
 
@@ -96,7 +93,7 @@ function Object:RefreshUnit(unit)
     end
 
     -- Skip the first refresh so only real changes are logged, not the initial snapshot.
-    if cache.updatedAt and IsGroupUnit(unit) and Utils:IsDebugEnabled() then
+    if cache.updatedAt and Utils:IsDebugEnabled() then
         LogAuraChanges(unit, cache.previousByAuraInstanceID, cache.byAuraInstanceID)
     end
 
