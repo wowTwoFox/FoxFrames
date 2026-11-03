@@ -97,7 +97,7 @@ local function CreatePlayerElementSettings(category, options)
     local title = opts.title or "Player"
 
     SettingsLib:CreateHeader(category, {
-        name = title .. ": Text",
+        name = title,
     })
 
     local textElement, textIsCustom = CreateCustomizeControl("Text", "text style", "Text Style")
@@ -110,10 +110,6 @@ local function CreatePlayerElementSettings(category, options)
         onChanged = function(settingKey)
             onChanged(settingKey)
         end,
-    })
-
-    SettingsLib:CreateHeader(category, {
-        name = title .. ": Placement",
     })
 
     local frameElement, frameIsCustom = CreateCustomizeControl("Frame", "placement", "Placement")
