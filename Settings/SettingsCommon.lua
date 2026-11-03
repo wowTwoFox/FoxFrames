@@ -320,6 +320,7 @@ function SettingsCommon:AddTextSettings(category, options)
         parentCheck = opts.parentCheck,
         onChanged = function()
             OnChanged("useClassColors")
+            self:RefreshSettingsLayout()
         end,
     })
 
@@ -342,7 +343,7 @@ function SettingsCommon:AddTextSettings(category, options)
         end,
         hasOpacity = false
         ,
-        parent = useClassColorsElement,
+        parent = opts.parent or useClassColorsElement,
         parentCheck = function()
             if opts.parentCheck and not opts.parentCheck() then
                 return false
