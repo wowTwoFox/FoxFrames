@@ -22,6 +22,7 @@
 - Player Name and Player Status color now has its own Color dropdown (Blizzard Default,
   Class Color or Custom; raid adds Same as Party). It replaces the Use
   Class Colors checkbox, and the color picker is enabled only for Custom.
-- Removed all settings migrations. Old saved settings are no longer converted.
+- Removed all existing settings migrations and replaced them with an empty, versioned
+  migration list for future use. Old saved settings are no longer converted.
 - Player Name and Player Status settings are grouped into collapsible Text Style, Color
   and Placement sections (collapsed by default). Anchor To is the first Placement control.
