@@ -57,7 +57,8 @@ local function GetFilter()
     return type(filter) == "string" and filter ~= "" and filter or DEFAULT_FILTER
 end
 
-local NATIVE_AURA_SIZE = 11
+-- Blizzard draws 11px at 100%; ours is 1px larger.
+local DEFAULT_BASE_SIZE = 12
 -- Blizzard's party and raid frames always show up to 6 buffs.
 local BLIZZARD_MAX_BUFFS = 6
 
@@ -76,7 +77,7 @@ local function GetEditModeIconSize()
         return nil
     end
     local scale = (type(percent) == "number" and percent > 0) and percent / 100 or 1
-    return NATIVE_AURA_SIZE * math.max(0.5, math.min(2, scale))
+    return DEFAULT_BASE_SIZE * math.max(0.5, math.min(2, scale))
 end
 
 function FF:GetAuraContainerMatchEditMode()
@@ -92,7 +93,7 @@ local function GetIconSize()
             return size
         end
     end
-    local base = profile and tonumber(profile.auraContainerIconSize) or NATIVE_AURA_SIZE
+    local base = profile and tonumber(profile.auraContainerIconSize) or DEFAULT_BASE_SIZE
     local percent = profile and tonumber(profile.auraContainerIconScale) or DEFAULT_ICON_SCALE
     return math.max(4, math.min(64, base)) * math.max(50, math.min(200, percent)) / 100
 end
@@ -177,10 +178,10 @@ local function GetMax()
 end
 
 -- Glow look, tweakable in game with /ff auracontainer glow ....
--- Size is the ring's scale relative to the icon for "ring", and the line thickness in pixels for "border".
-local GLOW_DEFAULTS = { style = "ring", color = { 1, 0.15, 0.1 }, alpha = 1, pulse = 0.7, minAlpha = 0.35 }
-local GLOW_DEFAULT_SIZE = { ring = 1.7, border = 2 }
-local GLOW_STYLES = { ring = true, border = true, tint = true, none = true }
+-- Size is the glow's scale relative to the icon for ring, proc and alert, and the line thickness in pixels for "border".
+local GLOW_DEFAULTS = { style = "alert", color = { 1, 0.15, 0.1 }, alpha = 1, pulse = 0.7, minAlpha = 0.35, fadeIn = 1 }
+local GLOW_DEFAULT_SIZE = { ring = 1.7, proc = 1.7, alert = 1.7, border = 2 }
+local GLOW_STYLES = { ring = true, proc = true, alert = true, border = true, tint = true, none = true }
 -- The stock action-button ring has soft edges. It is drawn larger than the icon and clipped to the icon's
 -- bounds, which leaves only its inner half, so neighbouring auras can't crop it.
 local RING_TEXTURE = "Interface\\Buttons\\UI-ActionButton-Border"
@@ -197,6 +198,9 @@ local function GetGlowConfig()
         end
     end
     config.size = saved.size or GLOW_DEFAULT_SIZE[config.style] or 1
+    if config.style ~= "border" and config.style ~= "tint" then
+        config.size = saved.scale or GLOW_DEFAULT_SIZE[config.style] or 1
+    end
     return config
 end
 
@@ -213,9 +217,11 @@ local function ApplyPandemicGlow(button)
 
     -- Pandemic regions are shown by the client only inside the aura's pandemic window (its final stretch,
     -- chosen by Blizzard), so the glow needs no per-frame work.
-    local holder = CreateFrame("Frame", nil, button)
+    local fadeParent = CreateFrame("Frame", nil, button)
+    fadeParent:SetAllPoints()
+    fadeParent:SetFrameLevel(button:GetFrameLevel() + 10)
+    local holder = CreateFrame("Frame", nil, fadeParent)
     holder:SetAllPoints()
-    holder:SetFrameLevel(button:GetFrameLevel() + 10)
     holder:SetClipsChildren(true)
 
     local r, g, b = config.color[1], config.color[2], config.color[3]
@@ -227,10 +233,43 @@ local function ApplyPandemicGlow(button)
         ring:SetPoint("CENTER")
         ring:SetSize(GetIconSize() * config.size, GetIconSize() * config.size)
         AddGlowRegion(button, ring)
+    elseif config.style == "proc" then
+        -- Blizzard's action bar proc glow: a looping flipbook (6x5 atlas, 30 frames, 1s); the shared pulse below fades it in and out.
+        local proc = holder:CreateTexture(nil, "OVERLAY")
+        if pcall(proc.SetAtlas, proc, "UI-HUD-ActionBar-Proc-Loop-Flipbook") then
+            proc:SetVertexColor(r, g, b, config.alpha)
+            proc:SetPoint("CENTER")
+            proc:SetSize(GetIconSize() * config.size, GetIconSize() * config.size)
+            AddGlowRegion(button, proc)
+            local loop = proc:CreateAnimationGroup()
+            loop:SetLooping("REPEAT")
+            local flip = loop:CreateAnimation("FlipBook")
+            flip:SetFlipBookRows(6)
+            flip:SetFlipBookColumns(5)
+            flip:SetFlipBookFrames(30)
+            flip:SetDuration(1)
+            Run("pandemic", button.AddPandemicActiveAnimation, button, loop)
+        end
+    elseif config.style == "alert" then
+        -- Classic spell-activation alert glow.
+        local alert = holder:CreateTexture(nil, "OVERLAY")
+        alert:SetTexture("Interface\\SpellActivationOverlay\\IconAlert")
+        alert:SetTexCoord(0.00781250, 0.50781250, 0.27734375, 0.52734375)
+        alert:SetBlendMode("ADD")
+        alert:SetVertexColor(r, g, b, config.alpha)
+        alert:SetPoint("CENTER")
+        alert:SetSize(GetIconSize() * config.size, GetIconSize() * config.size)
+        AddGlowRegion(button, alert)
     elseif config.style == "tint" then
         local tint = holder:CreateTexture(nil, "OVERLAY")
         tint:SetColorTexture(r, g, b, config.alpha)
         tint:SetAllPoints()
+        -- Rounded corners via Blizzard's cooldown-manager icon mask; falls back to square if the atlas is missing.
+        local mask = holder:CreateMaskTexture()
+        mask:SetAllPoints()
+        if pcall(mask.SetAtlas, mask, "UI-HUD-CoolDownManager-Mask") then
+            tint:AddMaskTexture(mask)
+        end
         AddGlowRegion(button, tint)
     else
         local function Strip(point1, point2, width, height)
@@ -249,6 +288,16 @@ local function ApplyPandemicGlow(button)
         Strip("BOTTOMLEFT", "BOTTOMRIGHT", nil, config.size)
         Strip("TOPLEFT", "BOTTOMLEFT", config.size)
         Strip("TOPRIGHT", "BOTTOMRIGHT", config.size)
+    end
+
+    if config.fadeIn > 0 then
+        local fadeGroup = fadeParent:CreateAnimationGroup()
+        local fadeIn = fadeGroup:CreateAnimation("Alpha")
+        fadeIn:SetFromAlpha(0)
+        fadeIn:SetToAlpha(1)
+        fadeIn:SetDuration(config.fadeIn)
+        fadeIn:SetSmoothing("IN")
+        Run("pandemic", button.AddPandemicActiveAnimation, button, fadeGroup)
     end
 
     if config.pulse > 0 then
@@ -301,14 +350,20 @@ function FF:HandleAuraContainerGlowCommand(args)
         saved.alpha = math.max(0, math.min(1, number))
     elseif key == "pulse" and number then
         saved.pulse = math.max(0, number)
+    elseif key == "fadein" and number then
+        saved.fadeIn = math.max(0, math.min(2, number))
     elseif key == "min" and number then
         saved.minAlpha = math.max(0, math.min(1, number))
     elseif key == "size" and number and number > 0 then
         local style = GetGlowConfig().style
-        saved.size = style == "ring" and math.min(number, 6) or math.min(number, GetIconSize() / 2)
+        if style == "border" then
+            saved.size = math.min(number, GetIconSize() / 2)
+        else
+            saved.scale = math.min(number, 6)
+        end
     elseif key then
-        self:Print("Usage: glow style ring|border|tint|none, color <RRGGBB or r g b 0-1>, alpha <0-1>, "
-            .. "pulse <seconds, 0 = steady>, min <0-1>, size <ring scale, or border pixels>, reset")
+        self:Print("Usage: glow style ring|proc|alert|border|tint|none, color <RRGGBB or r g b 0-1>, alpha <0-1>, "
+            .. "pulse <seconds, 0 = steady>, min <0-1>, fadein <0-2 seconds, 0 = off>, size <glow scale, or border pixels>, reset")
     end
 
     self:RebuildAuraContainers()
@@ -706,7 +761,7 @@ function FF:GetAuraContainerSetting(name)
     elseif name == "spacing" then
         return RawNumber("auraContainerSpacing", ICON_SPACING, 0, 20)
     elseif name == "iconSize" then
-        return RawNumber("auraContainerIconSize", NATIVE_AURA_SIZE, 4, 64)
+        return RawNumber("auraContainerIconSize", DEFAULT_BASE_SIZE, 4, 64)
     elseif name == "scale" then
         return RawNumber("auraContainerIconScale", DEFAULT_ICON_SCALE, 50, 200)
     elseif name == "timer" then
@@ -715,6 +770,12 @@ function FF:GetAuraContainerSetting(name)
         return glow.style
     elseif name == "glowPulse" then
         return glow.pulse
+    elseif name == "glowFadeIn" then
+        return glow.fadeIn
+    elseif name == "glowAlpha" then
+        return glow.alpha
+    elseif name == "glowSize" then
+        return glow.size
     elseif name == "swipeShow" then
         return swipe.show
     elseif name == "swipeEdge" then
@@ -742,9 +803,14 @@ function FF:SetAuraContainerSetting(name, value)
         self:SetAuraContainerShowTimer(value == true)
     elseif name == "glowStyle" and GLOW_STYLES[value] then
         SaveSub("auraContainerGlowConfig", "style", value)
-        SaveSub("auraContainerGlowConfig", "size", nil)
     elseif name == "glowPulse" then
         SaveSub("auraContainerGlowConfig", "pulse", tonumber(value))
+    elseif name == "glowSize" then
+        SaveSub("auraContainerGlowConfig", "scale", tonumber(value))
+    elseif name == "glowFadeIn" then
+        SaveSub("auraContainerGlowConfig", "fadeIn", tonumber(value))
+    elseif name == "glowAlpha" then
+        SaveSub("auraContainerGlowConfig", "alpha", tonumber(value))
     elseif name == "swipeShow" then
         SaveSub("auraContainerSwipe", "show", value == true)
     elseif name == "swipeEdge" then

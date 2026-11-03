@@ -7,8 +7,8 @@ local SettingsLib = LibStub("LibEQOLSettingsMode-1.0")
 local BuffSettings = {}
 addon.BuffSettings = BuffSettings
 
-local GLOW_LABELS = { ring = "Ring", border = "Border", tint = "Tint", none = "None" }
-local GLOW_ORDER = { "ring", "border", "tint", "none" }
+local GLOW_LABELS = { ring = "Ring", proc = "Proc", alert = "Spell Alert", border = "Border", tint = "Tint", none = "None" }
+local GLOW_ORDER = { "ring", "proc", "alert", "border", "tint", "none" }
 
 function BuffSettings:CreateBuffSettings(category, options)
     local opts = type(options) == "table" and options or {}
@@ -55,7 +55,7 @@ function BuffSettings:CreateBuffSettings(category, options)
             max = max,
             step = step,
             formatter = function(value)
-                return string.format(format or "%d", format == "%d%%" and name == "swipeAlpha" and value * 100 or value)
+                return string.format(format or "%d", format == "%d%%" and (name == "swipeAlpha" or name == "glowAlpha") and value * 100 or value)
             end,
             get = Get(name),
             set = Set(name),
@@ -141,10 +141,10 @@ function BuffSettings:CreateBuffSettings(category, options)
     end
 
     Slider("max", "Max Buffs", 6, 1, 12, 1, "Maximum number of buffs per frame.", "%d", Custom(layoutSection))
-    Slider("iconSize", "Icon Size", 11, 4, 32, 1,
+    Slider("iconSize", "Icon Size", 12, 4, 32, 1,
         "Base icon size in pixels, before Icon Scale. Blizzard's own base size is 11px.", "%dpx", Custom(layoutSection))
     Slider("scale", "Icon Scale", 200, 50, 200, 5,
-        "Multiplies Icon Size, like Edit Mode's Buff Icon Size. 11px at 200% is 22px.", "%d%%", Custom(layoutSection))
+        "Multiplies Icon Size, like Edit Mode's Buff Icon Size. 12px at 200% is 24px.", "%d%%", Custom(layoutSection))
     Slider("spacing", "Spacing", 2, 0, 20, 1, "Gap between icons in pixels.", "%dpx", Custom(layoutSection))
 
     local placementSection = Section("Placement")
@@ -160,8 +160,11 @@ function BuffSettings:CreateBuffSettings(category, options)
     })
 
     local glowSection = Section("Expiring Glow")
-    Dropdown("glowStyle", "Glow Style", "ring", GLOW_LABELS, GLOW_ORDER,
+    Dropdown("glowStyle", "Glow Style", "alert", GLOW_LABELS, GLOW_ORDER,
         "Highlight shown while a buff is in its refresh window (Blizzard's pandemic timing).", On(glowSection))
+    Slider("glowSize", "Glow Size", 1.7, 1.5, 1.8, 0.01, "Glow size relative to the icon. Applies to Ring, Proc and Spell Alert.", "%.2f", On(glowSection))
+    Slider("glowAlpha", "Glow Opacity", 1, 0.1, 1, 0.05, "Opacity of the glow.", "%d%%", On(glowSection))
+    Slider("glowFadeIn", "Glow Fade In", 1, 0, 2, 0.1, "Seconds the glow takes to fade in once a buff starts expiring, before it pulses. 0 shows it instantly.", "%.1fs", On(glowSection))
     Slider("glowPulse", "Glow Pulse", 0.7, 0, 3, 0.1, "Seconds per pulse. 0 keeps the glow steady.", "%.1fs", On(glowSection))
 
     local swipeSection = Section("Cooldown")
