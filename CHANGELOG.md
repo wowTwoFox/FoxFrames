@@ -12,3 +12,10 @@
 - Aura caching now ignores non-group units (nameplates, target, and so on).
 - Blizzard hooks are installed through a guarded helper, and a warning is printed
   when a required Blizzard frame or API is missing.
+- Simplified Player Name and Player Status options: separate Customize switches for
+  Text and Placement, a Position dropdown (inside top/center/bottom, or outside
+  left/right/above/below), an Align dropdown (which edge to line up with), a Position
+  Offset slider (gap from the frame edge) and an Alignment Offset slider (slide along
+  the aligned edge). "Anchor To" stays last. Raid keeps its "Use Party Settings /
+  Enabled / Disabled" choice for each. Old placement settings are not migrated and
+  reset to defaults.

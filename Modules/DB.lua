@@ -34,13 +34,49 @@ local raidFrameOverrideTypes = {
 
 local defaultColorSettings = { r = 1, g = 1, b = 1 }
 
+-- Position picks where the element goes. Align picks which edge it lines up with along that side.
+local positions = {
+    INSIDE_TOP = "INSIDE_TOP",
+    INSIDE_CENTER = "INSIDE_CENTER",
+    INSIDE_BOTTOM = "INSIDE_BOTTOM",
+    OUTSIDE_LEFT = "OUTSIDE_LEFT",
+    OUTSIDE_RIGHT = "OUTSIDE_RIGHT",
+    OUTSIDE_ABOVE = "OUTSIDE_ABOVE",
+    OUTSIDE_BELOW = "OUTSIDE_BELOW",
+}
+
+-- START is left (or top for left/right sides), END is right (or bottom).
+local alignments = {
+    START = "START",
+    CENTER = "CENTER",
+    END = "END",
+}
+
+-- Anchor points by alignment: { element point, frame point }
+local positionAnchors = {
+    INSIDE_TOP = { START = { "TOPLEFT", "TOPLEFT" }, CENTER = { "TOP", "TOP" }, END = { "TOPRIGHT", "TOPRIGHT" } },
+    INSIDE_CENTER = { START = { "LEFT", "LEFT" }, CENTER = { "CENTER", "CENTER" }, END = { "RIGHT", "RIGHT" } },
+    INSIDE_BOTTOM = { START = { "BOTTOMLEFT", "BOTTOMLEFT" }, CENTER = { "BOTTOM", "BOTTOM" }, END = { "BOTTOMRIGHT", "BOTTOMRIGHT" } },
+    OUTSIDE_ABOVE = { START = { "BOTTOMLEFT", "TOPLEFT" }, CENTER = { "BOTTOM", "TOP" }, END = { "BOTTOMRIGHT", "TOPRIGHT" } },
+    OUTSIDE_BELOW = { START = { "TOPLEFT", "BOTTOMLEFT" }, CENTER = { "TOP", "BOTTOM" }, END = { "TOPRIGHT", "BOTTOMRIGHT" } },
+    OUTSIDE_LEFT = { START = { "TOPRIGHT", "TOPLEFT" }, CENTER = { "RIGHT", "LEFT" }, END = { "BOTTOMRIGHT", "BOTTOMLEFT" } },
+    OUTSIDE_RIGHT = { START = { "TOPLEFT", "TOPRIGHT" }, CENTER = { "LEFT", "RIGHT" }, END = { "BOTTOMLEFT", "BOTTOMRIGHT" } },
+}
+
 local defaultFrameSettings = {
     anchorTarget = frameAnchorTargets.FRAME,
-    position = anchorPoints.CENTER,
-    offsetX = 0,
-    offsetY = 0,
-    useRelativeOffsets = true,
-    anchorMode = anchorModes.INSIDE,
+    position = positions.INSIDE_CENTER,
+    align = alignments.CENTER,
+    positionOffset = 0,
+    alignOffset = 0,
+}
+
+local defaultNameFrameSettings = {
+    anchorTarget = frameAnchorTargets.FRAME,
+    position = positions.INSIDE_TOP,
+    align = alignments.CENTER,
+    positionOffset = 3,
+    alignOffset = 0,
 }
 
 local defaultPlayerNameTextSettings = {
@@ -57,50 +93,32 @@ local defaultPlayerStatusTextSettings = {
     useClassColors = false,
 }
 
-local defaultPlayerStatusSettings = {
-    text = defaultPlayerStatusTextSettings,
-    customizeFrame = true,
-    customizeText = true,
-    customizeFrameType = raidFrameOverrideTypes.PARTY,
-    customizeTextType = raidFrameOverrideTypes.PARTY,
-    frame = defaultFrameSettings
-}
-
-local defaultPlayerNameSettings = {
-    text = defaultPlayerNameTextSettings,
-    customizeFrame = false,
-    customizeText = true,
-    customizeFrameType = raidFrameOverrideTypes.PARTY,
-    customizeTextType = raidFrameOverrideTypes.PARTY,
-    frame = defaultFrameSettings
-}
-
 local defaultPartyPlayerStatusSettings = {
-    text = defaultPlayerStatusSettings.text,
-    customizeFrame = true,
     customizeText = true,
-    frame = defaultPlayerStatusSettings.frame
+    customizeFrame = true,
+    text = defaultPlayerStatusTextSettings,
+    frame = defaultFrameSettings,
 }
 
 local defaultPartyPlayerNameSettings = {
-    text = defaultPlayerNameSettings.text,
-    customizeFrame = true,
     customizeText = true,
-    frame = defaultPlayerNameSettings.frame
+    customizeFrame = true,
+    text = defaultPlayerNameTextSettings,
+    frame = defaultNameFrameSettings,
 }
 
 local defaultRaidPlayerStatusSettings = {
-    text = defaultPlayerStatusSettings.text,
-    customizeFrameType = raidFrameOverrideTypes.PARTY,
     customizeTextType = raidFrameOverrideTypes.PARTY,
-    frame = defaultPlayerStatusSettings.frame
+    customizeFrameType = raidFrameOverrideTypes.PARTY,
+    text = defaultPlayerStatusTextSettings,
+    frame = defaultFrameSettings,
 }
 
 local defaultRaidPlayerNameSettings = {
-    text = defaultPlayerNameSettings.text,
-    customizeFrameType = raidFrameOverrideTypes.PARTY,
     customizeTextType = raidFrameOverrideTypes.PARTY,
-    frame = defaultPlayerNameSettings.frame
+    customizeFrameType = raidFrameOverrideTypes.PARTY,
+    text = defaultPlayerNameTextSettings,
+    frame = defaultNameFrameSettings,
 }
 
 local defaultSettings = {
@@ -128,81 +146,6 @@ local defaultSettings = {
         playerName = defaultRaidPlayerNameSettings,
     },
 }
-
-local function GetFrameAnchorsAndOffsets(frameProfile, defaults, offsetMin, offsetMax, layoutAxis)
-    local sanitizedDefaults = defaults
-    if type(sanitizedDefaults) ~= "table" then
-        sanitizedDefaults = {}
-    end
-
-    local configured = frameProfile
-    if type(configured) ~= "table" then
-        configured = {}
-    end
-
-    local relativeFallback = sanitizedDefaults.position or anchorPoints.CENTER
-    local relativeAnchor = Utils:SanitizeAnchorPoint(configured.position, relativeFallback)
-
-    local frameAnchor = relativeAnchor
-    local modeFallback = sanitizedDefaults.anchorMode or anchorModes.INSIDE
-    local mode = Utils:SanitizeAnchorMode(configured.anchorMode, modeFallback)
-
-    if mode == anchorModes.OUTSIDEV then
-        frameAnchor = Utils:FlipVerticalAnchorPoint(relativeAnchor)
-    elseif mode == anchorModes.OUTSIDEH then
-        frameAnchor = Utils:FlipHorizontalAnchorPoint(relativeAnchor)
-    elseif mode == anchorModes.AUTO then
-        local verticalCandidate = Utils:FlipVerticalAnchorPoint(relativeAnchor)
-        local horizontalCandidate = Utils:FlipHorizontalAnchorPoint(relativeAnchor)
-
-        layoutAxis = Utils:SanitizeLayoutAxis(layoutAxis)
-        local preferred
-
-        -- Auto chooses an outside axis based on the party frame alignment:
-        -- - Frames in a column (VERTICAL) -> prefer outside horizontally (LEFT/RIGHT)
-        -- - Frames in a row (HORIZONTAL) -> prefer outside vertically (TOP/BOTTOM)
-        -- If the preferred axis doesn't move the anchor (e.g. TOP has no horizontal flip),
-        -- fall back to the other axis.
-        if layoutAxis == layoutAxisValues.VERTICAL then
-            preferred = horizontalCandidate
-            if preferred == relativeAnchor then
-                preferred = verticalCandidate
-            end
-        elseif layoutAxis == layoutAxisValues.HORIZONTAL then
-            preferred = verticalCandidate
-            if preferred == relativeAnchor then
-                preferred = horizontalCandidate
-            end
-        else
-            preferred = verticalCandidate
-            if preferred == relativeAnchor then
-                preferred = horizontalCandidate
-            end
-        end
-
-        if preferred ~= relativeAnchor then
-            frameAnchor = preferred
-        end
-    end
-
-    local fallbackX = sanitizedDefaults.offsetX or 0
-    local fallbackY = sanitizedDefaults.offsetY or 0
-
-    local min = type(offsetMin) == "number" and offsetMin or -200
-    local max = type(offsetMax) == "number" and offsetMax or 200
-
-    local offsetX = Utils:ClampInteger(configured.offsetX, min, max, fallbackX)
-    local offsetY = Utils:ClampInteger(configured.offsetY, min, max, fallbackY)
-
-    local fallbackUseRelativeOffsets = sanitizedDefaults.useRelativeOffsets ~= false
-    local useRelativeOffsets = Utils:SanitizeBoolean(configured.useRelativeOffsets, fallbackUseRelativeOffsets)
-    if useRelativeOffsets then
-        offsetX, offsetY = Utils:FlipToRelativeOffsets(offsetX, offsetY, frameAnchor)
-    end
-
-    return frameAnchor, relativeAnchor, offsetX, offsetY
-end
-
 
 local function GetTextColorAndOpacity(profile)
     local color = profile.color
@@ -232,145 +175,138 @@ local function NewDBInstance()
     return instance
 end
 
-local function GetRaidPlayerStatusTextOverrideType(self)
-    local value = self.storage:GetOptionAtPath("profile.raidFrame.playerStatus.customizeTextType", raidFrameOverrideTypes)
-    return value or raidFrameOverrideTypes.PARTY
-end
+-- Returns the element anchor, the frame anchor, and the screen offsets.
+-- Position Offset is the gap along the main axis: positive moves further inside for inside positions
+-- (down for Inside Center) and further out for outside ones.
+-- Alignment Offset slides along the aligned edge: positive moves away from the aligned edge
+-- (right or up when centered).
+local function GetPlacementAnchorsAndOffsets(frameProfile, defaults, offsetMin, offsetMax)
+    local configured = type(frameProfile) == "table" and frameProfile or {}
+    local fallbacks = type(defaults) == "table" and defaults or {}
 
-local function GetRaidPlayerStatusFrameOverrideType(self)
-    local value = self.storage:GetOptionAtPath("profile.raidFrame.playerStatus.customizeFrameType", raidFrameOverrideTypes)
-    return value or raidFrameOverrideTypes.PARTY
-end
+    local position = Utils:SanitizeOption(configured.position, positions)
+        or Utils:SanitizeOption(fallbacks.position, positions)
+        or positions.INSIDE_CENTER
+    local align = Utils:SanitizeOption(configured.align, alignments)
+        or Utils:SanitizeOption(fallbacks.align, alignments)
+        or alignments.CENTER
 
-local function GetRaidPlayerNameTextOverrideType(self)
-    local value = self.storage:GetOptionAtPath("profile.raidFrame.playerName.customizeTextType", raidFrameOverrideTypes)
-    return value or raidFrameOverrideTypes.PARTY
-end
+    local anchors = positionAnchors[position][align]
+    local point, relativePoint = anchors[1], anchors[2]
 
-local function GetRaidPlayerNameFrameOverrideType(self)
-    local value = self.storage:GetOptionAtPath("profile.raidFrame.playerName.customizeFrameType", raidFrameOverrideTypes)
-    return value or raidFrameOverrideTypes.PARTY
-end
+    local positionOffset = Utils:ClampInteger(configured.positionOffset, offsetMin, offsetMax, fallbacks.positionOffset or 0)
+    local alignOffset = Utils:ClampInteger(configured.alignOffset, offsetMin, offsetMax, fallbacks.alignOffset or 0)
 
-local function GetFrameBasePath(isRaid, overrideType)
-    if isRaid == true and overrideType == raidFrameOverrideTypes.ENABLED then
-        return "profile.raidFrame"
+    local offsetX, offsetY
+    if position == positions.OUTSIDE_LEFT or position == positions.OUTSIDE_RIGHT then
+        local shiftSign = align == alignments.START and -1 or 1
+        offsetX = position == positions.OUTSIDE_LEFT and -positionOffset or positionOffset
+        offsetY = alignOffset * shiftSign
+    else
+        local shiftSign = align == alignments.END and -1 or 1
+        local distanceSign = 1
+        if position == positions.INSIDE_TOP or position == positions.INSIDE_CENTER or position == positions.OUTSIDE_BELOW then
+            distanceSign = -1
+        end
+        offsetX = alignOffset * shiftSign
+        offsetY = positionOffset * distanceSign
     end
-    return "profile.partyFrame"
+
+    return point, relativePoint, offsetX, offsetY
 end
 
-function Object:GetEffectivePlayerStatusFrameCustomize(isRaid)
+-- Resolves a section ("Text" or "Frame") of an element. Raid can reuse the party settings,
+-- use its own, or be disabled. Returns whether it is customized and which base path to read.
+local function ResolveSection(self, isRaid, element, section)
+    local partyBase = "profile.partyFrame." .. element
     if isRaid == true then
-        local overrideType = GetRaidPlayerStatusFrameOverrideType(self)
+        local raidBase = "profile.raidFrame." .. element
+        local overrideType = self.storage:GetOptionAtPath(raidBase .. ".customize" .. section .. "Type", raidFrameOverrideTypes)
+            or raidFrameOverrideTypes.PARTY
         if overrideType == raidFrameOverrideTypes.DISABLED then
-            return false
+            return false, partyBase
         end
         if overrideType == raidFrameOverrideTypes.ENABLED then
-            return true
+            return true, raidBase
         end
     end
 
-    local value = self.storage:GetBooleanAtPath("profile.partyFrame.playerStatus.customizeFrame")
-    return value == true
+    return self.storage:GetBooleanAtPath(partyBase .. ".customize" .. section) == true, partyBase
 end
 
-function Object:GetEffectivePlayerStatusTextCustomize(isRaid)
-    if isRaid == true then
-        local overrideType = GetRaidPlayerStatusTextOverrideType(self)
-        if overrideType == raidFrameOverrideTypes.DISABLED then
-            return false
-        end
-        if overrideType == raidFrameOverrideTypes.ENABLED then
-            return true
-        end
-    end
-
-    local value = self.storage:GetBooleanAtPath("profile.partyFrame.playerStatus.customizeText")
-    return value == true
-end
-
-function Object:GetEffectivePlayerNameFrameCustomize(isRaid)
-    if isRaid == true then
-        local overrideType = GetRaidPlayerNameFrameOverrideType(self)
-        if overrideType == raidFrameOverrideTypes.DISABLED then
-            return false
-        end
-        if overrideType == raidFrameOverrideTypes.ENABLED then
-            return true
-        end
-    end
-
-    local value = self.storage:GetBooleanAtPath("profile.partyFrame.playerName.customizeFrame")
-    return value == true
-end
-
-function Object:GetEffectivePlayerNameTextCustomize(isRaid)
-    if isRaid == true then
-        local overrideType = GetRaidPlayerNameTextOverrideType(self)
-        if overrideType == raidFrameOverrideTypes.DISABLED then
-            return false
-        end
-        if overrideType == raidFrameOverrideTypes.ENABLED then
-            return true
-        end
-    end
-
-    local value = self.storage:GetBooleanAtPath("profile.partyFrame.playerName.customizeText")
-    return value == true
-end
-
-local function GetEffectivePlayerAnchorsAndOffsets(self, path, layoutAxis)
-    local profile, defaults = self.storage:GetValueAndDefaultAtPath(path)
-    local defaultTarget = defaults.anchorTarget or frameAnchorTargets.FRAME
-    local target = Utils:SanitizeOption(profile and profile.anchorTarget, frameAnchorTargets) or defaultTarget
-    local point, relativePoint, offsetX, offsetY = GetFrameAnchorsAndOffsets(profile, defaults, -100, 100, layoutAxis)
+local function GetElementAnchorsAndOffsets(self, isRaid, element)
+    local _, basePath = ResolveSection(self, isRaid, element, "Frame")
+    local profile, defaults = self.storage:GetValueAndDefaultAtPath(basePath .. ".frame")
+    defaults = type(defaults) == "table" and defaults or {}
+    local target = Utils:SanitizeOption(profile and profile.anchorTarget, frameAnchorTargets)
+        or defaults.anchorTarget
+        or frameAnchorTargets.FRAME
+    local point, relativePoint, offsetX, offsetY = GetPlacementAnchorsAndOffsets(profile, defaults, -40, 40)
     return point, relativePoint, target, offsetX, offsetY
 end
 
-function Object:GetEffectivePlayerStatusAnchorsAndOffsets(layoutAxis, isRaid)
-    local basePath = GetFrameBasePath(isRaid, GetRaidPlayerStatusFrameOverrideType(self))
-    return GetEffectivePlayerAnchorsAndOffsets(self, basePath .. ".playerStatus.frame", layoutAxis)
+local function GetElementColor(self, isRaid, element)
+    local _, basePath = ResolveSection(self, isRaid, element, "Text")
+    local profile = self.storage:GetValuesTableAtPath(basePath)
+    return GetTextColorAndOpacity(GetTextProfile(profile))
 end
 
-function Object:GetEffectivePlayerNameAnchorsAndOffsets(layoutAxis, isRaid)
-    local basePath = GetFrameBasePath(isRaid, GetRaidPlayerNameFrameOverrideType(self))
-    return GetEffectivePlayerAnchorsAndOffsets(self, basePath .. ".playerName.frame", layoutAxis)
+local function GetElementUseClassColors(self, isRaid, element)
+    local _, basePath = ResolveSection(self, isRaid, element, "Text")
+    return self.storage:GetBooleanAtPath(basePath .. ".text.useClassColors") == true
+end
+
+local function GetElementFontSize(self, isRaid, element)
+    local _, basePath = ResolveSection(self, isRaid, element, "Text")
+    return self.storage:GetIntegerAtPath(basePath .. ".text.fontSize", 8, 32) or 10
+end
+
+function Object:GetEffectivePlayerStatusFrameCustomize(isRaid)
+    return (ResolveSection(self, isRaid, "playerStatus", "Frame"))
+end
+
+function Object:GetEffectivePlayerStatusTextCustomize(isRaid)
+    return (ResolveSection(self, isRaid, "playerStatus", "Text"))
+end
+
+function Object:GetEffectivePlayerNameFrameCustomize(isRaid)
+    return (ResolveSection(self, isRaid, "playerName", "Frame"))
+end
+
+function Object:GetEffectivePlayerNameTextCustomize(isRaid)
+    return (ResolveSection(self, isRaid, "playerName", "Text"))
+end
+
+function Object:GetEffectivePlayerStatusAnchorsAndOffsets(_, isRaid)
+    return GetElementAnchorsAndOffsets(self, isRaid, "playerStatus")
+end
+
+function Object:GetEffectivePlayerNameAnchorsAndOffsets(_, isRaid)
+    return GetElementAnchorsAndOffsets(self, isRaid, "playerName")
 end
 
 function Object:GetEffectivePlayerStatusColor(isRaid)
-    local basePath = GetFrameBasePath(isRaid, GetRaidPlayerStatusTextOverrideType(self))
-    local profile = self.storage:GetValuesTableAtPath(basePath .. ".playerStatus")
-    return GetTextColorAndOpacity(GetTextProfile(profile))
+    return GetElementColor(self, isRaid, "playerStatus")
 end
 
 function Object:GetEffectivePlayerStatusUseClassColors(isRaid)
-    local basePath = GetFrameBasePath(isRaid, GetRaidPlayerStatusTextOverrideType(self))
-    local value = self.storage:GetBooleanAtPath(basePath .. ".playerStatus.text.useClassColors")
-    return value == true
+    return GetElementUseClassColors(self, isRaid, "playerStatus")
 end
 
 function Object:GetEffectivePlayerStatusFontSize(isRaid)
-    local basePath = GetFrameBasePath(isRaid, GetRaidPlayerStatusTextOverrideType(self))
-    local value = self.storage:GetIntegerAtPath(basePath .. ".playerStatus.text.fontSize", 8, 32)
-    return value or 10
+    return GetElementFontSize(self, isRaid, "playerStatus")
 end
 
 function Object:GetEffectivePlayerNameColor(isRaid)
-    local basePath = GetFrameBasePath(isRaid, GetRaidPlayerNameTextOverrideType(self))
-    local profile = self.storage:GetValuesTableAtPath(basePath .. ".playerName")
-    return GetTextColorAndOpacity(GetTextProfile(profile))
+    return GetElementColor(self, isRaid, "playerName")
 end
 
 function Object:GetEffectivePlayerNameUseClassColors(isRaid)
-    local basePath = GetFrameBasePath(isRaid, GetRaidPlayerNameTextOverrideType(self))
-    local value = self.storage:GetBooleanAtPath(basePath .. ".playerName.text.useClassColors")
-    return value == true
+    return GetElementUseClassColors(self, isRaid, "playerName")
 end
 
 function Object:GetEffectivePlayerNameFontSize(isRaid)
-    local basePath = GetFrameBasePath(isRaid, GetRaidPlayerNameTextOverrideType(self))
-    local value = self.storage:GetIntegerAtPath(basePath .. ".playerName.text.fontSize", 8, 32)
-    return value or 10
+    return GetElementFontSize(self, isRaid, "playerName")
 end
 
 function Object:GetAllowAnyAnchoring()
@@ -488,6 +424,8 @@ db.DEFAULT_SETTINGS = defaultSettings
 db.FRAME_ANCHOR_TARGETS = frameAnchorTargets
 db.PLAYER_FRAME_SHOW_TYPES = playerFrameShowTypes
 db.RAID_FRAME_OVERRIDE_TYPES = raidFrameOverrideTypes
+db.POSITIONS = positions
+db.ALIGNMENTS = alignments
 
 if addon then
     addon.DB = db

@@ -27,15 +27,13 @@ local function ValidateSettingsPath(path)
     end
 end
 
--- Incoming Casts / Targetted Spells settings were removed.
-
-local function CreatePartyPlayerTextElementSettings(category, options)
+local function CreatePlayerElementSettings(category, options)
     local opts = type(options) == "table" and options or {}
     local path = (type(opts.path) == "string" and opts.path ~= "" and opts.path)
     local prefix = (type(opts.prefix) == "string" and opts.prefix ~= "" and opts.prefix) or nil
     local onChanged = type(opts.onChanged) == "function" and opts.onChanged or nil
 
-    assert(type(onChanged) == "function", "FoxFrames: CreatePlayerTextElementSettings requires onChanged callback")
+    assert(type(onChanged) == "function", "FoxFrames: CreatePlayerElementSettings requires onChanged callback")
 
     if not (category and path and prefix) then
         return
@@ -43,89 +41,45 @@ local function CreatePartyPlayerTextElementSettings(category, options)
 
     ValidateSettingsPath(path)
 
-    SettingsLib:CreateHeader(category, {
-        name = "Text",
-    })
-
-    SettingsCommon:CreateCheckbox(category, {
-        path = path .. ".customizeText",
-        name = "Customize",
-        prefix = prefix,
-        onChanged = function()
-            onChanged("customizeText")
-        end,
-        desc = "Toggle text customization for this element.",
-    })
-
-    SettingsCommon:AddTextSettings(category, {
-        path = path .. ".text",
-        prefix = prefix,
-        onChanged = function(settingKey)
-            onChanged(settingKey)
-        end,
-    })
-
-    SettingsLib:CreateHeader(category, {
-        name = "Placement",
-    })
-
-    SettingsCommon:CreateCheckbox(category, {
-        path = path .. ".customizeFrame",
-        name = "Customize",
-        prefix = prefix,
-        onChanged = function()
-            onChanged("customizeFrame")
-        end,
-        desc = "Toggle frame customization for this element.",
-    })
-
-    SettingsCommon:AddFrameSettings(category, {
-        path = path .. ".frame",
-        prefix = prefix,
-        onChanged = function(settingKey)
-            onChanged(settingKey)
-        end,
-    })
-end
-
-local function CreateRaidPlayerTextElementSettings(category, options)
-    local opts = type(options) == "table" and options or {}
-    local path = (type(opts.path) == "string" and opts.path ~= "" and opts.path)
-    local prefix = (type(opts.prefix) == "string" and opts.prefix ~= "" and opts.prefix) or nil
-    local onChanged = type(opts.onChanged) == "function" and opts.onChanged or nil
-    local keyPrefix = (type(opts.keyPrefix) == "string" and opts.keyPrefix ~= "" and opts.keyPrefix)
-
-    assert(type(onChanged) == "function", "FoxFrames: CreatePlayerTextElementSettings requires onChanged callback")
-
-    if not (category and path and keyPrefix and prefix) then
-        return
+    local function CreateCustomizeControl(section, label)
+        local key = "customize" .. section
+        if opts.isRaid then
+            SettingsCommon:CreateDropdown(category, {
+                path = path .. "." .. key .. "Type",
+                name = "Customize",
+                values = {
+                    PARTY = "Use Party Settings",
+                    ENABLED = "Enabled",
+                    DISABLED = "Disabled",
+                },
+                order = { "PARTY", "ENABLED", "DISABLED" },
+                sanitize = function(value, fallback)
+                    return Utils:SanitizeOption(value, DB.RAID_FRAME_OVERRIDE_TYPES) or fallback
+                end,
+                onChanged = function(_)
+                    onChanged(key .. "Type")
+                end,
+                prefix = prefix,
+                desc = "Use the Party " .. label .. " settings, customize it separately for raids, or leave it as Blizzard's default.",
+            })
+        else
+            SettingsCommon:CreateCheckbox(category, {
+                path = path .. "." .. key,
+                name = "Customize",
+                prefix = prefix,
+                onChanged = function()
+                    onChanged(key)
+                end,
+                desc = "When off, Blizzard's default " .. label .. " is used.",
+            })
+        end
     end
 
-    ValidateSettingsPath(path)
-
     SettingsLib:CreateHeader(category, {
         name = "Text",
     })
 
-    local customizeTextPath = path .. ".customizeTextType"
-
-    SettingsCommon:CreateDropdown(category, {
-        path = customizeTextPath,
-        name = "Customize",
-        values = {
-            PARTY = "Use Party Settings",
-            ENABLED = "Enabled",
-            DISABLED = "Disabled",
-        },
-        sanitize = function(value, fallback)
-            return Utils:SanitizeOption(value, DB.RAID_FRAME_OVERRIDE_TYPES) or fallback
-        end,
-        onChanged = function(_)
-            onChanged("customizeTextType")
-        end,
-        prefix = prefix,
-        desc = "Enable customizations for this text, disable them, or reuse Party settings.",
-    })
+    CreateCustomizeControl("Text", "text")
 
     SettingsCommon:AddTextSettings(category, {
         path = path .. ".text",
@@ -139,23 +93,7 @@ local function CreateRaidPlayerTextElementSettings(category, options)
         name = "Placement",
     })
 
-    SettingsCommon:CreateDropdown(category, {
-        path = path .. ".customizeFrameType",
-        name = "Customize",
-        values = {
-            PARTY = "Use Party Settings",
-            ENABLED = "Enabled",
-            DISABLED = "Disabled",
-        },
-        sanitize = function(value, fallback)
-            return Utils:SanitizeOption(value, DB.RAID_FRAME_OVERRIDE_TYPES) or fallback
-        end,
-        onChanged = function(_)
-            onChanged("customizeFrameType")
-        end,
-        prefix = prefix,
-        desc = "Enable customizations for this frame, disable them, or reuse Party settings.",
-    })
+    CreateCustomizeControl("Frame", "placement")
 
     SettingsCommon:AddFrameSettings(category, {
         path = path .. ".frame",
@@ -223,7 +161,7 @@ function FrameSettings:CreatePartySettings(rootCategory, options)
     local basePath = "profile.partyFrame"
 
     local playerNameCategory = SettingsLib:CreateCategory(rootCategory, "Party: Player Name")
-    CreatePartyPlayerTextElementSettings(playerNameCategory, {
+    CreatePlayerElementSettings(playerNameCategory, {
         prefix = prefix .. "PlayerName_",
         path = basePath .. ".playerName",
         onChanged = function(_)
@@ -232,7 +170,7 @@ function FrameSettings:CreatePartySettings(rootCategory, options)
     })
 
     local playerStatusCategory = SettingsLib:CreateCategory(rootCategory, "Party: Player Status")
-    CreatePartyPlayerTextElementSettings(playerStatusCategory, {
+    CreatePlayerElementSettings(playerStatusCategory, {
         prefix = prefix .. "PlayerStatus_",
         path = basePath .. ".playerStatus",
         onChanged = function(_)
@@ -252,20 +190,20 @@ function FrameSettings:CreateRaidSettings(rootCategory, options)
     local basePath = "profile.raidFrame"
 
     local raidPlayerNameCategory = SettingsLib:CreateCategory(rootCategory, "Raid: Player Name")
-    CreateRaidPlayerTextElementSettings(raidPlayerNameCategory, {
+    CreatePlayerElementSettings(raidPlayerNameCategory, {
+        isRaid = true,
         prefix = prefix .. "PlayerName_",
         path = basePath .. ".playerName",
-        keyPrefix = "RaidPlayerName",
         onChanged = function(_)
             FF:ApplyPlayerNameSettings()
         end,
     })
 
     local raidPlayerStatusCategory = SettingsLib:CreateCategory(rootCategory, "Raid: Player Status")
-    CreateRaidPlayerTextElementSettings(raidPlayerStatusCategory, {
+    CreatePlayerElementSettings(raidPlayerStatusCategory, {
+        isRaid = true,
         prefix = prefix .. "PlayerStatus_",
         path = basePath .. ".playerStatus",
-        keyPrefix = "RaidPlayerStatus",
         onChanged = function(_)
             FF:ApplyPlayerStatusSettings()
         end,

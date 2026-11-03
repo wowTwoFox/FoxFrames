@@ -21,12 +21,28 @@ SettingsCommon.ANCHOR_POINT_LABELS = {
     [Constants.ANCHOR_POINTS.BOTTOMRIGHT] = "Bottom Right",
 }
 
-SettingsCommon.SPELL_BAR_ANCHOR_MODE_LABELS = {
-    [Constants.ANCHOR_MODES.INSIDE] = "Inside",
-    [Constants.ANCHOR_MODES.AUTO] = "Outside (Auto)",
-    [Constants.ANCHOR_MODES.OUTSIDEV] = "Outside (Vertical)",
-    [Constants.ANCHOR_MODES.OUTSIDEH] = "Outside (Horizontal)",
+SettingsCommon.POSITION_LABELS = {
+    INSIDE_TOP = "Inside: Top",
+    INSIDE_CENTER = "Inside: Center",
+    INSIDE_BOTTOM = "Inside: Bottom",
+    OUTSIDE_LEFT = "Outside: Left of frame",
+    OUTSIDE_RIGHT = "Outside: Right of frame",
+    OUTSIDE_ABOVE = "Outside: Above frame",
+    OUTSIDE_BELOW = "Outside: Below frame",
 }
+
+SettingsCommon.POSITION_ORDER = {
+    "INSIDE_TOP", "INSIDE_CENTER", "INSIDE_BOTTOM",
+    "OUTSIDE_LEFT", "OUTSIDE_RIGHT", "OUTSIDE_ABOVE", "OUTSIDE_BELOW",
+}
+
+SettingsCommon.ALIGNMENT_LABELS = {
+    START = "Left / Top",
+    CENTER = "Center / Middle",
+    END = "Right / Bottom",
+}
+
+SettingsCommon.ALIGNMENT_ORDER = { "START", "CENTER", "END" }
 
 SettingsCommon.FRAME_ANCHOR_TARGET_LABELS = {
     [DB.FRAME_ANCHOR_TARGETS.FRAME] = "Unit Frame",
@@ -112,16 +128,89 @@ function SettingsCommon:AddFrameSettings(category, options)
 
     local _, defaults = DB.storage:GetValueAndDefaultAtPath(path)
     defaults = type(defaults) == "table" and defaults or {}
+    local defaultPosition = Utils:SanitizeOption(defaults.position, DB.POSITIONS) or DB.POSITIONS.INSIDE_CENTER
+    local defaultAlign = Utils:SanitizeOption(defaults.align, DB.ALIGNMENTS) or DB.ALIGNMENTS.CENTER
     local defaultAnchorTarget = Utils:SanitizeOption(defaults.anchorTarget, DB.FRAME_ANCHOR_TARGETS) or DB.FRAME_ANCHOR_TARGETS.FRAME
-    local defaultPosition = Utils:SanitizeAnchorPoint(defaults.position, Constants.ANCHOR_POINTS.CENTER)
-    local defaultAnchorMode = Utils:SanitizeAnchorMode(defaults.anchorMode, Constants.ANCHOR_MODES.INSIDE)
-    local defaultOffsetX = Utils:ClampInteger(defaults.offsetX, -40, 40, 0)
-    local defaultOffsetY = Utils:ClampInteger(defaults.offsetY, -40, 40, 0)
-    local defaultUseRelativeOffsets = defaults.useRelativeOffsets ~= false
+    local defaultPositionOffset = Utils:ClampInteger(defaults.positionOffset, -40, 40, 0)
+    local defaultAlignOffset = Utils:ClampInteger(defaults.alignOffset, -40, 40, 0)
 
-    local function OnChanged(settingKey)
-        onChanged(settingKey)
-    end
+    local positionElement = self:CreateDropdown(category, {
+        path = path .. ".position",
+        name = "Position",
+        default = defaultPosition,
+        values = SettingsCommon.POSITION_LABELS,
+        order = SettingsCommon.POSITION_ORDER,
+        sanitize = function(value, fallback)
+            return Utils:SanitizeOption(value, DB.POSITIONS) or fallback
+        end,
+        onChanged = function()
+            onChanged("position")
+        end,
+        desc = "Inside places the element within the frame. Outside places it next to the frame.",
+        prefix = prefix,
+    })
+
+    self:CreateSlider(category, {
+        path = path .. ".positionOffset",
+        name = "Position Offset",
+        min = -40,
+        max = 40,
+        step = 1,
+        formatter = function(value)
+            return string.format("%ipx", Utils:ClampInteger(value, -40, 40, defaultPositionOffset))
+        end,
+        sanitize = function(value, fallback)
+            return Utils:ClampInteger(value, -40, 40, fallback)
+        end,
+        onChanged = function()
+            onChanged("positionOffset")
+        end,
+        desc = "Gap between the element and the frame edge. Positive moves further inside for Inside positions and further out for Outside ones. For Inside: Center, positive moves down.",
+        prefix = prefix,
+        parent = positionElement,
+        parentCheck = function()
+            return true
+        end,
+    })
+
+    local alignElement = self:CreateDropdown(category, {
+        path = path .. ".align",
+        name = "Align",
+        default = defaultAlign,
+        values = SettingsCommon.ALIGNMENT_LABELS,
+        order = SettingsCommon.ALIGNMENT_ORDER,
+        sanitize = function(value, fallback)
+            return Utils:SanitizeOption(value, DB.ALIGNMENTS) or fallback
+        end,
+        onChanged = function()
+            onChanged("align")
+        end,
+        desc = "Which edge to line up with along the chosen position. Use left, center or right for Inside, Above and Below. Use top, middle or bottom for Left and Right of the frame.",
+        prefix = prefix,
+    })
+
+    self:CreateSlider(category, {
+        path = path .. ".alignOffset",
+        name = "Alignment Offset",
+        min = -40,
+        max = 40,
+        step = 1,
+        formatter = function(value)
+            return string.format("%ipx", Utils:ClampInteger(value, -40, 40, defaultAlignOffset))
+        end,
+        sanitize = function(value, fallback)
+            return Utils:ClampInteger(value, -40, 40, fallback)
+        end,
+        onChanged = function()
+            onChanged("alignOffset")
+        end,
+        desc = "Slides the element along the aligned edge. Positive moves away from the edge chosen in Align. When centered, positive moves right (or up beside the frame).",
+        prefix = prefix,
+        parent = alignElement,
+        parentCheck = function()
+            return true
+        end,
+    })
 
     self:CreateDropdown(category, {
         path = path .. ".anchorTarget",
@@ -132,88 +221,9 @@ function SettingsCommon:AddFrameSettings(category, options)
             return Utils:SanitizeOption(value, DB.FRAME_ANCHOR_TARGETS) or fallback
         end,
         onChanged = function()
-            OnChanged("anchorTarget")
+            onChanged("anchorTarget")
         end,
-        desc = "Choose whether this element is anchored to the unit frame or to the health bar.",
-        prefix = prefix,
-    })
-
-    self:CreateDropdown(category, {
-        path = path .. ".position",
-        name = "Position",
-        default = defaultPosition,
-        values = SettingsCommon.ANCHOR_POINT_LABELS,
-        sanitize = function(value, fallback)
-            return Utils:SanitizeAnchorPoint(value, fallback or defaultPosition)
-        end,
-        onChanged = function()
-            OnChanged("position")
-        end,
-        desc = "Anchor point used for this element.",
-        prefix = prefix,
-    })
-
-    self:CreateDropdown(category, {
-        path = path .. ".anchorMode",
-        name = "Anchor Mode",
-        default = defaultAnchorMode,
-        values = SettingsCommon.SPELL_BAR_ANCHOR_MODE_LABELS,
-        sanitize = function(value, fallback)
-            return Utils:SanitizeAnchorMode(value, fallback or defaultAnchorMode)
-        end,
-        onChanged = function()
-            OnChanged("anchorMode")
-        end,
-        desc = "Inside uses the same anchor point as Position.\nOutside (Vertical) flips Top <-> Bottom.\nOutside (Horizontal) flips Left <-> Right.\nOutside (Auto) picks Vertical/Horizontal based on the party frame orientation (horizontal vs vertical layout).\nExample: party frames stacked top-to-bottom -> Auto uses Outside (Horizontal).",
-        prefix = prefix,
-    })
-
-    self:CreateSlider(category, {
-        path = path .. ".offsetX",
-        name = "X Offset",
-        min = -40,
-        max = 40,
-        step = 1,
-        formatter = function(value)
-            return string.format("%ipx", Utils:ClampInteger(value, -40, 40, defaultOffsetX))
-        end,
-        sanitize = function(value, fallback)
-            return Utils:ClampInteger(value, -40, 40, fallback)
-        end,
-        onChanged = function()
-            OnChanged("offsetX")
-        end,
-        desc = "Horizontal offset for anchoring.",
-        prefix = prefix,
-    })
-
-    self:CreateSlider(category, {
-        path = path .. ".offsetY",
-        name = "Y Offset",
-        min = -40,
-        max = 40,
-        step = 1,
-        formatter = function(value)
-            return string.format("%ipx", Utils:ClampInteger(value, -40, 40, defaultOffsetY))
-        end,
-        sanitize = function(value, fallback)
-            return Utils:ClampInteger(value, -40, 40, fallback)
-        end,
-        onChanged = function()
-            OnChanged("offsetY")
-        end,
-        desc = "Vertical offset for anchoring.",
-        prefix = prefix,
-    })
-
-    self:CreateCheckbox(category, {
-        path = path .. ".useRelativeOffsets",
-        name = "Use Relative Offsets",
-        default = defaultUseRelativeOffsets,
-        onChanged = function()
-            OnChanged("useRelativeOffsets")
-        end,
-        desc = "When enabled, X/Y offsets are flipped based on anchor point.",
+        desc = "Advanced: place this element relative to the whole unit frame or only the health bar.",
         prefix = prefix,
     })
 end
