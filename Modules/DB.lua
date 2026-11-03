@@ -223,20 +223,32 @@ local function GetPlacementAnchorsAndOffsets(frameProfile, defaults, offsetMin, 
     return point, relativePoint, offsetX, offsetY
 end
 
+-- Raid settings can reuse the party ones ("Same as Party"). Returns the raid-specific choice read
+-- from `key` when this is a raid frame that does not defer to party, otherwise nil.
+-- Also returns the party and raid base paths of the element.
+local function GetRaidChoice(self, isRaid, element, key, options, partyValue)
+    local partyBase = "profile.partyFrame." .. element
+    local raidBase = "profile.raidFrame." .. element
+    if isRaid ~= true then
+        return nil, partyBase, raidBase
+    end
+
+    local choice = self.storage:GetOptionAtPath(raidBase .. "." .. key, options) or partyValue
+    if choice == partyValue then
+        return nil, partyBase, raidBase
+    end
+    return choice, partyBase, raidBase
+end
+
 -- Resolves a section ("Text" or "Frame") of an element. Raid can reuse the party settings,
 -- use its own, or be disabled. Returns whether it is customized and which base path to read.
 local function ResolveSection(self, isRaid, element, section)
-    local partyBase = "profile.partyFrame." .. element
-    if isRaid == true then
-        local raidBase = "profile.raidFrame." .. element
-        local overrideType = self.storage:GetOptionAtPath(raidBase .. ".customize" .. section .. "Type", raidFrameOverrideTypes)
-            or raidFrameOverrideTypes.PARTY
-        if overrideType == raidFrameOverrideTypes.DISABLED then
-            return false, partyBase
-        end
-        if overrideType == raidFrameOverrideTypes.ENABLED then
-            return true, raidBase
-        end
+    local choice, partyBase, raidBase = GetRaidChoice(
+        self, isRaid, element, "customize" .. section .. "Type", raidFrameOverrideTypes, raidFrameOverrideTypes.PARTY)
+    if choice == raidFrameOverrideTypes.DISABLED then
+        return false, partyBase
+    elseif choice == raidFrameOverrideTypes.ENABLED then
+        return true, raidBase
     end
 
     return self.storage:GetBooleanAtPath(partyBase .. ".customize" .. section) == true, partyBase
@@ -255,13 +267,10 @@ end
 
 -- Color has its own mode (class, custom or Blizzard default); raid can also reuse the party mode.
 local function ResolveColorMode(self, isRaid, element)
-    local partyBase = "profile.partyFrame." .. element
-    if isRaid == true then
-        local raidBase = "profile.raidFrame." .. element
-        local raidMode = self.storage:GetOptionAtPath(raidBase .. ".colorMode", raidColorModes) or raidColorModes.PARTY
-        if raidMode ~= raidColorModes.PARTY then
-            return raidMode, raidBase
-        end
+    local raidMode, partyBase, raidBase = GetRaidChoice(
+        self, isRaid, element, "colorMode", raidColorModes, raidColorModes.PARTY)
+    if raidMode then
+        return raidMode, raidBase
     end
 
     return self.storage:GetOptionAtPath(partyBase .. ".colorMode", colorModes) or colorModes.DEFAULT, partyBase
