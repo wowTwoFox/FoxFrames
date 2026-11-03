@@ -32,6 +32,19 @@ local raidFrameOverrideTypes = {
     PARTY = "PARTY",
 }
 
+local colorModes = {
+    CLASS = "CLASS",
+    CUSTOM = "CUSTOM",
+    DEFAULT = "DEFAULT",
+}
+
+local raidColorModes = {
+    PARTY = "PARTY",
+    CLASS = "CLASS",
+    CUSTOM = "CUSTOM",
+    DEFAULT = "DEFAULT",
+}
+
 local defaultColorSettings = { r = 1, g = 1, b = 1 }
 
 -- Position picks where the element goes. Align picks which edge it lines up with along that side.
@@ -83,19 +96,18 @@ local defaultPlayerNameTextSettings = {
     fontSize = 8,
     opacity = 1,
     color = defaultColorSettings,
-    useClassColors = false,
 }
 
 local defaultPlayerStatusTextSettings = {
     fontSize = 17,
     opacity = 1,
     color = defaultColorSettings,
-    useClassColors = false,
 }
 
 local defaultPartyPlayerStatusSettings = {
     customizeText = true,
     customizeFrame = true,
+    colorMode = colorModes.DEFAULT,
     text = defaultPlayerStatusTextSettings,
     frame = defaultFrameSettings,
 }
@@ -103,6 +115,7 @@ local defaultPartyPlayerStatusSettings = {
 local defaultPartyPlayerNameSettings = {
     customizeText = true,
     customizeFrame = true,
+    colorMode = colorModes.DEFAULT,
     text = defaultPlayerNameTextSettings,
     frame = defaultNameFrameSettings,
 }
@@ -110,6 +123,7 @@ local defaultPartyPlayerNameSettings = {
 local defaultRaidPlayerStatusSettings = {
     customizeTextType = raidFrameOverrideTypes.PARTY,
     customizeFrameType = raidFrameOverrideTypes.PARTY,
+    colorMode = raidColorModes.PARTY,
     text = defaultPlayerStatusTextSettings,
     frame = defaultFrameSettings,
 }
@@ -117,6 +131,7 @@ local defaultRaidPlayerStatusSettings = {
 local defaultRaidPlayerNameSettings = {
     customizeTextType = raidFrameOverrideTypes.PARTY,
     customizeFrameType = raidFrameOverrideTypes.PARTY,
+    colorMode = raidColorModes.PARTY,
     text = defaultPlayerNameTextSettings,
     frame = defaultNameFrameSettings,
 }
@@ -245,15 +260,32 @@ local function GetElementAnchorsAndOffsets(self, isRaid, element)
     return point, relativePoint, target, offsetX, offsetY
 end
 
-local function GetElementColor(self, isRaid, element)
-    local _, basePath = ResolveSection(self, isRaid, element, "Text")
-    local profile = self.storage:GetValuesTableAtPath(basePath)
-    return GetTextColorAndOpacity(GetTextProfile(profile))
+-- Color has its own mode (class, custom or Blizzard default); raid can also reuse the party mode.
+local function ResolveColorMode(self, isRaid, element)
+    local partyBase = "profile.partyFrame." .. element
+    if isRaid == true then
+        local raidBase = "profile.raidFrame." .. element
+        local raidMode = self.storage:GetOptionAtPath(raidBase .. ".colorMode", raidColorModes) or raidColorModes.PARTY
+        if raidMode ~= raidColorModes.PARTY then
+            return raidMode, raidBase
+        end
+    end
+
+    return self.storage:GetOptionAtPath(partyBase .. ".colorMode", colorModes) or colorModes.DEFAULT, partyBase
 end
 
-local function GetElementUseClassColors(self, isRaid, element)
-    local _, basePath = ResolveSection(self, isRaid, element, "Text")
-    return self.storage:GetBooleanAtPath(basePath .. ".text.useClassColors") == true
+local function GetElementColor(self, isRaid, element)
+    local _, colorBase = ResolveColorMode(self, isRaid, element)
+    local colorProfile = GetTextProfile(self.storage:GetValuesTableAtPath(colorBase))
+    local textCustomized, textBase = ResolveSection(self, isRaid, element, "Text")
+    local opacityProfile = textCustomized and GetTextProfile(self.storage:GetValuesTableAtPath(textBase)) or {}
+    local r, g, b = GetTextColorAndOpacity(colorProfile)
+    local _, _, _, a = GetTextColorAndOpacity({ opacity = opacityProfile.opacity })
+    return r, g, b, a
+end
+
+local function GetElementColorMode(self, isRaid, element)
+    return (ResolveColorMode(self, isRaid, element))
 end
 
 local function GetElementFontSize(self, isRaid, element)
@@ -289,8 +321,8 @@ function Object:GetEffectivePlayerStatusColor(isRaid)
     return GetElementColor(self, isRaid, "playerStatus")
 end
 
-function Object:GetEffectivePlayerStatusUseClassColors(isRaid)
-    return GetElementUseClassColors(self, isRaid, "playerStatus")
+function Object:GetEffectivePlayerStatusColorMode(isRaid)
+    return GetElementColorMode(self, isRaid, "playerStatus")
 end
 
 function Object:GetEffectivePlayerStatusFontSize(isRaid)
@@ -301,8 +333,8 @@ function Object:GetEffectivePlayerNameColor(isRaid)
     return GetElementColor(self, isRaid, "playerName")
 end
 
-function Object:GetEffectivePlayerNameUseClassColors(isRaid)
-    return GetElementUseClassColors(self, isRaid, "playerName")
+function Object:GetEffectivePlayerNameColorMode(isRaid)
+    return GetElementColorMode(self, isRaid, "playerName")
 end
 
 function Object:GetEffectivePlayerNameFontSize(isRaid)
@@ -375,7 +407,6 @@ function Object:SetProfile(profileName)
     end
 
     Utils:Log("Switched profile", storage:GetCurrentProfile())
-    self:MigrateAndSanitizeDB()
 
     -- Remove AceDB's "Default" profile if it exists and is not the current profile.
     local currentProfile = storage:GetCurrentProfile()
@@ -391,13 +422,11 @@ function Object:ResetProfile()
 
     self.storage:ResetProfile()
     Utils:Log("Reset profile", self.storage:GetCurrentProfile())
-    self:MigrateAndSanitizeDB()
     return true
 end
 
 function Object:CopyProfile(sourceProfileName, isSilent)
     self.storage:CopyProfile(sourceProfileName, isSilent)
-    self:MigrateAndSanitizeDB()
 
     Utils:Log("Copied profile", {
         from = sourceProfileName,
@@ -416,7 +445,6 @@ function Object:InitializeDB()
     self.storage = Storage:New("FoxFramesDB", defaults)
     self.db = self.storage.db
     Utils:Log("Loaded profile", self.storage:GetCurrentProfile())
-    self:MigrateAndSanitizeDB()
 end
 
 local db = NewDBInstance()
@@ -424,6 +452,8 @@ db.DEFAULT_SETTINGS = defaultSettings
 db.FRAME_ANCHOR_TARGETS = frameAnchorTargets
 db.PLAYER_FRAME_SHOW_TYPES = playerFrameShowTypes
 db.RAID_FRAME_OVERRIDE_TYPES = raidFrameOverrideTypes
+db.COLOR_MODES = colorModes
+db.RAID_COLOR_MODES = raidColorModes
 db.POSITIONS = positions
 db.ALIGNMENTS = alignments
 

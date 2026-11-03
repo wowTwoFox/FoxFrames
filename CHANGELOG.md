@@ -19,3 +19,7 @@
   the aligned edge). "Anchor To" stays last. Raid keeps its "Use Party Settings /
   Enabled / Disabled" choice for each. Old placement settings are not migrated and
   reset to defaults.
+- Player Name and Player Status color now has its own Color dropdown (Blizzard Default,
+  Class Color or Custom; raid adds Same as Party). It replaces the Use
+  Class Colors checkbox, and the color picker is enabled only for Custom.
+- Removed all settings migrations. Old saved settings are no longer converted.

@@ -48,15 +48,15 @@ function FF:ApplyPlayerStatusColorForFrame(frame)
 
     local isRaid = Blizzard:InRaidGroup() == true
 
-    if not DB:GetEffectivePlayerStatusTextCustomize(isRaid) then
+    local colorMode = DB:GetEffectivePlayerStatusColorMode(isRaid)
+    if colorMode == DB.COLOR_MODES.DEFAULT then
         if fontString._ffFontColorCustomized then
             Utils:RevertCustomFontColor(fontString)
         end
         return
     end
 
-    local useClassColors = DB:GetEffectivePlayerStatusUseClassColors(isRaid)
-    if useClassColors then
+    if colorMode == DB.COLOR_MODES.CLASS then
         local classR, classG, classB = Blizzard:GetClassColorForUnit(frame and frame.unit)
         if classR and classG and classB then
             local _, _, _, alpha = DB:GetEffectivePlayerStatusColor(isRaid)
@@ -159,15 +159,15 @@ function FF:ApplyPlayerNameColorForFrame(frame)
 
     local isRaid = Blizzard:InRaidGroup() == true
 
-    if not DB:GetEffectivePlayerNameTextCustomize(isRaid) then
+    local colorMode = DB:GetEffectivePlayerNameColorMode(isRaid)
+    if colorMode == DB.COLOR_MODES.DEFAULT then
         if fontString._ffFontColorCustomized then
             Utils:RevertCustomFontColor(fontString)
         end
         return
     end
 
-    local useClassColors = DB:GetEffectivePlayerNameUseClassColors(isRaid)
-    if useClassColors then
+    if colorMode == DB.COLOR_MODES.CLASS then
         local classR, classG, classB = Blizzard:GetClassColorForUnit(frame and frame.unit)
         if classR and classG and classB then
             local _, _, _, alpha = DB:GetEffectivePlayerNameColor(isRaid)

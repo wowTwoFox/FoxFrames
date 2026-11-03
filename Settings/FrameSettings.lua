@@ -112,6 +112,28 @@ local function CreatePlayerElementSettings(category, options)
         end,
     })
 
+    SettingsCommon:AddColorSettings(category, {
+        path = path .. ".text",
+        modePath = path .. ".colorMode",
+        modeEnum = opts.isRaid and DB.RAID_COLOR_MODES or DB.COLOR_MODES,
+        modeValues = opts.isRaid and {
+            PARTY = "Same as Party",
+            CLASS = "Class Color",
+            CUSTOM = "Custom",
+            DEFAULT = "Blizzard Default",
+        } or {
+            CLASS = "Class Color",
+            CUSTOM = "Custom",
+            DEFAULT = "Blizzard Default",
+        },
+        modeOrder = opts.isRaid and { "PARTY", "CLASS", "CUSTOM", "DEFAULT" } or { "CLASS", "CUSTOM", "DEFAULT" },
+        modeDesc = "Class Color uses each unit's class color, Custom uses the color below. Blizzard Default leaves the " .. title:lower() .. " color untouched.",
+        prefix = prefix,
+        onChanged = function(settingKey)
+            onChanged(settingKey)
+        end,
+    })
+
     local frameElement, frameIsCustom = CreateCustomizeControl("Frame", "placement", "Placement")
 
     SettingsCommon:AddFrameSettings(category, {

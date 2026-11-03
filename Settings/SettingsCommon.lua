@@ -251,16 +251,7 @@ function SettingsCommon:AddTextSettings(category, options)
     local _, defaults = DB.storage:GetValueAndDefaultAtPath(path)
     defaults = type(defaults) == "table" and defaults or {}
     local defaultFontSize = Utils:ClampInteger(defaults.fontSize, 8, 32, 10)
-    local defaultColor = Utils:SanitizeColor(defaults.color, { r = 1, g = 1, b = 1 })
     local defaultOpacity = Utils:SanitizeOpacity(defaults.opacity, 1)
-
-    local function GetValue(key)
-        return DB.storage:GetValueAtPath(path .. "." .. key)
-    end
-
-    local function SetValue(key, value)
-        DB.storage:SetValue(path .. "." .. key, value)
-    end
 
     local function OnChanged(settingKey)
         onChanged(settingKey)
@@ -310,18 +301,47 @@ function SettingsCommon:AddTextSettings(category, options)
         parent = opts.parent,
         parentCheck = opts.parentCheck,
     })
+end
 
-    local useClassColorsElement = self:CreateCheckbox(category, {
-        path = path .. ".useClassColors",
-        name = "Use Class Colors",
-        desc = "Use class colors instead of the configured static text color.",
-        prefix = prefix,
-        parent = opts.parent,
-        parentCheck = opts.parentCheck,
-        onChanged = function()
-            OnChanged("useClassColors")
+function SettingsCommon:AddColorSettings(category, options)
+    local opts = type(options) == "table" and options or {}
+    local path = (type(opts.path) == "string" and opts.path ~= "" and opts.path)
+    local prefix = (type(opts.prefix) == "string" and opts.prefix ~= "" and opts.prefix) or nil
+    local onChanged = type(opts.onChanged) == "function" and opts.onChanged or nil
+    local modeValues = type(opts.modeValues) == "table" and opts.modeValues or nil
+    local modeOrder = type(opts.modeOrder) == "table" and opts.modeOrder or nil
+
+    assert(type(onChanged) == "function", "FoxFrames: AddColorSettings requires onChanged callback")
+
+    if not (category and path and modeValues and modeOrder) then
+        return
+    end
+
+    if not DB.storage then
+        return
+    end
+
+    ValidateSettingsPath(path)
+
+    local _, defaults = DB.storage:GetValueAndDefaultAtPath(path)
+    defaults = type(defaults) == "table" and defaults or {}
+    local defaultColor = Utils:SanitizeColor(defaults.color, { r = 1, g = 1, b = 1 })
+    local modePath = opts.modePath
+
+    local modeElement = self:CreateDropdown(category, {
+        path = modePath,
+        name = "Color",
+        values = modeValues,
+        order = modeOrder,
+        sanitize = function(value, fallback)
+            return Utils:SanitizeOption(value, opts.modeEnum) or fallback
+        end,
+        onChanged = function(_)
+            onChanged("colorMode")
             self:RefreshSettingsLayout()
         end,
+        prefix = prefix,
+        desc = opts.modeDesc,
     })
 
     SettingsLib:CreateColorOverrides(category, {
@@ -330,25 +350,20 @@ function SettingsCommon:AddTextSettings(category, options)
             { key = path, label = "Color" },
         },
         getColor = function()
-            local color = Utils:SanitizeColor(GetValue("color"), defaultColor)
+            local color = Utils:SanitizeColor(DB.storage:GetValueAtPath(path .. ".color"), defaultColor)
             return color.r, color.g, color.b
         end,
         setColor = function(_, r, g, b)
-            SetValue("color", Utils:SanitizeColor({ r = r, g = g, b = b }, defaultColor))
-            OnChanged("color")
+            DB.storage:SetValue(path .. ".color", Utils:SanitizeColor({ r = r, g = g, b = b }, defaultColor))
+            onChanged("color")
         end,
         getDefaultColor = function()
-            local color = Utils:SanitizeColor(defaultColor, { r = 1, g = 1, b = 1 })
-            return color.r, color.g, color.b
+            return defaultColor.r, defaultColor.g, defaultColor.b
         end,
-        hasOpacity = false
-        ,
-        parent = opts.parent or useClassColorsElement,
+        hasOpacity = false,
+        parent = modeElement,
         parentCheck = function()
-            if opts.parentCheck and not opts.parentCheck() then
-                return false
-            end
-            return GetValue("useClassColors") ~= true
+            return DB.storage:GetOptionAtPath(modePath, opts.modeEnum) == "CUSTOM"
         end,
         minHeight = 36,
     })
