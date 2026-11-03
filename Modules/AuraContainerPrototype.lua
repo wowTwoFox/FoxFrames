@@ -15,6 +15,9 @@ local DEFAULT_MAX = 6
 local MAX_LIMIT = 12
 local DEFAULT_ICON_SIZE = 22
 local ICON_SPACING = 2
+-- Blizzard's private aura buffs sit at absolute frame level 125 (debuffs 175, dispel overlay 200),
+-- so ours go just above the buffs and stay below their debuffs.
+local AURA_FRAME_LEVEL = 130
 -- AuraContainerSortMethod lives in Blizzard's secure environment, so the value is used directly (4 = Expiration).
 local SORT_EXPIRATION = 4
 
@@ -52,8 +55,39 @@ local function GetFilter()
     return type(filter) == "string" and filter ~= "" and filter or DEFAULT_FILTER
 end
 
+local NATIVE_AURA_SIZE = 11
+
+-- Blizzard draws buffs at 11 px times the Edit Mode "Buff Icon Size" percentage (clamped to 50-200%).
+-- Read once per call from Edit Mode's own setting store, never written.
+local function GetEditModeIconSize()
+    local indices = Enum and Enum.EditModeUnitFrameSystemIndices
+    local setting = Enum and Enum.EditModeUnitFrameSetting and Enum.EditModeUnitFrameSetting.BuffIconSize
+    if not (EditModeManagerFrame and indices and setting) then
+        return nil
+    end
+    local systemIndex = Blizzard:InRaidGroup() and indices.Raid or indices.Party
+    local ok, percent = pcall(EditModeManagerFrame.GetSettingValue, EditModeManagerFrame,
+        Enum.EditModeSystem.UnitFrame, systemIndex, setting)
+    if not ok then
+        return nil
+    end
+    local scale = (type(percent) == "number" and percent > 0) and percent / 100 or 1
+    return NATIVE_AURA_SIZE * math.max(0.5, math.min(2, scale))
+end
+
+function FF:GetAuraContainerMatchEditMode()
+    local profile = GetProfile()
+    return profile ~= nil and profile.auraContainerMatchEditMode == true
+end
+
 local function GetIconSize()
     local profile = GetProfile()
+    if profile and profile.auraContainerMatchEditMode == true then
+        local size = GetEditModeIconSize()
+        if size then
+            return size
+        end
+    end
     local value = profile and tonumber(profile.auraContainerIconSize)
     return value and math.max(10, math.min(64, value)) or DEFAULT_ICON_SIZE
 end
@@ -71,8 +105,36 @@ end
 
 -- The container is anchored by the same point on itself and on the frame, so it sits inside the frame
 -- and grows away from that edge.
-local function GetAnchor()
+-- Mirrors Blizzard's private aura layout templates: buffs sit bottom-right (Legacy, Buffs Right) or
+-- top-right (Buffs Top). Offsets are relative to the health bar, which Blizzard insets 1 px from the frame
+-- (and lifts above the power bar), so they equal Blizzard's frame offsets (-3, 2 + power height) minus that inset.
+local function GetEditModeAnchor(frame)
+    local indices = Enum and Enum.EditModeUnitFrameSystemIndices
+    local setting = Enum and Enum.EditModeUnitFrameSetting and Enum.EditModeUnitFrameSetting.AuraOrganizationType
+    local organizations = Enum and Enum.RaidAuraOrganizationType
+    if not (EditModeManagerFrame and indices and setting and organizations) then
+        return nil
+    end
+    local systemIndex = Blizzard:InRaidGroup() and indices.Raid or indices.Party
+    local ok, organization = pcall(EditModeManagerFrame.GetSettingValue, EditModeManagerFrame,
+        Enum.EditModeSystem.UnitFrame, systemIndex, setting)
+    if not ok then
+        return nil
+    end
+    if organization == organizations.BuffsTopDebuffsBottom then
+        return "TOPRIGHT", -2, -2
+    end
+    return "BOTTOMRIGHT", -2, 1
+end
+
+local function GetAnchor(frame)
     local profile = GetProfile()
+    if profile and profile.auraContainerMatchEditMode == true then
+        local point, x, y = GetEditModeAnchor(frame)
+        if point then
+            return point, x, y
+        end
+    end
     local saved = profile and profile.auraContainerAnchor
     if type(saved) ~= "table" then
         saved = {}
@@ -82,10 +144,30 @@ local function GetAnchor()
 end
 
 local function ApplyContainerPlacement(container, frame)
-    local point, x, y = GetAnchor()
+    local point, x, y = GetAnchor(frame)
     container:ClearAllPoints()
-    container:SetPoint(point, frame, point, x, y)
+    local anchorTo = frame.healthBar or frame
+    container:SetPoint(point, anchorTo, point, x, y)
     container:SetScale(GetScale())
+end
+
+-- Blizzard's own buff grid has no gaps between icons, so matching Edit Mode forces 0.
+local function GetSpacing()
+    local profile = GetProfile()
+    if profile and profile.auraContainerMatchEditMode == true then
+        return 0
+    end
+    local value = profile and tonumber(profile.auraContainerSpacing)
+    return value and math.max(0, math.min(20, value)) or ICON_SPACING
+end
+
+local function GetLayoutOptions()
+    return {
+        elementSpacing = GetSpacing(),
+        lineSpacing = GetSpacing(),
+        elementWidth = GetIconSize(),
+        elementHeight = GetIconSize(),
+    }
 end
 
 local function GetMax()
@@ -325,7 +407,7 @@ local function CreateContainer(frame)
     end
 
     ApplyContainerPlacement(container, frame)
-    container:SetFrameLevel(frame:GetFrameLevel() + 5)
+    container:SetFrameLevel(AURA_FRAME_LEVEL)
 
     local unit = frame.displayedUnit or frame.unit
     if unit then
@@ -340,12 +422,7 @@ local function CreateContainer(frame)
         initializeFrame = function(button)
             Run("button", InitializeButton, button)
         end,
-        layout = {
-            elementSpacing = ICON_SPACING,
-            lineSpacing = ICON_SPACING,
-            elementWidth = GetIconSize(),
-            elementHeight = GetIconSize(),
-        },
+        layout = GetLayoutOptions(),
     })
     if not added then
         return nil
@@ -385,6 +462,9 @@ function FF:UpdateAuraContainer(frame)
         if Run("unit", container.SetUnit, container, unit) then
             container._ffUnit = unit
         end
+    end
+    if self:GetAuraContainerMatchEditMode() then
+        Run("place", ApplyContainerPlacement, container, frame)
     end
     container:Show()
 end
@@ -433,6 +513,29 @@ function FF:SetAuraContainerIconSize(value)
     if profile then
         profile.auraContainerIconSize = tonumber(value)
     end
+end
+
+-- Size applies to buttons created afterwards, so a /reload is needed (also after changing Edit Mode).
+-- The anchor follows Edit Mode live and overrides anchor/offset while on.
+function FF:SetAuraContainerMatchEditMode(enabled)
+    local profile = GetProfile()
+    if profile then
+        profile.auraContainerMatchEditMode = enabled and true or nil
+    end
+    ForEachContainer(function(container, frame)
+        Run("place", ApplyContainerPlacement, container, frame)
+        Run("place", container.SetAuraGroupLayout, container, GROUP_KEY, GetLayoutOptions())
+    end)
+end
+
+function FF:SetAuraContainerSpacing(value)
+    local profile = GetProfile()
+    if profile then
+        profile.auraContainerSpacing = tonumber(value)
+    end
+    ForEachContainer(function(container)
+        Run("place", container.SetAuraGroupLayout, container, GROUP_KEY, GetLayoutOptions())
+    end)
 end
 
 function FF:SetAuraContainerScale(value)
@@ -494,6 +597,8 @@ function FF:ResetAuraContainer()
     profile.auraContainerMax = nil
     profile.auraContainerIconSize = nil
     profile.auraContainerScale = nil
+    profile.auraContainerSpacing = nil
+    profile.auraContainerMatchEditMode = nil
     profile.auraContainerAnchor = nil
     profile.auraContainerTimer = nil
     profile.auraContainerGlowConfig = nil
@@ -534,12 +639,13 @@ function FF:DumpAuraContainerEnums()
 end
 
 function FF:PrintAuraContainerStatus()
-    self:Print(("Aura container: %s, filter %s, max %d, icon size %d, timer %s, in combat %s"):format(
+    self:Print(("Aura container: %s, filter %s, max %d, icon size %.1f%s, timer %s, in combat %s"):format(
         self:IsAuraContainerEnabled() and "on" or "off", (GetFilter():gsub("|", "||")), GetMax(), GetIconSize(),
+        self:GetAuraContainerMatchEditMode() and " (matches Edit Mode)" or "",
         self:GetAuraContainerShowTimer() and "shown" or "hidden",
         tostring(InCombatLockdown())))
     local point, x, y = GetAnchor()
-    self:Print(("  scale %.2f, anchor %s %g %g"):format(GetScale(), point, x, y))
+    self:Print(("  scale %.2f, anchor %s %g %g, spacing %g"):format(GetScale(), point, x, y, GetSpacing()))
     for _, step in ipairs(STEPS) do
         local record = results[step]
         local message = ("  %s: %d ok, %d failed"):format(step, record.ok, record.failed)
