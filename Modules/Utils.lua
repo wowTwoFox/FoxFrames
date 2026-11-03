@@ -10,14 +10,6 @@ function Object:New()
     return instance
 end
 
-function Object:IsGroupUnit(unit)
-    if type(unit) ~= "string" then
-        return false
-    end
-
-    return unit == "player" or unit:find("^party%d+$") ~= nil or unit:find("^raid%d+$") ~= nil
-end
-
 function Object:IsDebugEnabled()
     local globals = addon.GlobalsDB
     local profile = globals and globals.GetDBProfile and globals:GetDBProfile()

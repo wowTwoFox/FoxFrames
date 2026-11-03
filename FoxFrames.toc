@@ -23,7 +23,6 @@ Modules\Storage.lua
 Modules\DB.lua
 Modules\DBMigrations.lua
 Modules\GlobalsDB.lua
-Modules\Auras.lua
 Modules\FoxFrames.lua
 Modules\RaidFrames.lua
 Components\Settings\SettingsComponentBuilder.lua

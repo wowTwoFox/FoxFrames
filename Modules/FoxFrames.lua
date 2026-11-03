@@ -89,7 +89,6 @@ function FF:GetCompatibilityIssues()
         { "CompactRaidFrameContainer", CompactRaidFrameContainer ~= nil },
         { "EditModeManagerFrame", EditModeManagerFrame ~= nil },
         { "C_EditMode", C_EditMode ~= nil },
-        { "C_UnitAuras", C_UnitAuras ~= nil },
     }
 
     local missing = {}

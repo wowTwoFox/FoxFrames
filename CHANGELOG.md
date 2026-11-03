@@ -29,3 +29,5 @@
 - Color now defaults to Blizzard Default, so existing profiles stop recoloring text until
   Class Color or Custom is chosen again.
 - Added a `.luacheckrc` for linting and removed unused locals found by it.
+- Removed the aura cache. It only fed debug logging and caused a taint error when it read
+  secret auras.

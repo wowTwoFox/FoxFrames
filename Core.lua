@@ -5,7 +5,6 @@ local Utils = addon.Utils
 local DB = addon.DB
 local GlobalsDB = addon.GlobalsDB
 local Blizzard = addon.Blizzard
-local Auras = addon.Auras
 
 -- PartyFrame layout updates can end up triggering Blizzard's GridLayout/Layouts while
 -- some values are "secret" (e.g. during combat / edit mode) which then throws inside
@@ -109,13 +108,7 @@ local function GroupChangeEvent(event, ...)
         return
     end
 
-    Auras:RefreshFromFrames(Blizzard:GetFrames())
-
     FF:RequestFrameRefresh(event)
-end
-
-function FF:UNIT_AURA(_, unit)
-    Auras:RefreshUnit(unit)
 end
 
 local function GetProfileNameFromLayout(layout)
@@ -235,7 +228,6 @@ function FF:OnEnable()
     self:RegisterEvent("PLAYER_FOCUS_CHANGED", ReassertPlayerFrameVisibility)
     self:RegisterEvent("UNIT_ENTERED_VEHICLE", ReassertPlayerFrameVisibility)
     self:RegisterEvent("UNIT_EXITED_VEHICLE", ReassertPlayerFrameVisibility)
-    self:RegisterEvent("UNIT_AURA")
 
     -- Switch DB profiles based on the active Edit Mode layout.
     self:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
@@ -243,8 +235,6 @@ function FF:OnEnable()
     SafeHook("CompactUnitFrame_UpdateRoleIcon", nil, function(frame)
         self:UpdateRoleIcon(frame)
     end)
-
-    Auras:RefreshFromFrames(Blizzard:GetFrames())
 
     -- The active Edit Mode layout can still be stale during OnInitialize().
     -- Apply the layout-based profile here (PLAYER_LOGIN timing) so the correct
