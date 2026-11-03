@@ -5,6 +5,10 @@
 local addonName, addon = ...
 local DB = addon.DB
 
+-- The removed migrations stored their progress in profile.migrationIndex, which reached 5.
+-- Profiles at or below it are treated as already up to date, so new migrations start at 6.
+local BASELINE_INDEX = 5
+
 local migrations = {
 }
 
@@ -19,11 +23,12 @@ function DB:MigrateAndSanitizeDB()
 		return
 	end
 
-	local version = rawget(profile, "schemaVersion")
-	version = type(version) == "number" and version or 0
+	local index = type(profile.migrationIndex) == "number" and profile.migrationIndex or 0
+	index = math.max(index, BASELINE_INDEX)
 
-	for index = version + 1, #migrations do
-		migrations[index](storage, profile)
-		profile.schemaVersion = index
+	for position = index - BASELINE_INDEX + 1, #migrations do
+		migrations[position](storage, profile)
+		index = BASELINE_INDEX + position
+		profile.migrationIndex = index
 	end
 end
