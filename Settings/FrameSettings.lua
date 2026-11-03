@@ -41,16 +41,16 @@ local function CreatePlayerElementSettings(category, options)
 
     ValidateSettingsPath(path)
 
-    local function CreateCustomizeControl(section, label)
+    local function CreateCustomizeControl(section, label, controlName)
         local key = "customize" .. section
         if opts.isRaid then
             SettingsCommon:CreateDropdown(category, {
                 path = path .. "." .. key .. "Type",
-                name = "Customize",
+                name = controlName,
                 values = {
-                    PARTY = "Use Party Settings",
-                    ENABLED = "Enabled",
-                    DISABLED = "Disabled",
+                    PARTY = "Same as Party",
+                    ENABLED = "Custom",
+                    DISABLED = "Blizzard Default",
                 },
                 order = { "PARTY", "ENABLED", "DISABLED" },
                 sanitize = function(value, fallback)
@@ -60,26 +60,41 @@ local function CreatePlayerElementSettings(category, options)
                     onChanged(key .. "Type")
                 end,
                 prefix = prefix,
-                desc = "Use the Party " .. label .. " settings, customize it separately for raids, or leave it as Blizzard's default.",
+                desc = "Same as Party uses the Party " .. label .. " settings. Custom uses the settings below. Blizzard Default leaves it untouched.",
             })
         else
-            SettingsCommon:CreateCheckbox(category, {
-                path = path .. "." .. key,
-                name = "Customize",
-                prefix = prefix,
-                onChanged = function()
-                    onChanged(key)
+            local booleanPath = path .. "." .. key
+            local defaultCustom = DB.storage:GetDefaultAtPath(booleanPath) == true
+            SettingsCommon:CreateDropdown(category, {
+                key = booleanPath,
+                name = controlName,
+                default = defaultCustom and "CUSTOM" or "DEFAULT",
+                values = {
+                    CUSTOM = "Custom",
+                    DEFAULT = "Blizzard Default",
+                },
+                order = { "CUSTOM", "DEFAULT" },
+                get = function()
+                    return DB.storage:GetBooleanAtPath(booleanPath) == true and "CUSTOM" or "DEFAULT"
                 end,
-                desc = "When off, Blizzard's default " .. label .. " is used.",
+                set = function(value)
+                    if DB.storage:SetValue(booleanPath, value == "CUSTOM") then
+                        onChanged(key)
+                    end
+                end,
+                prefix = prefix,
+                desc = "Custom uses the settings below. Blizzard Default leaves the " .. label .. " untouched.",
             })
         end
     end
 
+    local title = opts.title or "Player"
+
     SettingsLib:CreateHeader(category, {
-        name = "Text",
+        name = title .. ": Text",
     })
 
-    CreateCustomizeControl("Text", "text")
+    CreateCustomizeControl("Text", "text style", "Text Style")
 
     SettingsCommon:AddTextSettings(category, {
         path = path .. ".text",
@@ -90,10 +105,10 @@ local function CreatePlayerElementSettings(category, options)
     })
 
     SettingsLib:CreateHeader(category, {
-        name = "Placement",
+        name = title .. ": Placement",
     })
 
-    CreateCustomizeControl("Frame", "placement")
+    CreateCustomizeControl("Frame", "placement", "Placement")
 
     SettingsCommon:AddFrameSettings(category, {
         path = path .. ".frame",
@@ -160,8 +175,8 @@ function FrameSettings:CreatePartySettings(rootCategory, options)
 
     local basePath = "profile.partyFrame"
 
-    local playerNameCategory = SettingsLib:CreateCategory(rootCategory, "Party: Player Name")
-    CreatePlayerElementSettings(playerNameCategory, {
+    CreatePlayerElementSettings(category, {
+        title = "Player Name",
         prefix = prefix .. "PlayerName_",
         path = basePath .. ".playerName",
         onChanged = function(_)
@@ -169,8 +184,8 @@ function FrameSettings:CreatePartySettings(rootCategory, options)
         end,
     })
 
-    local playerStatusCategory = SettingsLib:CreateCategory(rootCategory, "Party: Player Status")
-    CreatePlayerElementSettings(playerStatusCategory, {
+    CreatePlayerElementSettings(category, {
+        title = "Player Status",
         prefix = prefix .. "PlayerStatus_",
         path = basePath .. ".playerStatus",
         onChanged = function(_)
@@ -189,8 +204,10 @@ function FrameSettings:CreateRaidSettings(rootCategory, options)
 
     local basePath = "profile.raidFrame"
 
-    local raidPlayerNameCategory = SettingsLib:CreateCategory(rootCategory, "Raid: Player Name")
-    CreatePlayerElementSettings(raidPlayerNameCategory, {
+    local category = SettingsLib:CreateCategory(rootCategory, "Raid")
+
+    CreatePlayerElementSettings(category, {
+        title = "Player Name",
         isRaid = true,
         prefix = prefix .. "PlayerName_",
         path = basePath .. ".playerName",
@@ -199,8 +216,8 @@ function FrameSettings:CreateRaidSettings(rootCategory, options)
         end,
     })
 
-    local raidPlayerStatusCategory = SettingsLib:CreateCategory(rootCategory, "Raid: Player Status")
-    CreatePlayerElementSettings(raidPlayerStatusCategory, {
+    CreatePlayerElementSettings(category, {
+        title = "Player Status",
         isRaid = true,
         prefix = prefix .. "PlayerStatus_",
         path = basePath .. ".playerStatus",
