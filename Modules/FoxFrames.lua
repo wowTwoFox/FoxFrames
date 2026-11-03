@@ -143,12 +143,48 @@ function FF:SlashCommand(input)
         end
         Utils:SetDebugEnabled(enable)
         self:Print("Debug logging " .. (enable and "on" or "off"))
+    elseif command == "auraproto" then
+        local filter = argument:match("^[Ff][Ii][Ll][Tt][Ee][Rr]%s*(.*)$")
+        if filter then
+            self:SetAuraPrototypeFilter(filter:upper())
+            self:SetAuraPrototypeEnabled(self:IsAuraPrototypeEnabled())
+        elseif argument:lower():match("^max%s") then
+            self:SetAuraPrototypeMax(argument:match("^%S+%s+(%d+)"))
+            self:SetAuraPrototypeEnabled(self:IsAuraPrototypeEnabled())
+        elseif argument:lower() == "dump" then
+            self:DumpAuraPrototype()
+            return
+        elseif argument:lower():match("^hide%s+o[nf]+$") then
+            self:SetAuraPrototypeHidingBlizzard(argument:lower():match("^hide%s+(%S+)") == "on")
+        elseif argument:lower():match("^glow") then
+            self:SetAuraPrototypeGlow(argument:match("^%S+%s+(%S+)"))
+            self:SetAuraPrototypeEnabled(self:IsAuraPrototypeEnabled())
+        elseif argument:lower() == "block" or argument:lower() == "unblock" then
+            self:BlockAuraPrototype(argument:lower() == "block")
+            return
+        elseif argument:lower():match("^container%s+o[nf]+$") then
+            self:TestPrivateAuraContainer(argument:lower():match("^container%s+(%S+)") == "on")
+            return
+        elseif argument:lower() == "reset" then
+            self:ResetAuraPrototype()
+            return
+        elseif argument:lower() == "probe" then
+            self:ProbeAuraAccess()
+            return
+        elseif argument:lower() == "frames" then
+            self:DumpAuraFrames()
+            return
+        elseif argument:lower() == "on" or argument:lower() == "off" then
+            self:SetAuraPrototypeEnabled(argument:lower() == "on")
+        end
+        self:PrintAuraPrototypeStatus()
     else
         self:Print(
             Utils:C("ffd100", "Usage: \n") ..
             Utils:C("80c0ff", "/ff") .. " open config\n" ..
             Utils:C("80c0ff", "/ff status") .. " show client and frame diagnostics\n" ..
-            Utils:C("80c0ff", "/ff debug [on|off]") .. " toggle debug logging"
+            Utils:C("80c0ff", "/ff debug [on|off]") .. " toggle debug logging\n" ..
+            Utils:C("80c0ff", "/ff auraproto [on|off|dump|frames|probe|reset|container on|off|block|unblock|hide on|off|glow <seconds>|max <n>|filter <filter>]") .. " experimental aura icons and API results"
         )
     end
 end
@@ -208,6 +244,7 @@ function FF:UpdateFrame(frame)
     self:ApplyPlayerStatusSettingsForFrame(frame)
     self:ApplyPlayerNameSettingsForFrame(frame)
     self:UpdateTextures(frame)
+    self:UpdateAuraPrototype(frame)
 end
 
 function FF:UpdateFrames(reason)

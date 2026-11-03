@@ -19,7 +19,8 @@ globals = {
 
 read_globals = {
     "LibStub",
-    "C_AddOns", "C_ClassColor", "C_EditMode", "C_PvP", "C_Timer",
+    "C_AddOns", "C_ClassColor", "C_EditMode", "C_PvP", "C_Timer", "C_UnitAuras",
+    "C_CurveUtil", "C_Secrets", "C_RestrictedActions",
     "CompactPartyFrame", "CompactRaidFrameManager", "CompactRaidFrameManager_SetSetting",
     "DEFAULT_CHAT_FRAME", "EditModeManagerFrame", "Enum", "PlayerFrame", "RAID_CLASS_COLORS",
     "Settings", "SettingsInbound", "SettingsPanel",
