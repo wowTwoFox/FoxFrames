@@ -9,7 +9,31 @@ local DB = addon.DB
 -- Profiles at or below it are treated as already up to date, so new migrations start at 6.
 local BASELINE_INDEX = 5
 
+-- Replaces the four fixed Outside positions with the layout-aware Outside Start (left or above) and
+-- Outside End (right or below).
+local OUTSIDE_RENAMES = {
+	OUTSIDE_LEFT = "OUTSIDE_START",
+	OUTSIDE_ABOVE = "OUTSIDE_START",
+	OUTSIDE_RIGHT = "OUTSIDE_END",
+	OUTSIDE_BELOW = "OUTSIDE_END",
+	OUTSIDE = "OUTSIDE_END",
+}
+
+local function RenameOutsidePositions(_, profile)
+	local function Walk(tbl)
+		for key, value in pairs(tbl) do
+			if key == "position" and OUTSIDE_RENAMES[value] then
+				tbl[key] = OUTSIDE_RENAMES[value]
+			elseif type(value) == "table" then
+				Walk(value)
+			end
+		end
+	end
+	Walk(profile)
+end
+
 local migrations = {
+	RenameOutsidePositions,
 }
 
 function DB:MigrateAndSanitizeDB()

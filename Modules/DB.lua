@@ -45,10 +45,16 @@ local positions = {
     INSIDE_TOP = "INSIDE_TOP",
     INSIDE_CENTER = "INSIDE_CENTER",
     INSIDE_BOTTOM = "INSIDE_BOTTOM",
-    OUTSIDE_LEFT = "OUTSIDE_LEFT",
-    OUTSIDE_RIGHT = "OUTSIDE_RIGHT",
-    OUTSIDE_ABOVE = "OUTSIDE_ABOVE",
-    OUTSIDE_BELOW = "OUTSIDE_BELOW",
+    OUTSIDE_START = "OUTSIDE_START",
+    OUTSIDE_END = "OUTSIDE_END",
+}
+
+-- The Outside positions have no fixed side. They sit beside the frame when frames are stacked vertically
+-- (anything above or below would land on a neighbouring frame) and above or below it when frames sit side
+-- by side. Start is left or above, End is right or below.
+local outsideSides = {
+    OUTSIDE_START = { vertical = "OUTSIDE_LEFT", horizontal = "OUTSIDE_ABOVE" },
+    OUTSIDE_END = { vertical = "OUTSIDE_RIGHT", horizontal = "OUTSIDE_BELOW" },
 }
 
 -- START is left (or top for left/right sides), END is right (or bottom).
@@ -195,12 +201,31 @@ local function NewDBInstance()
     return instance
 end
 
+-- Whether Edit Mode lays the frames out side by side. Read-only; defaults to vertical when unknown.
+local function UsesHorizontalLayout(isRaid)
+    local indices = Enum and Enum.EditModeUnitFrameSystemIndices
+    local settings = Enum and Enum.EditModeUnitFrameSetting
+    if not (EditModeManagerFrame and indices and settings and Enum.RaidGroupDisplayType) then
+        return false
+    end
+    local ok, value = pcall(function()
+        local system = Enum.EditModeSystem.UnitFrame
+        if isRaid then
+            local display = EditModeManagerFrame:GetSettingValue(system, indices.Raid, settings.RaidGroupDisplayType)
+            return display == Enum.RaidGroupDisplayType.SeparateGroupsHorizontal
+                or display == Enum.RaidGroupDisplayType.CombineGroupsHorizontal
+        end
+        return EditModeManagerFrame:GetSettingValue(system, indices.Party, settings.UseHorizontalGroups) == 1
+    end)
+    return ok and value == true
+end
+
 -- Returns the element anchor, the frame anchor, and the screen offsets.
 -- Position Offset is the gap along the main axis: positive moves further inside for inside positions
 -- (down for Inside Center) and further out for outside ones.
 -- Alignment Offset slides along the aligned edge: positive moves away from the aligned edge
 -- (right or up when centered).
-local function GetPlacementAnchorsAndOffsets(frameProfile, defaults, offsetMin, offsetMax)
+local function GetPlacementAnchorsAndOffsets(frameProfile, defaults, offsetMin, offsetMax, isRaid)
     local configured = type(frameProfile) == "table" and frameProfile or {}
     local fallbacks = type(defaults) == "table" and defaults or {}
 
@@ -211,6 +236,11 @@ local function GetPlacementAnchorsAndOffsets(frameProfile, defaults, offsetMin, 
         or Utils:SanitizeOption(fallbacks.align, alignments)
         or alignments.CENTER
 
+    local outside = outsideSides[position]
+    if outside then
+        position = UsesHorizontalLayout(isRaid) and outside.horizontal or outside.vertical
+    end
+
     local anchors = positionAnchors[position][align]
     local point, relativePoint = anchors[1], anchors[2]
 
@@ -218,14 +248,14 @@ local function GetPlacementAnchorsAndOffsets(frameProfile, defaults, offsetMin, 
     local alignOffset = Utils:ClampInteger(configured.alignOffset, offsetMin, offsetMax, fallbacks.alignOffset or 0)
 
     local offsetX, offsetY
-    if position == positions.OUTSIDE_LEFT or position == positions.OUTSIDE_RIGHT then
+    if position == "OUTSIDE_LEFT" or position == "OUTSIDE_RIGHT" then
         local shiftSign = align == alignments.START and -1 or 1
-        offsetX = position == positions.OUTSIDE_LEFT and -positionOffset or positionOffset
+        offsetX = position == "OUTSIDE_LEFT" and -positionOffset or positionOffset
         offsetY = alignOffset * shiftSign
     else
         local shiftSign = align == alignments.END and -1 or 1
         local distanceSign = 1
-        if position == positions.INSIDE_TOP or position == positions.INSIDE_CENTER or position == positions.OUTSIDE_BELOW then
+        if position == positions.INSIDE_TOP or position == positions.INSIDE_CENTER or position == "OUTSIDE_BELOW" then
             distanceSign = -1
         end
         offsetX = alignOffset * shiftSign
@@ -267,7 +297,7 @@ local function GetElementAnchorsAndOffsets(self, isRaid, element)
     local target = Utils:SanitizeOption(profile and profile.anchorTarget, frameAnchorTargets)
         or defaults.anchorTarget
         or frameAnchorTargets.FRAME
-    local point, relativePoint, offsetX, offsetY = GetPlacementAnchorsAndOffsets(profile, defaults, -40, 40)
+    local point, relativePoint, offsetX, offsetY = GetPlacementAnchorsAndOffsets(profile, defaults, -40, 40, isRaid)
     return point, relativePoint, target, offsetX, offsetY
 end
 
@@ -310,13 +340,13 @@ function Object:GetElementAnchors(element, isRaid)
 end
 
 -- Returns the buff container anchor, the frame anchor, the anchor target and the offsets.
-function Object:GetBuffAnchors()
+function Object:GetBuffAnchors(isRaid)
     local profile, defaults = self.storage:GetValueAndDefaultAtPath("profile.buffs.frame")
     defaults = type(defaults) == "table" and defaults or {}
     local target = Utils:SanitizeOption(profile and profile.anchorTarget, frameAnchorTargets)
         or defaults.anchorTarget
         or frameAnchorTargets.FRAME
-    local point, relativePoint, offsetX, offsetY = GetPlacementAnchorsAndOffsets(profile, defaults, -40, 40)
+    local point, relativePoint, offsetX, offsetY = GetPlacementAnchorsAndOffsets(profile, defaults, -40, 40, isRaid)
     return point, relativePoint, target, offsetX, offsetY
 end
 

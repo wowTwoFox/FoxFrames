@@ -132,7 +132,7 @@ local function GetAnchor(frame)
             return point, point, frame.healthBar or frame, x, y
         end
     end
-    local point, relativePoint, target, x, y = DB:GetBuffAnchors()
+    local point, relativePoint, target, x, y = DB:GetBuffAnchors(Blizzard:InRaidGroup())
     local anchorTo = frame
     if target == DB.FRAME_ANCHOR_TARGETS.HEALTHBAR and frame.healthBar then
         anchorTo = frame.healthBar

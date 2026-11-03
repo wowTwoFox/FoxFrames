@@ -25,21 +25,19 @@ SettingsCommon.POSITION_LABELS = {
     INSIDE_TOP = "Inside: Top",
     INSIDE_CENTER = "Inside: Center",
     INSIDE_BOTTOM = "Inside: Bottom",
-    OUTSIDE_LEFT = "Outside: Left of frame",
-    OUTSIDE_RIGHT = "Outside: Right of frame",
-    OUTSIDE_ABOVE = "Outside: Above frame",
-    OUTSIDE_BELOW = "Outside: Below frame",
+    OUTSIDE_START = "Outside: Before",
+    OUTSIDE_END = "Outside: After",
 }
 
 SettingsCommon.POSITION_ORDER = {
     "INSIDE_TOP", "INSIDE_CENTER", "INSIDE_BOTTOM",
-    "OUTSIDE_LEFT", "OUTSIDE_RIGHT", "OUTSIDE_ABOVE", "OUTSIDE_BELOW",
+    "OUTSIDE_START", "OUTSIDE_END",
 }
 
 SettingsCommon.ALIGNMENT_LABELS = {
-    START = "Left / Top",
-    CENTER = "Center / Middle",
-    END = "Right / Bottom",
+    START = "Start",
+    CENTER = "Middle",
+    END = "End",
 }
 
 SettingsCommon.ALIGNMENT_ORDER = { "START", "CENTER", "END" }
@@ -164,7 +162,7 @@ function SettingsCommon:AddFrameSettings(category, options)
         onChanged = function()
             onChanged("position")
         end,
-        desc = "Inside places the element within the frame. Outside places it next to the frame.",
+        desc = "Inside places the element within the frame. Outside places it next to the frame: Before is left or above, After is right or below.",
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
@@ -205,7 +203,7 @@ function SettingsCommon:AddFrameSettings(category, options)
         onChanged = function()
             onChanged("align")
         end,
-        desc = "Which edge to line up with along the chosen position. Use left, center or right for Inside, Above and Below. Use top, middle or bottom for Left and Right of the frame.",
+        desc = "Which part of the chosen side to line up with. Start is the left or top, Middle is the center, and End is the right or bottom.",
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
