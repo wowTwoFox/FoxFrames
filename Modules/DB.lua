@@ -3,17 +3,10 @@ local addonName, addon = ...
 
 assert(addon and addon.Utils and addon.Constants, "FoxFrames: addon table, Constants, or Utils missing (load order issue)")
 
-local Constants = addon.Constants
 local Utils = addon.Utils
 
 local Object = {}
 Object.__index = Object
-
-local anchorPoints = Constants.ANCHOR_POINTS
-local growthDirections = Constants.GROWTH_DIRECTIONS
-local layoutAxisValues = Constants.LAYOUT_AXIS
-
-local anchorModes = Constants.ANCHOR_MODES
 
 local frameAnchorTargets = {
     FRAME = "FRAME",

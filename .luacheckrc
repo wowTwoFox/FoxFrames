@@ -1,0 +1,31 @@
+std = "lua51"
+unused_args = false
+max_line_length = false
+exclude_files = { "Libs/**" }
+
+-- Unused `self` and the unused addon name from `local addonName, addon = ...` are common and harmless.
+ignore = { "212/self", "211/addonName" }
+
+globals = {
+    "FoxFrames",
+    "BlizzardSettings",
+    "FoxFramesDB",
+    "FoxFramesGlobalsDB",
+    "PartyFrame",
+    "CompactRaidFrameContainer",
+    "FoxFrames_SettingsFlowMixin",
+    "FoxFrames_SettingsRowMixin",
+}
+
+read_globals = {
+    "LibStub",
+    "C_AddOns", "C_ClassColor", "C_EditMode", "C_PvP", "C_Timer", "C_UnitAuras",
+    "CompactPartyFrame", "CompactRaidFrameManager", "CompactRaidFrameManager_SetSetting",
+    "DEFAULT_CHAT_FRAME", "EditModeManagerFrame", "Enum", "PlayerFrame", "RAID_CLASS_COLORS",
+    "Settings", "SettingsInbound", "SettingsPanel",
+    "GetAddOnMetadata", "GetBuildInfo", "GetCVar", "GetTime", "SetCVar",
+    "InCombatLockdown", "IsInGroup", "IsInRaid",
+    "UnitClass", "UnitGroupRolesAssigned", "UnitIsUnit",
+    "CreateFrame", "CreateFromMixins", "GameTooltip", "Mixin", "SettingsListElementMixin", "date",
+    "debugstack", "hooksecurefunc", "issecretvalue", "securecallfunction", "wipe",
+}

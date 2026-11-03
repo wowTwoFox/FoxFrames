@@ -26,3 +26,6 @@
   migration list for future use (continuing from the existing migration index of 5). Old saved settings are no longer converted.
 - Player Name and Player Status settings are grouped into collapsible Text Style, Color
   and Placement sections (collapsed by default). Anchor To is the first Placement control.
+- Color now defaults to Blizzard Default, so existing profiles stop recoloring text until
+  Class Color or Custom is chosen again.
+- Added a `.luacheckrc` for linting and removed unused locals found by it.

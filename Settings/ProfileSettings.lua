@@ -96,7 +96,7 @@ function Object:CreateProfilesSettings(rootCategory, options)
         return selectedName ~= DB.storage:GetCurrentProfile()
     end
 
-    local row = addon:CreateSettingsRow(profilesCategory, {
+    addon:CreateSettingsRow(profilesCategory, {
         key = "SelectedProfileActions",
         name = "Actions",
         label = "Actions",

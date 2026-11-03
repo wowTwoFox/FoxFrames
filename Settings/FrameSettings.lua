@@ -3,10 +3,8 @@ local FF = FoxFrames
 local Utils = addon.Utils
 local DB = addon.DB
 local SettingsCommon = addon.SettingsCommon
-local Constants = addon.Constants
 
 local SettingsLib = LibStub("LibEQOLSettingsMode-1.0")
-local SETTINGS_PREFIX = "FoxFrames_"
 
 local FrameSettings = {}
 addon.FrameSettings = FrameSettings

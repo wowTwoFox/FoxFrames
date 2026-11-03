@@ -227,8 +227,7 @@ function FoxFrames_SettingsFlowMixin:UpdateFlowSize()
 		return
 	end
 
-	local width = 0
-	local height = 0
+	local width, height
 
 	if self._ffIsHorizontalFlow then
 		local totalWidth = 0

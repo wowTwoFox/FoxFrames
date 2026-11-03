@@ -2,8 +2,6 @@ local addonName, addon = ...
 
 assert(addon and addon.Utils, "FoxFrames: addon table or Utils missing (load order issue)")
 
-local Utils = addon.Utils
-
 local Object = {}
 Object.__index = Object
 
