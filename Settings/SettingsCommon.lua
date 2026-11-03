@@ -135,6 +135,24 @@ function SettingsCommon:AddFrameSettings(category, options)
     local defaultAlignOffset = Utils:ClampInteger(defaults.alignOffset, -40, 40, 0)
 
     self:CreateDropdown(category, {
+        path = path .. ".anchorTarget",
+        name = "Anchor To",
+        default = defaultAnchorTarget,
+        values = SettingsCommon.FRAME_ANCHOR_TARGET_LABELS,
+        sanitize = function(value, fallback)
+            return Utils:SanitizeOption(value, DB.FRAME_ANCHOR_TARGETS) or fallback
+        end,
+        onChanged = function()
+            onChanged("anchorTarget")
+        end,
+        desc = "Place this element relative to the whole unit frame or only the health bar.",
+        prefix = prefix,
+        parent = opts.parent,
+        parentCheck = opts.parentCheck,
+        expandWith = opts.expandWith,
+    })
+
+    self:CreateDropdown(category, {
         path = path .. ".position",
         name = "Position",
         default = defaultPosition,
@@ -150,6 +168,7 @@ function SettingsCommon:AddFrameSettings(category, options)
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
+        expandWith = opts.expandWith,
     })
 
     self:CreateSlider(category, {
@@ -171,6 +190,7 @@ function SettingsCommon:AddFrameSettings(category, options)
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
+        expandWith = opts.expandWith,
     })
 
     self:CreateDropdown(category, {
@@ -189,6 +209,7 @@ function SettingsCommon:AddFrameSettings(category, options)
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
+        expandWith = opts.expandWith,
     })
 
     self:CreateSlider(category, {
@@ -210,23 +231,7 @@ function SettingsCommon:AddFrameSettings(category, options)
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
-    })
-
-    self:CreateDropdown(category, {
-        path = path .. ".anchorTarget",
-        name = "Anchor To",
-        default = defaultAnchorTarget,
-        values = SettingsCommon.FRAME_ANCHOR_TARGET_LABELS,
-        sanitize = function(value, fallback)
-            return Utils:SanitizeOption(value, DB.FRAME_ANCHOR_TARGETS) or fallback
-        end,
-        onChanged = function()
-            onChanged("anchorTarget")
-        end,
-        desc = "Advanced: place this element relative to the whole unit frame or only the health bar.",
-        prefix = prefix,
-        parent = opts.parent,
-        parentCheck = opts.parentCheck,
+        expandWith = opts.expandWith,
     })
 end
 
@@ -276,6 +281,7 @@ function SettingsCommon:AddTextSettings(category, options)
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
+        expandWith = opts.expandWith,
     })
 
     self:CreateSlider(category, {
@@ -300,6 +306,7 @@ function SettingsCommon:AddTextSettings(category, options)
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
+        expandWith = opts.expandWith,
     })
 end
 
@@ -341,6 +348,7 @@ function SettingsCommon:AddColorSettings(category, options)
             self:RefreshSettingsLayout()
         end,
         prefix = prefix,
+        expandWith = opts.expandWith,
         desc = opts.modeDesc,
     })
 
@@ -362,6 +370,7 @@ function SettingsCommon:AddColorSettings(category, options)
         end,
         hasOpacity = false,
         parent = modeElement,
+        expandWith = opts.expandWith,
         parentCheck = function()
             return DB.storage:GetOptionAtPath(modePath, opts.modeEnum) == "CUSTOM"
         end,
@@ -415,6 +424,7 @@ function SettingsCommon:CreateCheckbox(category, options)
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
+        expandWith = opts.expandWith,
     })
 end
 
@@ -454,6 +464,7 @@ function SettingsCommon:CreateDropdown(category, options)
             prefix = prefix,
             parent = opts.parent,
             parentCheck = opts.parentCheck,
+            expandWith = opts.expandWith,
         })
     end
 
@@ -525,6 +536,7 @@ function SettingsCommon:CreateDropdown(category, options)
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
+        expandWith = opts.expandWith,
     })
 end
 
@@ -608,6 +620,7 @@ function SettingsCommon:CreateSlider(category, options)
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
+        expandWith = opts.expandWith,
     })
 end
 
@@ -721,6 +734,7 @@ function SettingsCommon:CreateCheckboxSlider(category, options)
 
         parent = opts.parent,
         parentCheck = opts.parentCheck,
+        expandWith = opts.expandWith,
     })
 end
 

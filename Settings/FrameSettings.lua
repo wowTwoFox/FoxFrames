@@ -41,7 +41,7 @@ local function CreatePlayerElementSettings(category, options)
 
     ValidateSettingsPath(path)
 
-    local function CreateCustomizeControl(section, label, controlName)
+    local function CreateCustomizeControl(section, label, controlName, expandWith)
         local key = "customize" .. section
         if opts.isRaid then
             local element = SettingsCommon:CreateDropdown(category, {
@@ -60,6 +60,7 @@ local function CreatePlayerElementSettings(category, options)
                     onChanged(key .. "Type")
                 end,
                 prefix = prefix,
+                expandWith = expandWith,
                 desc = "Same as Party uses the Party " .. label .. " settings. Custom uses the settings below. Blizzard Default leaves it untouched.",
             })
             return element, function()
@@ -86,6 +87,7 @@ local function CreatePlayerElementSettings(category, options)
                     end
                 end,
                 prefix = prefix,
+                expandWith = expandWith,
                 desc = "Custom uses the settings below. Blizzard Default leaves the " .. label .. " untouched.",
             })
             return element, function()
@@ -100,19 +102,31 @@ local function CreatePlayerElementSettings(category, options)
         name = title,
     })
 
-    local textElement, textIsCustom = CreateCustomizeControl("Text", "text style", "Text Style")
+    local textSection = SettingsLib:CreateExpandableSection(category, {
+        name = "Text Style",
+        expanded = false,
+    })
+
+    local textElement, textIsCustom = CreateCustomizeControl("Text", "text style", "Text Style", textSection)
 
     SettingsCommon:AddTextSettings(category, {
         path = path .. ".text",
         parent = textElement,
         parentCheck = textIsCustom,
+        expandWith = textSection,
         prefix = prefix,
         onChanged = function(settingKey)
             onChanged(settingKey)
         end,
     })
 
+    local colorSection = SettingsLib:CreateExpandableSection(category, {
+        name = "Color",
+        expanded = false,
+    })
+
     SettingsCommon:AddColorSettings(category, {
+        expandWith = colorSection,
         path = path .. ".text",
         modePath = path .. ".colorMode",
         modeEnum = opts.isRaid and DB.RAID_COLOR_MODES or DB.COLOR_MODES,
@@ -134,12 +148,18 @@ local function CreatePlayerElementSettings(category, options)
         end,
     })
 
-    local frameElement, frameIsCustom = CreateCustomizeControl("Frame", "placement", "Placement")
+    local frameSection = SettingsLib:CreateExpandableSection(category, {
+        name = "Placement",
+        expanded = false,
+    })
+
+    local frameElement, frameIsCustom = CreateCustomizeControl("Frame", "placement", "Placement", frameSection)
 
     SettingsCommon:AddFrameSettings(category, {
         path = path .. ".frame",
         parent = frameElement,
         parentCheck = frameIsCustom,
+        expandWith = frameSection,
         prefix = prefix,
         onChanged = function(settingKey)
             onChanged(settingKey)
