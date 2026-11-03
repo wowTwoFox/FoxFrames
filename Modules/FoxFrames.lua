@@ -163,7 +163,7 @@ function FF:UpdateHealthBarTexture(healthBar)
     if not texture then
         local originalTexture = healthBar._ffOriginalTexturePath
         if originalTexture then
-            healthBar:SetStatusBarTexture(originalTexture)
+            pcall(healthBar.SetStatusBarTexture, healthBar, originalTexture)
             healthBar._ffOriginalTexturePath = nil
         end
         return
@@ -176,7 +176,10 @@ function FF:UpdateHealthBarTexture(healthBar)
         end
     end
 
-    healthBar:SetStatusBarTexture(texture)
+    local ok = pcall(healthBar.SetStatusBarTexture, healthBar, texture)
+    if not ok then
+        Utils:Log("ERROR: could not apply health bar texture", texture)
+    end
 end
 
 function FF:UpdateTextures(frame)
@@ -211,8 +214,12 @@ function FF:UpdateFrames(reason)
     local partyFrames = Blizzard:GetFrames()
     Utils:Log("Updating party frames (" .. tostring(reason or "direct call") .. ")", #partyFrames .. " frames")
 
+    -- One bad frame must not stop the others from being updated.
     for _, frame in ipairs(partyFrames) do
-        self:UpdateFrame(frame)
+        local ok, err = pcall(self.UpdateFrame, self, frame)
+        if not ok then
+            Utils:Log("ERROR: updating frame failed:", err)
+        end
     end
 end
 

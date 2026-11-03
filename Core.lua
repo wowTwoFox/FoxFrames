@@ -79,13 +79,6 @@ local function RequestPartyFrameLayoutUpdate(reason)
     end
 end
 
-local function RegisterLSMTextures()
-    local LSM = LibStub("LibSharedMedia-3.0", true)
-    if not LSM then
-        return
-    end
-end
-
 local function ReassertPlayerFrameVisibility(_, unit)
     if unit and unit ~= "player" then
         return
@@ -172,7 +165,6 @@ function FF:OnInitialize()
     self.DEFAULT_SETTINGS = DB.DEFAULT_SETTINGS
 
     -- Register Custom Textures with LSM if available
-    RegisterLSMTextures()
 
     -- Register slash commands
     self:RegisterChatCommand("ff", "SlashCommand")

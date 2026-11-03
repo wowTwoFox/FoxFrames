@@ -277,61 +277,34 @@ local function GetElementColor(self, isRaid, element)
     return r, g, b, a
 end
 
-local function GetElementColorMode(self, isRaid, element)
-    return (ResolveColorMode(self, isRaid, element))
-end
-
 local function GetElementFontSize(self, isRaid, element)
     local _, basePath = ResolveSection(self, isRaid, element, "Text")
     return self.storage:GetIntegerAtPath(basePath .. ".text.fontSize", 8, 32) or 10
 end
 
-function Object:GetEffectivePlayerStatusFrameCustomize(isRaid)
-    return (ResolveSection(self, isRaid, "playerStatus", "Frame"))
+-- Per-element accessors; element is one of DB.ELEMENTS.
+function Object:IsElementFrameCustomized(element, isRaid)
+    return (ResolveSection(self, isRaid, element, "Frame"))
 end
 
-function Object:GetEffectivePlayerStatusTextCustomize(isRaid)
-    return (ResolveSection(self, isRaid, "playerStatus", "Text"))
+function Object:IsElementTextCustomized(element, isRaid)
+    return (ResolveSection(self, isRaid, element, "Text"))
 end
 
-function Object:GetEffectivePlayerNameFrameCustomize(isRaid)
-    return (ResolveSection(self, isRaid, "playerName", "Frame"))
+function Object:GetElementAnchors(element, isRaid)
+    return GetElementAnchorsAndOffsets(self, isRaid, element)
 end
 
-function Object:GetEffectivePlayerNameTextCustomize(isRaid)
-    return (ResolveSection(self, isRaid, "playerName", "Text"))
+function Object:GetElementColor(element, isRaid)
+    return GetElementColor(self, isRaid, element)
 end
 
-function Object:GetEffectivePlayerStatusAnchorsAndOffsets(_, isRaid)
-    return GetElementAnchorsAndOffsets(self, isRaid, "playerStatus")
+function Object:GetElementColorMode(element, isRaid)
+    return (ResolveColorMode(self, isRaid, element))
 end
 
-function Object:GetEffectivePlayerNameAnchorsAndOffsets(_, isRaid)
-    return GetElementAnchorsAndOffsets(self, isRaid, "playerName")
-end
-
-function Object:GetEffectivePlayerStatusColor(isRaid)
-    return GetElementColor(self, isRaid, "playerStatus")
-end
-
-function Object:GetEffectivePlayerStatusColorMode(isRaid)
-    return GetElementColorMode(self, isRaid, "playerStatus")
-end
-
-function Object:GetEffectivePlayerStatusFontSize(isRaid)
-    return GetElementFontSize(self, isRaid, "playerStatus")
-end
-
-function Object:GetEffectivePlayerNameColor(isRaid)
-    return GetElementColor(self, isRaid, "playerName")
-end
-
-function Object:GetEffectivePlayerNameColorMode(isRaid)
-    return GetElementColorMode(self, isRaid, "playerName")
-end
-
-function Object:GetEffectivePlayerNameFontSize(isRaid)
-    return GetElementFontSize(self, isRaid, "playerName")
+function Object:GetElementFontSize(element, isRaid)
+    return GetElementFontSize(self, isRaid, element)
 end
 
 function Object:GetAllowAnyAnchoring()
@@ -451,6 +424,7 @@ db.PLAYER_FRAME_SHOW_TYPES = playerFrameShowTypes
 db.RAID_FRAME_OVERRIDE_TYPES = raidFrameOverrideTypes
 db.COLOR_MODES = colorModes
 db.RAID_COLOR_MODES = raidColorModes
+db.ELEMENTS = { NAME = "playerName", STATUS = "playerStatus" }
 db.POSITIONS = positions
 db.ALIGNMENTS = alignments
 

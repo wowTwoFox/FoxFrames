@@ -17,6 +17,8 @@ Libs\LibStub\LibStub.lua
 # Core
 Modules\Constants.lua
 Modules\Utils.lua
+Modules\UtilsLog.lua
+Modules\UtilsReverting.lua
 Modules\BlizzardSettings.lua
 Modules\Blizzard.lua
 Modules\Storage.lua
@@ -30,6 +32,7 @@ Components\Settings\SettingsFlow.lua
 Components\Settings\SettingsRow.lua
 Components\Settings\SettingsRow.xml
 Settings\SettingsCommon.lua
+Settings\SettingsControls.lua
 Settings\ProfileSettings.lua
 Settings\FrameSettings.lua
 Settings\Settings.lua

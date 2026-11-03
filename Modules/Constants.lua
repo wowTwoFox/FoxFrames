@@ -29,14 +29,8 @@ local growthDirections = {
     RIGHT = "RIGHT",
 }
 
-local layoutAxis = {
-    HORIZONTAL = "HORIZONTAL",
-    VERTICAL = "VERTICAL",
-}
-
 constants.ANCHOR_POINTS = anchorPoints
 constants.GROWTH_DIRECTIONS = growthDirections
-constants.LAYOUT_AXIS = layoutAxis
 
 if addon then
     addon.Constants = constants

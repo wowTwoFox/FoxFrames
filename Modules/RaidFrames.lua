@@ -6,24 +6,26 @@ local Utils = addon.Utils
 local Blizzard = addon.Blizzard
 local DB = addon.DB
 
-function FF:ApplyPlayerStatusAnchorForFrame(frame)
-    local fontString = Utils:EnsureFontString(frame and frame.statusText)
+-- Each styled text element: DB element key plus the CompactUnitFrame field holding its FontString.
+local ELEMENTS = {
+    NAME = { key = DB.ELEMENTS.NAME, field = "name" },
+    STATUS = { key = DB.ELEMENTS.STATUS, field = "statusText" },
+}
+
+local function ApplyAnchor(frame, element, isRaid)
+    local fontString = Utils:EnsureFontString(frame and frame[element.field])
     if not (fontString and fontString.ClearAllPoints and fontString.SetPoint) then
         return
     end
 
-    local isRaid = Blizzard:InRaidGroup() == true
-
-    if not DB:GetEffectivePlayerStatusFrameCustomize(isRaid) then
+    if not DB:IsElementFrameCustomized(element.key, isRaid) then
         if fontString._ffPointCustomized then
             Utils:RevertCustomPoint(fontString)
         end
         return
     end
 
-    local layoutAxis = Blizzard:GetPartyFramesLayoutAxis()
-    local point, relativePoint, target, offsetX, offsetY = DB:GetEffectivePlayerStatusAnchorsAndOffsets(layoutAxis, isRaid)
-
+    local point, relativePoint, target, offsetX, offsetY = DB:GetElementAnchors(element.key, isRaid)
     local relativeTo = frame
     if target == DB.FRAME_ANCHOR_TARGETS.HEALTHBAR and frame.healthBar then
         relativeTo = frame.healthBar
@@ -33,15 +35,13 @@ function FF:ApplyPlayerStatusAnchorForFrame(frame)
     Utils:SetRevertingPoint(fontString, point, relativeTo, relativePoint, offsetX, offsetY)
 end
 
-function FF:ApplyPlayerStatusColorForFrame(frame)
-    local fontString = Utils:EnsureFontString(frame and frame.statusText)
+local function ApplyColor(frame, element, isRaid)
+    local fontString = Utils:EnsureFontString(frame and frame[element.field])
     if not (fontString and fontString.SetTextColor) then
         return
     end
 
-    local isRaid = Blizzard:InRaidGroup() == true
-
-    local colorMode = DB:GetEffectivePlayerStatusColorMode(isRaid)
+    local colorMode = DB:GetElementColorMode(element.key, isRaid)
     if colorMode == DB.COLOR_MODES.DEFAULT then
         if fontString._ffFontColorCustomized then
             Utils:RevertCustomFontColor(fontString)
@@ -49,35 +49,30 @@ function FF:ApplyPlayerStatusColorForFrame(frame)
         return
     end
 
+    local r, g, b, a = DB:GetElementColor(element.key, isRaid)
     if colorMode == DB.COLOR_MODES.CLASS then
-        local classR, classG, classB = Blizzard:GetClassColorForUnit(frame and frame.unit)
+        local classR, classG, classB = Blizzard:GetClassColorForUnit(frame.unit)
         if classR and classG and classB then
-            local _, _, _, alpha = DB:GetEffectivePlayerStatusColor(isRaid)
-            Utils:SetRevertingTextColor(fontString, classR, classG, classB, alpha)
-            return
+            r, g, b = classR, classG, classB
         end
     end
-
-    local r, g, b, a = DB:GetEffectivePlayerStatusColor(isRaid)
     Utils:SetRevertingTextColor(fontString, r, g, b, a)
 end
 
-function FF:ApplyPlayerStatusFontSizeForFrame(frame)
-    local fontString = Utils:EnsureFontString(frame and frame.statusText)
+local function ApplyFontSize(frame, element, isRaid)
+    local fontString = Utils:EnsureFontString(frame and frame[element.field])
     if not (fontString and fontString.GetFont and fontString.SetFont) then
         return
     end
 
-    local isRaid = Blizzard:InRaidGroup() == true
-
-    if not DB:GetEffectivePlayerStatusTextCustomize(isRaid) then
+    if not DB:IsElementTextCustomized(element.key, isRaid) then
         if fontString._ffFontCustomized then
             Utils:RevertCustomFont(fontString)
         end
         return
     end
 
-    local size = DB:GetEffectivePlayerStatusFontSize(isRaid)
+    local size = DB:GetElementFontSize(element.key, isRaid)
     local fontFile, _, flags = fontString:GetFont()
     if flags ~= nil then
         Utils:SetRevertingFont(fontString, fontFile, size, flags)
@@ -86,107 +81,37 @@ function FF:ApplyPlayerStatusFontSizeForFrame(frame)
     end
 end
 
-function FF:ApplyPlayerStatusSettingsForFrame(frame)
-    self:ApplyPlayerStatusAnchorForFrame(frame)
-    self:ApplyPlayerStatusColorForFrame(frame)
-    self:ApplyPlayerStatusFontSizeForFrame(frame)
+local APPLIERS = { ApplyAnchor, ApplyColor, ApplyFontSize }
+
+-- A failure on one frame or element must not stop the others from being styled.
+local function ApplyElement(frame, element, isRaid)
+    for _, apply in ipairs(APPLIERS) do
+        local ok, err = pcall(apply, frame, element, isRaid)
+        if not ok then
+            Utils:Log("ERROR: applying", element.key, "failed:", err)
+        end
+    end
 end
 
-function FF:ApplyPlayerStatusSettings()
+local function ApplyElementToAllFrames(element)
+    local isRaid = Blizzard:InRaidGroup() == true
     for _, frame in ipairs(Blizzard:GetFrames()) do
-        self:ApplyPlayerStatusSettingsForFrame(frame)
-    end
-end
-
-function FF:ApplyPlayerNameAnchorForFrame(frame)
-    local fontString = Utils:EnsureFontString(frame and frame.name)
-    if not (fontString and fontString.ClearAllPoints and fontString.SetPoint) then
-        Utils:Log("ERROR: invalid frame passed to raid frame handler", frame)
-        return
-    end
-
-    local isRaid = Blizzard:InRaidGroup() == true
-
-    if not DB:GetEffectivePlayerNameFrameCustomize(isRaid) then
-        if fontString._ffPointCustomized then
-            Utils:RevertCustomPoint(fontString)
-        end
-        return
-    end
-
-    local layoutAxis = Blizzard:GetPartyFramesLayoutAxis()
-    local point, relativePoint, target, offsetX, offsetY = DB:GetEffectivePlayerNameAnchorsAndOffsets(layoutAxis, isRaid)
-
-    local relativeTo = frame
-    if target == DB.FRAME_ANCHOR_TARGETS.HEALTHBAR and frame.healthBar then
-        relativeTo = frame.healthBar
-    end
-
-    Utils:RevertingClearAllPoints(fontString)
-    Utils:SetRevertingPoint(fontString, point, relativeTo, relativePoint, offsetX, offsetY)
-end
-
-function FF:ApplyPlayerNameColorForFrame(frame)
-    local fontString = Utils:EnsureFontString(frame and frame.name)
-    if not (fontString and fontString.SetTextColor) then
-        return
-    end
-
-    local isRaid = Blizzard:InRaidGroup() == true
-
-    local colorMode = DB:GetEffectivePlayerNameColorMode(isRaid)
-    if colorMode == DB.COLOR_MODES.DEFAULT then
-        if fontString._ffFontColorCustomized then
-            Utils:RevertCustomFontColor(fontString)
-        end
-        return
-    end
-
-    if colorMode == DB.COLOR_MODES.CLASS then
-        local classR, classG, classB = Blizzard:GetClassColorForUnit(frame and frame.unit)
-        if classR and classG and classB then
-            local _, _, _, alpha = DB:GetEffectivePlayerNameColor(isRaid)
-            Utils:SetRevertingTextColor(fontString, classR, classG, classB, alpha)
-            return
-        end
-    end
-
-    local r, g, b, a = DB:GetEffectivePlayerNameColor(isRaid)
-    Utils:SetRevertingTextColor(fontString, r, g, b, a)
-end
-
-function FF:ApplyPlayerNameFontSizeForFrame(frame)
-    local fontString = Utils:EnsureFontString(frame and frame.name)
-    if not (fontString and fontString.GetFont and fontString.SetFont) then
-        return
-    end
-
-    local isRaid = Blizzard:InRaidGroup() == true
-
-    if not DB:GetEffectivePlayerNameTextCustomize(isRaid) then
-        if fontString._ffFontCustomized then
-            Utils:RevertCustomFont(fontString)
-        end
-        return
-    end
-
-    local size = DB:GetEffectivePlayerNameFontSize(isRaid)
-    local fontFile, _, flags = fontString:GetFont()
-    if flags ~= nil then
-        Utils:SetRevertingFont(fontString, fontFile, size, flags)
-    else
-        Utils:SetRevertingFont(fontString, fontFile, size)
+        ApplyElement(frame, element, isRaid)
     end
 end
 
 function FF:ApplyPlayerNameSettingsForFrame(frame)
-    self:ApplyPlayerNameAnchorForFrame(frame)
-    self:ApplyPlayerNameColorForFrame(frame)
-    self:ApplyPlayerNameFontSizeForFrame(frame)
+    ApplyElement(frame, ELEMENTS.NAME, Blizzard:InRaidGroup() == true)
+end
+
+function FF:ApplyPlayerStatusSettingsForFrame(frame)
+    ApplyElement(frame, ELEMENTS.STATUS, Blizzard:InRaidGroup() == true)
 end
 
 function FF:ApplyPlayerNameSettings()
-    for _, frame in ipairs(Blizzard:GetFrames()) do
-        self:ApplyPlayerNameSettingsForFrame(frame)
-    end
+    ApplyElementToAllFrames(ELEMENTS.NAME)
+end
+
+function FF:ApplyPlayerStatusSettings()
+    ApplyElementToAllFrames(ELEMENTS.STATUS)
 end
