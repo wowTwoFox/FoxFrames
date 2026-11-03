@@ -135,7 +135,6 @@ function Object:CreateProfilesSettings(rootCategory, options)
         end
     })
 
-    Utils:Log("FF_ROW", row)
 end
 
 local profiles = Object:New()

@@ -15,6 +15,89 @@ function Object:New()
     return instance
 end
 
+function Object:IsDebugEnabled()
+    local globals = addon.GlobalsDB
+    local profile = globals and globals.GetDBProfile and globals:GetDBProfile()
+    return profile ~= nil and profile.debug == true
+end
+
+function Object:SetDebugEnabled(enabled)
+    local globals = addon.GlobalsDB
+    local profile = globals and globals.GetDBProfile and globals:GetDBProfile()
+    if profile then
+        profile.debug = enabled and true or nil
+    end
+end
+
+local LOG_MAX_DEPTH = 2
+local LOG_MAX_ENTRIES = 12
+local LOG_MAX_LENGTH = 400
+
+local function FormatLogValue(value, depth)
+    if issecretvalue and issecretvalue(value) then
+        return "<secret>"
+    end
+
+    local valueType = type(value)
+    if valueType == "string" then
+        return depth == 0 and value or string.format("%q", value)
+    elseif valueType == "number" or valueType == "boolean" or valueType == "nil" then
+        return tostring(value)
+    elseif valueType == "function" then
+        return "<function>"
+    elseif valueType ~= "table" then
+        return "<" .. valueType .. ">"
+    end
+
+    -- WoW frames are tables with an object type; show their name instead of walking them.
+    if type(value.GetObjectType) == "function" then
+        local okType, objectType = pcall(value.GetObjectType, value)
+        local okName, name = false, nil
+        if type(value.GetName) == "function" then
+            okName, name = pcall(value.GetName, value)
+        end
+        if not okType and not okName then
+            return "<forbidden frame>"
+        end
+        return string.format("<%s %s>", okType and tostring(objectType) or "Frame", okName and tostring(name or "unnamed") or "forbidden")
+    end
+
+    if depth >= LOG_MAX_DEPTH then
+        return "{...}"
+    end
+
+    local keys = {}
+    for key in pairs(value) do
+        keys[#keys + 1] = key
+    end
+    table.sort(keys, function(x, y)
+        return tostring(x) < tostring(y)
+    end)
+
+    local parts = {}
+    for index, key in ipairs(keys) do
+        if index > LOG_MAX_ENTRIES then
+            parts[#parts + 1] = string.format("... +%d more", #keys - LOG_MAX_ENTRIES)
+            break
+        end
+        parts[#parts + 1] = tostring(key) .. "=" .. FormatLogValue(value[key], depth + 1)
+    end
+
+    return "{" .. table.concat(parts, ", ") .. "}"
+end
+
+function Object:FormatLogValue(value)
+    local ok, text = pcall(FormatLogValue, value, 0)
+    if not ok then
+        return "<unprintable>"
+    end
+
+    if #text > LOG_MAX_LENGTH then
+        text = text:sub(1, LOG_MAX_LENGTH) .. "..."
+    end
+    return text
+end
+
 function Object:Log(title, ...)
     local DevTool = rawget(_G, "DevTool")
     local titleText = tostring(title or "")
@@ -31,6 +114,14 @@ function Object:Log(title, ...)
         end
     else
         logObject = { n = argc, ... }
+    end
+
+    if self:IsDebugEnabled() then
+        local detail = ""
+        if argc > 0 then
+            detail = ": " .. self:FormatLogValue(argc == 1 and logObject or { ... })
+        end
+        print("|cffff9900[FF " .. date("%H:%M:%S") .. "]|r " .. titleText .. detail)
     end
 
     if DevTool and DevTool.AddData then
@@ -128,7 +219,7 @@ function Object:LogBlockedAddon(event, blockedAddon, blockedFunction)
 
     local isRelevant = (blockedAddon == addonName)
         or (blockedAddon == "DevTool")
-        or (stack and stack:find("Interface/AddOns/FoxFrames/", 1, true) ~= nil)
+        or (stack and stack:find("Interface/AddOns/FoxFrames", 1, true) ~= nil)
 
     if not isRelevant then return end
 

@@ -28,7 +28,7 @@ function FF:SetAllowAnyAnchoring()
     -- Raid-style party frames / raid frames use CompactRaidFrameContainer.
     if CompactRaidFrameContainer and CompactRaidFrameContainer.alwaysUseTopLeftAnchor ~= nil then
         CompactRaidFrameContainer.alwaysUseTopLeftAnchor = alwaysUseTopLeftAnchor
-        Utils:Log("FF_SetAllowAnyAnchoring", CompactRaidFrameContainer)
+        Utils:Log("Allowing any anchoring on raid container", CompactRaidFrameContainer)
     end
 end
 
@@ -83,30 +83,68 @@ function FF:UpdateRoleIcon(frame)
     end
 
     if DB:GetShowRoleIcon(role) then
-        -- print("Hiding DPS role icon for frame:", frame:GetName(), "unit:", frame.unit, "role:", role)
         frame.roleIcon:Show()
     else
-        -- print("Showing role icon for frame:", frame:GetName(), "unit:", frame.unit, "role:", role)
         frame.roleIcon:Hide()
     end
 end
 
-function FF:SlashCommand(input)
-    local trimmedInput = input and input:trim()
+function FF:PrintStatus()
+    local version, build, _, interface = GetBuildInfo()
+    local metadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+    local frames = Blizzard:GetFrames()
+    local inRaid = Blizzard:InRaidGroup()
+    local profile = DB.storage and DB.storage:GetCurrentProfile()
 
-    if not trimmedInput or trimmedInput == "" then
+    local function line(label, value)
+        self:Print(Utils:C("ffd100", label .. ": ") .. tostring(value))
+    end
+
+    line("Addon version", metadata and metadata(addonName, "Version") or "unknown")
+    line("Client", string.format("%s (build %s, interface %s)", tostring(version), tostring(build), tostring(interface)))
+    line("Edit Mode", EditModeManagerFrame and "available" or "missing")
+    line("C_UnitAuras", C_UnitAuras and "available" or "missing")
+    line("Group", inRaid and "raid" or (IsInGroup() and "party" or "solo"))
+    line("Allowed group", self:InAllowedGroup() and "yes" or "no")
+    line("Frames found", #frames)
+    line("Profile", profile or "unknown")
+    line("Debug logging", Utils:IsDebugEnabled() and "on" or "off")
+end
+
+function FF:SlashCommand(input)
+    local trimmedInput = input and input:trim() or ""
+    local command, argument = trimmedInput:match("^(%S+)%s*(.-)$")
+    command = command and command:lower() or ""
+
+    if command == "" then
         FF:OpenSettings()
+    elseif command == "status" then
+        self:PrintStatus()
+    elseif command == "debug" then
+        local enable
+        argument = argument:lower()
+        if argument == "on" then
+            enable = true
+        elseif argument == "off" then
+            enable = false
+        else
+            enable = not Utils:IsDebugEnabled()
+        end
+        Utils:SetDebugEnabled(enable)
+        self:Print("Debug logging " .. (enable and "on" or "off"))
     else
         self:Print(
             Utils:C("ffd100", "Usage: \n") ..
-            Utils:C("80c0ff", "/ff") .. " open config"
+            Utils:C("80c0ff", "/ff") .. " open config\n" ..
+            Utils:C("80c0ff", "/ff status") .. " show client and frame diagnostics\n" ..
+            Utils:C("80c0ff", "/ff debug [on|off]") .. " toggle debug logging"
         )
     end
 end
 
 function FF:UpdateHealthBarTexture(healthBar)
     if not healthBar then
-        Utils:Log("NO HEALTH BAR")
+        Utils:Log("Health bar missing on frame")
         return
     end
 
@@ -135,13 +173,20 @@ function FF:UpdateTextures(frame)
 end
 
 function FF:UpdateFrame(frame)
-    -- Utils:Log("FF_UPDATE_FRAME", frame)
     if frame:IsShown() then
         self:UpdateRoleIcon(frame)
 
-        if not frame._loggedForDebug then
-            local safeFrame, skippedKeys = Utils:ShallowCopy(frame, { skipPrefixes = { "out", "myHealPrediction" } })
-            Utils:Log("FF_FRAME", safeFrame, skippedKeys)
+        if not frame._loggedForDebug and Utils:IsDebugEnabled() then
+            local ok, width, height = pcall(function()
+                return frame:GetWidth(), frame:GetHeight()
+            end)
+            Utils:Log("First update of frame", {
+                frame = frame,
+                unit = frame.unit,
+                displayedUnit = frame.displayedUnit,
+                width = ok and width or nil,
+                height = ok and height or nil,
+            })
             frame._loggedForDebug = true
         end
     end
@@ -151,20 +196,51 @@ function FF:UpdateFrame(frame)
     self:UpdateTextures(frame)
 end
 
-function FF:UpdateFrames()
+function FF:UpdateFrames(reason)
     local partyFrames = Blizzard:GetFrames()
-    Utils:Log("FF_UPDATE_FRAMES", partyFrames)
+    Utils:Log("Updating party frames (" .. tostring(reason or "direct call") .. ")", #partyFrames .. " frames")
 
     for _, frame in ipairs(partyFrames) do
         self:UpdateFrame(frame)
     end
 end
 
-function FF:SetupFrames()
+function FF:SetupFrames(reason)
+    Utils:Log("Setting up frames (" .. tostring(reason or "direct call") .. ")")
     self:SetAllowAnyAnchoring()
     self:ApplyPlayerStatusSettings()
     self:ApplyPlayerNameSettings()
     self:ShowPartyFrameTitleIfNeeded()
     self:ShowPlayerFrameIfNeeded()
-    self:UpdateFrames()
+    self:UpdateFrames(reason)
+end
+
+-- Events like GROUP_ROSTER_UPDATE and PLAYER_ENTERING_WORLD fire together, so batch them into one pass.
+local REFRESH_DELAY_SECONDS = 0.1
+local refreshScheduled = false
+local refreshNeedsSetup = false
+local refreshReasons = {}
+
+function FF:RequestFrameRefresh(reason, needsFullSetup)
+    refreshReasons[#refreshReasons + 1] = tostring(reason)
+    refreshNeedsSetup = refreshNeedsSetup or needsFullSetup == true
+
+    if refreshScheduled then
+        return
+    end
+    refreshScheduled = true
+
+    C_Timer.After(REFRESH_DELAY_SECONDS, function()
+        local reasons = table.concat(refreshReasons, ", ")
+        local needsSetup = refreshNeedsSetup
+        refreshScheduled = false
+        refreshNeedsSetup = false
+        refreshReasons = {}
+
+        if needsSetup then
+            self:SetupFrames(reasons)
+        else
+            self:UpdateFrames(reasons)
+        end
+    end)
 end

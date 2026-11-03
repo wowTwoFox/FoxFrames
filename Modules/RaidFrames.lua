@@ -120,7 +120,7 @@ end
 function FF:ApplyPlayerNameAnchorForFrame(frame)
     local fontString = Utils:EnsureFontString(frame and frame.name)
     if not (fontString and fontString.ClearAllPoints and fontString.SetPoint) then
-        Utils:Log("ERROR: NOT_VALID_FRAME", frame)
+        Utils:Log("ERROR: invalid frame passed to raid frame handler", frame)
         return
     end
 

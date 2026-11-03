@@ -39,7 +39,7 @@ local function AddAura(aura, cache, seen)
         cache[auraInstanceID] = aura
 
         if seen[auraInstanceID] then
-            Utils:Log("FF_AURA", aura)
+            Utils:Log("Aura seen again in cache refresh", { spellId = aura.spellId, name = aura.name, auraInstanceID = auraInstanceID })
         end
 
         seen[auraInstanceID] = true

@@ -109,10 +109,9 @@ local function GroupChangeEvent(event, ...)
         return
     end
 
-    -- Utils:Log("GROUP_CHANGE_EVENT", event)
     Auras:RefreshFromFrames(Blizzard:GetFrames())
 
-    FF:UpdateFrames()
+    FF:RequestFrameRefresh(event)
 end
 
 function FF:UNIT_AURA(_, unit)
@@ -152,11 +151,11 @@ function FF:OnInitialize()
     self:RegisterEvent("ADDON_ACTION_BLOCKED")
     self:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 
-    -- Load the main DB first with its normal/default profile selection.
-    DB:InitializeDB()
-
-    -- Then load GlobalsDB so we can decide whether to apply layout-based profiles.
+    -- Load GlobalsDB first so the saved debug flag is available for startup logging.
     GlobalsDB:InitializeDB()
+
+    -- Then load the main DB with its normal/default profile selection.
+    DB:InitializeDB()
 
     self.DEFAULT_SETTINGS = DB.DEFAULT_SETTINGS
 
@@ -172,7 +171,6 @@ function FF:OnInitialize()
     end)
 
     hooksecurefunc(PartyFrame, "SetPoint", function(...)
-        -- Utils:Log("PartyFrame:SetPoint Called", { ... })
         -- This is needed to re-align the player frames
         RequestPartyFrameLayoutUpdate("PartyFrame:SetPoint")
     end)
@@ -215,11 +213,6 @@ function FF:OnInitialize()
         end)
     end
 
-    -- Utils:Log("CompactPartyFrame", CompactPartyFrame)
-    -- Utils:Log("EditModeManagerFrame", EditModeManagerFrame)
-    -- Utils:Log("PartyFrame", PartyFrame)
-    -- Utils:Log("Player Frame", PlayerFrame)
-
     -- Setup options
     self:SetupOptions()
 end
@@ -254,7 +247,7 @@ function FF:OnEnable()
     -- layout/profile is selected on load even if EDIT_MODE_LAYOUTS_UPDATED fired
     -- before we registered for it.
     self:EDIT_MODE_LAYOUTS_UPDATED()
-    self:SetupFrames()
+    self:RequestFrameRefresh("PLAYER_LOGIN", true)
 end
 
 function FF:EDIT_MODE_LAYOUTS_UPDATED()
@@ -268,7 +261,7 @@ function FF:EDIT_MODE_LAYOUTS_UPDATED()
     end
 
     DB:SetProfile(profileName)
-    self:SetupFrames()
+    self:RequestFrameRefresh("EDIT_MODE_LAYOUTS_UPDATED", true)
 end
 
 function FF:PLAYER_REGEN_ENABLED()
@@ -289,10 +282,6 @@ end
 
 function FF:OnDisable()
     self:Print("Disabled.")
-
-    if self.StopAuraCountdownDynamicColorTicker then
-        self:StopAuraCountdownDynamicColorTicker()
-    end
 
     self:UnregisterAllEvents()
 end

@@ -165,7 +165,7 @@ function Object:New(dbName, defaults)
     instance.dbName = dbName
     instance.db = LibStub("AceDB-3.0"):New(dbName, dbDefaults, true)
     instance.normalizedPathCache = {}
-    Utils:Log("FF_INITIALIZED_DB", { db = instance.db, defaults = instance.db and instance.db.defaults })
+    Utils:Log("Initialized database " .. tostring(dbName), "profile: " .. tostring(instance.db and instance.db:GetCurrentProfile()))
 
     return instance
 end
