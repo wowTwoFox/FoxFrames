@@ -498,18 +498,9 @@ function Organizer:CreateDetails()
         end
     end)
 
-    detail.ColorRow, detail.ColorLabel, detail.ColorValue =
-        FormRows:CreateRow(detail.Inset, "Color", 36, 8, 150)
-    detail.Color = CreateFrame("Button", nil, detail.ColorValue)
-    detail.Color:SetSize(24, 18)
-    detail.Color:SetPoint("CENTER", detail.ColorValue, "CENTER")
-    detail.Color.Border = detail.Color:CreateTexture(nil, "BACKGROUND")
-    detail.Color.Border:SetAllPoints()
-    detail.Color.Border:SetColorTexture(0.8, 0.8, 0.8, 1)
-    detail.Color.Fill = detail.Color:CreateTexture(nil, "ARTWORK")
-    detail.Color.Fill:SetPoint("TOPLEFT", 1, -1)
-    detail.Color.Fill:SetPoint("BOTTOMRIGHT", -1, 1)
-    detail.Color:SetScript("OnClick", function()
+    local _, colorColumn, flashColumn
+    detail.ColorRow, _, colorColumn = FormRows:CreateRow(detail.Inset, "Color", 36, 8, 150)
+    detail.SetColor = FormRows:CreateColorSwatch(colorColumn, function()
         local entry = self:GetSelectedEntry()
         if entry then
             PickColor(entry.name, function()
@@ -518,16 +509,11 @@ function Organizer:CreateDetails()
         end
     end)
 
-    detail.FlashRow, detail.FlashLabel, detail.FlashValue =
-        FormRows:CreateRow(detail.Inset, "Flash when expiring", 70, 8, 150)
-    detail.Flash = CreateFrame("CheckButton", nil, detail.FlashValue, "UICheckButtonTemplate")
-    detail.Flash:SetSize(26, 26)
-    detail.Flash:SetPoint("CENTER", detail.FlashValue, "CENTER")
-    detail.Flash.Text:Hide()
-    detail.Flash:SetScript("OnClick", function(button)
+    detail.FlashRow, _, flashColumn = FormRows:CreateRow(detail.Inset, "Flash when expiring", 70, 8, 150)
+    detail.SetFlash = FormRows:CreateCheckbox(flashColumn, function(checked)
         local entry = self:GetSelectedEntry()
         if entry then
-            FF:SetDotFlash(entry.name, button:GetChecked())
+            FF:SetDotFlash(entry.name, checked)
         end
     end)
 
@@ -660,8 +646,8 @@ function Organizer:Refresh()
         for _, header in ipairs(detail.GroupSectionHeaders) do
             header:Hide()
         end
-        detail.Color.Fill:SetColorTexture(FF:GetDotColor(selected.name))
-        detail.Flash:SetChecked(FF:GetDotFlash(selected.name))
+        detail.SetColor(FF:GetDotColor(selected.name))
+        detail.SetFlash(FF:GetDotFlash(selected.name))
         for _, row in ipairs(detail.GroupControls) do
             row:Hide()
         end

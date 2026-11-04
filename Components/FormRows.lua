@@ -98,4 +98,39 @@ function FormRows:CreateSingleSelectDropdown(column, options, isSelected, onSele
     end
 end
 
+-- A small color swatch button centered in the column. onClick runs on click; the returned setter
+-- shows the given color.
+function FormRows:CreateColorSwatch(column, onClick)
+    local swatch = CreateFrame("Button", nil, column)
+    swatch:SetSize(24, 18)
+    swatch:SetPoint("CENTER", column, "CENTER")
+    local border = swatch:CreateTexture(nil, "BACKGROUND")
+    border:SetAllPoints()
+    border:SetColorTexture(0.8, 0.8, 0.8, 1)
+    local fill = swatch:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    swatch:SetScript("OnClick", onClick)
+
+    return function(r, g, b)
+        fill:SetColorTexture(r, g, b)
+    end
+end
+
+-- A checkbox without text, centered in the column. onToggle(checked) runs on click; the returned setter
+-- shows the given state.
+function FormRows:CreateCheckbox(column, onToggle)
+    local checkbox = CreateFrame("CheckButton", nil, column, "UICheckButtonTemplate")
+    checkbox:SetSize(26, 26)
+    checkbox:SetPoint("CENTER", column, "CENTER")
+    checkbox.Text:Hide()
+    checkbox:SetScript("OnClick", function(button)
+        onToggle(button:GetChecked() and true or false)
+    end)
+
+    return function(checked)
+        checkbox:SetChecked(checked and true or false)
+    end
+end
+
 addon.FormRows = FormRows
