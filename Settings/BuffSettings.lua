@@ -8,6 +8,15 @@ local BuffSettings = {}
 addon.BuffSettings = BuffSettings
 
 local GLOW_LABELS = { ring = "Ring", proc = "Proc", alert = "Spell Alert", border = "Border", tint = "Tint", none = "None" }
+local SORT_LABELS = {
+    EXPIRATION = "Time Remaining",
+    DEFAULT = "Blizzard Default",
+    IMPORTANT = "Important First",
+    NAME_ONLY = "Name Only",
+    NAME = "Name (Tiebreaker)",
+    APPLIED = "Order Applied",
+}
+local SORT_ORDER = { "EXPIRATION", "DEFAULT", "IMPORTANT", "NAME_ONLY", "NAME", "APPLIED" }
 local GLOW_ORDER = { "ring", "proc", "alert", "border", "tint", "none" }
 
 function BuffSettings:CreateBuffSettings(category, options)
@@ -87,10 +96,7 @@ function BuffSettings:CreateBuffSettings(category, options)
 
     SettingsLib:CreateHeader(category, { name = "Buffs (Experimental)" })
 
-    SettingsLib:CreateText(
-        category,
-        "Buffs drawn by Blizzard's AuraContainer, which keeps working in combat. Blizzard's own buffs are not hidden: use 'Match Edit Mode' to draw ours on top of them."
-    )
+    SettingsLib:CreateText(category, "Blizzard's buffs can't be hidden, only covered. Covering disables most options but still offers extras like cooldowns, glows and sorting.")
 
     local modeElement = SettingsLib:CreateDropdown(category, {
         key = "Buffs_mode",
@@ -99,12 +105,12 @@ function BuffSettings:CreateBuffSettings(category, options)
         values = {
             OFF = "Disabled",
             ENABLED = "Enabled",
-            MATCH = "Match Edit Mode",
+            MATCH = "Cover Blizzard Buffs",
         },
         order = { "OFF", "ENABLED", "MATCH" },
         get = Get("mode"),
         set = Set("mode"),
-        desc = "Enabled draws buffs with your own size and placement. Match Edit Mode uses Blizzard's buff icon size, spacing and position from Edit Mode so our icons sit over Blizzard's, and disables those settings below.",
+        desc = "Enabled draws buffs with your own size and placement. Cover Blizzard Buffs uses Blizzard's buff icon size, spacing and position from Edit Mode so our icons sit over Blizzard's, and disables those settings below.",
         prefix = prefix,
     })
 
@@ -147,6 +153,14 @@ function BuffSettings:CreateBuffSettings(category, options)
         "Multiplies Icon Size, like Edit Mode's Buff Icon Size. 12px at 200% is 24px.", "%d%%", Custom(layoutSection))
     Slider("spacing", "Spacing", 2, 0, 20, 1, "Gap between icons in pixels.", "%dpx", Custom(layoutSection))
 
+    local filterSection = Section("Filter")
+    Dropdown("source", "Source", "ALL", { ALL = "All Buffs", MINE = "My Buffs Only" }, { "ALL", "MINE" },
+        "Show every buff, or only the ones you cast.", Custom(filterSection))
+    Checkbox("important", "Important Only", false, "Only show buffs Blizzard marks as priority.", Custom(filterSection))
+    Slider("maxDuration", "Hide Long Buffs", 0, 0, 600, 5,
+        "Hide buffs whose total duration is longer than this. Also hides permanent buffs. 0 shows everything.", "%ds",
+        Custom(filterSection))
+
     local placementSection = Section("Placement")
     SettingsCommon:AddFrameSettings(category, {
         path = "profile.buffs.frame",
@@ -158,6 +172,11 @@ function BuffSettings:CreateBuffSettings(category, options)
             FF:UpdateAuraContainerPlacement()
         end,
     })
+
+    local sortSection = Section("Sort")
+    Dropdown("sort", "Order", "EXPIRATION", SORT_LABELS, SORT_ORDER,
+        "Which buffs come first. Time Remaining shows the soonest to expire first.", On(sortSection))
+    Checkbox("sortReverse", "Reverse Order", false, "Flip the sort order.", On(sortSection))
 
     local glowSection = Section("Expiring Glow")
     Dropdown("glowStyle", "Glow Style", "alert", GLOW_LABELS, GLOW_ORDER,

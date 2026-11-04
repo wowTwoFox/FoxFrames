@@ -132,6 +132,8 @@ local defaultRaidPlayerStatusSettings = {
     customizeTextType = raidFrameOverrideTypes.PARTY,
     customizeFrameType = raidFrameOverrideTypes.PARTY,
     colorMode = raidColorModes.PARTY,
+    textScale = 100,
+    placementScale = 100,
     text = defaultPlayerStatusTextSettings,
     frame = defaultFrameSettings,
 }
@@ -140,6 +142,8 @@ local defaultRaidPlayerNameSettings = {
     customizeTextType = raidFrameOverrideTypes.PARTY,
     customizeFrameType = raidFrameOverrideTypes.PARTY,
     colorMode = raidColorModes.PARTY,
+    textScale = 100,
+    placementScale = 100,
     text = defaultPlayerNameTextSettings,
     frame = defaultNameFrameSettings,
 }
@@ -225,7 +229,7 @@ end
 -- (down for Inside Center) and further out for outside ones.
 -- Alignment Offset slides along the aligned edge: positive moves away from the aligned edge
 -- (right or up when centered).
-local function GetPlacementAnchorsAndOffsets(frameProfile, defaults, offsetMin, offsetMax, isRaid)
+local function GetPlacementAnchorsAndOffsets(frameProfile, defaults, offsetMin, offsetMax, isRaid, insideOnly, offsetScale)
     local configured = type(frameProfile) == "table" and frameProfile or {}
     local fallbacks = type(defaults) == "table" and defaults or {}
 
@@ -237,7 +241,10 @@ local function GetPlacementAnchorsAndOffsets(frameProfile, defaults, offsetMin, 
         or alignments.CENTER
 
     local outside = outsideSides[position]
-    if outside then
+    if outside and insideOnly then
+        -- Frames that touch their neighbours can't have anything outside, so use the nearest inside edge.
+        position = position == positions.OUTSIDE_START and positions.INSIDE_TOP or positions.INSIDE_BOTTOM
+    elseif outside then
         position = UsesHorizontalLayout(isRaid) and outside.horizontal or outside.vertical
     end
 
@@ -246,6 +253,10 @@ local function GetPlacementAnchorsAndOffsets(frameProfile, defaults, offsetMin, 
 
     local positionOffset = Utils:ClampInteger(configured.positionOffset, offsetMin, offsetMax, fallbacks.positionOffset or 0)
     local alignOffset = Utils:ClampInteger(configured.alignOffset, offsetMin, offsetMax, fallbacks.alignOffset or 0)
+    if offsetScale and offsetScale ~= 1 then
+        positionOffset = math.floor(positionOffset * offsetScale + 0.5)
+        alignOffset = math.floor(alignOffset * offsetScale + 0.5)
+    end
 
     local offsetX, offsetY
     if position == "OUTSIDE_LEFT" or position == "OUTSIDE_RIGHT" then
@@ -290,6 +301,21 @@ local function ResolveSection(self, isRaid, element, section)
     return self.storage:GetBooleanAtPath(base .. ".customize" .. section) == true, base
 end
 
+-- Raid elements that follow Party can be scaled down (50-100%) so they keep the Party look on smaller frames.
+-- Returns 1 for anything that has its own settings.
+local function GetInheritedScale(self, isRaid, element, section, key)
+    if isRaid ~= true then
+        return 1
+    end
+    local raidBase = "profile.raidFrame." .. element
+    local choice = self.storage:GetOptionAtPath(raidBase .. ".customize" .. section .. "Type", raidFrameOverrideTypes)
+        or raidFrameOverrideTypes.PARTY
+    if choice ~= raidFrameOverrideTypes.PARTY then
+        return 1
+    end
+    return (self.storage:GetIntegerAtPath(raidBase .. "." .. key, 50, 100) or 100) / 100
+end
+
 local function GetElementAnchorsAndOffsets(self, isRaid, element)
     local _, basePath = ResolveSection(self, isRaid, element, "Frame")
     local profile, defaults = self.storage:GetValueAndDefaultAtPath(basePath .. ".frame")
@@ -297,7 +323,8 @@ local function GetElementAnchorsAndOffsets(self, isRaid, element)
     local target = Utils:SanitizeOption(profile and profile.anchorTarget, frameAnchorTargets)
         or defaults.anchorTarget
         or frameAnchorTargets.FRAME
-    local point, relativePoint, offsetX, offsetY = GetPlacementAnchorsAndOffsets(profile, defaults, -40, 40, isRaid)
+    local point, relativePoint, offsetX, offsetY = GetPlacementAnchorsAndOffsets(profile, defaults, -40, 40, isRaid, isRaid == true,
+        GetInheritedScale(self, isRaid, element, "Frame", "placementScale"))
     return point, relativePoint, target, offsetX, offsetY
 end
 
@@ -323,7 +350,8 @@ end
 
 local function GetElementFontSize(self, isRaid, element)
     local _, basePath = ResolveSection(self, isRaid, element, "Text")
-    return self.storage:GetIntegerAtPath(basePath .. ".text.fontSize", 8, 32) or 10
+    local size = self.storage:GetIntegerAtPath(basePath .. ".text.fontSize", 8, 32) or 10
+    return math.max(6, math.floor(size * GetInheritedScale(self, isRaid, element, "Text", "textScale") + 0.5))
 end
 
 -- Per-element accessors; element is one of DB.ELEMENTS.

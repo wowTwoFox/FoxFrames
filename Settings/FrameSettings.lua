@@ -107,6 +107,38 @@ local function CreatePlayerElementSettings(category, options)
 
     local textElement, textIsCustom = CreateCustomizeControl("Text", "text style", "Text Style", textSection)
 
+    local function AddScaleSlider(key, name, desc, section, expandWith)
+        SettingsCommon:CreateSlider(category, {
+            path = path .. "." .. key,
+            name = name,
+            min = 50,
+            max = 100,
+            step = 5,
+            formatter = function(value)
+                return string.format("%d%%", Utils:ClampInteger(value, 50, 100, 100))
+            end,
+            sanitize = function(value, fallback)
+                return Utils:ClampInteger(value, 50, 100, fallback)
+            end,
+            onChanged = function()
+                onChanged(key)
+            end,
+            desc = desc,
+            prefix = prefix,
+            parent = section.element,
+            parentCheck = function()
+                return DB.storage:GetOptionAtPath(path .. ".customize" .. section.name .. "Type", DB.RAID_FRAME_OVERRIDE_TYPES) == "PARTY"
+            end,
+            expandWith = expandWith,
+        })
+    end
+
+    if opts.isRaid then
+        AddScaleSlider("textScale", "Text Scale",
+            "Shrinks the Party text size on raid frames. Only used while Text Style is Same as Party.",
+            { element = textElement, name = "Text" }, textSection)
+    end
+
     SettingsCommon:AddTextSettings(category, {
         path = path .. ".text",
         parent = textElement,
@@ -153,8 +185,15 @@ local function CreatePlayerElementSettings(category, options)
 
     local frameElement, frameIsCustom = CreateCustomizeControl("Frame", "placement", "Placement", frameSection)
 
+    if opts.isRaid then
+        AddScaleSlider("placementScale", "Placement Scale",
+            "Shrinks the Party position and alignment offsets on raid frames. Only used while Placement is Same as Party.",
+            { element = frameElement, name = "Frame" }, frameSection)
+    end
+
     SettingsCommon:AddFrameSettings(category, {
         path = path .. ".frame",
+        insideOnly = opts.isRaid == true,
         parent = frameElement,
         parentCheck = frameIsCustom,
         expandWith = frameSection,

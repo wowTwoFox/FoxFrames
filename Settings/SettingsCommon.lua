@@ -34,6 +34,9 @@ SettingsCommon.POSITION_ORDER = {
     "OUTSIDE_START", "OUTSIDE_END",
 }
 
+-- Raid frames touch their neighbours, so anything outside a frame would sit on another player's frame.
+SettingsCommon.INSIDE_POSITION_ORDER = { "INSIDE_TOP", "INSIDE_CENTER", "INSIDE_BOTTOM" }
+
 SettingsCommon.ALIGNMENT_LABELS = {
     START = "Start",
     CENTER = "Middle",
@@ -155,9 +158,13 @@ function SettingsCommon:AddFrameSettings(category, options)
         name = "Position",
         default = defaultPosition,
         values = SettingsCommon.POSITION_LABELS,
-        order = SettingsCommon.POSITION_ORDER,
+        order = opts.insideOnly and SettingsCommon.INSIDE_POSITION_ORDER or SettingsCommon.POSITION_ORDER,
         sanitize = function(value, fallback)
-            return Utils:SanitizeOption(value, DB.POSITIONS) or fallback
+            local position = Utils:SanitizeOption(value, DB.POSITIONS)
+            if position and opts.insideOnly and not SettingsCommon.POSITION_LABELS[position]:find("^Inside") then
+                return fallback
+            end
+            return position or fallback
         end,
         onChanged = function()
             onChanged("position")

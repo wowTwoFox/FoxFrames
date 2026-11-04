@@ -20,8 +20,9 @@ local ICON_SPACING = 2
 -- Blizzard's private aura buffs sit at absolute frame level 125 (debuffs 175, dispel overlay 200),
 -- so ours go just above the buffs and stay below their debuffs.
 local AURA_FRAME_LEVEL = 130
--- AuraContainerSortMethod lives in Blizzard's secure environment, so the value is used directly (4 = Expiration).
-local SORT_EXPIRATION = 4
+-- AuraContainerSortMethod lives in Blizzard's secure environment, so the values are used directly.
+local SORT_METHODS = { DEFAULT = 0, IMPORTANT = 3, EXPIRATION = 4, NAME = 6, NAME_ONLY = 7, APPLIED = 8 }
+local DEFAULT_SORT = "EXPIRATION"
 
 local STEPS = { "create", "unit", "group", "enable", "button", "pandemic", "place" }
 local results = {}
@@ -154,6 +155,34 @@ local function GetSpacing()
     end
     local value = profile and tonumber(profile.auraContainerSpacing)
     return value and math.max(0, math.min(20, value)) or ICON_SPACING
+end
+
+local function GetSort()
+    local profile = GetProfile()
+    local key = profile and profile.auraContainerSort
+    local method = SORT_METHODS[key] or SORT_METHODS[DEFAULT_SORT]
+    return method, (profile and profile.auraContainerSortReverse == true) and 1 or 0
+end
+
+-- Candidate filters run after the filter string. Matching Edit Mode must show the same buffs as Blizzard,
+-- since Blizzard's own buffs can't be hidden, so no extra filtering applies then.
+local function GetCandidateFilters()
+    local profile = GetProfile()
+    local filters = {}
+    if not profile or profile.auraContainerMatchEditMode == true then
+        return filters
+    end
+    if profile.auraContainerSource == "MINE" then
+        filters.isFromPlayerOrPlayerPet = true
+    end
+    if profile.auraContainerImportant == true then
+        filters.isPriorityAura = true
+    end
+    local maxDuration = tonumber(profile.auraContainerMaxDuration)
+    if maxDuration and maxDuration > 0 then
+        filters.maxDuration = maxDuration
+    end
+    return filters
 end
 
 local function GetLayoutOptions()
@@ -471,8 +500,9 @@ local function CreateContainer(frame)
 
     local added = Run("group", container.AddAuraGroup, container, GROUP_KEY, GetFilter(), {
         maxFrameCount = GetMax(),
-        sortMethod = SORT_EXPIRATION,
-        sortDirection = 0,
+        candidateFilters = GetCandidateFilters(),
+        sortMethod = (GetSort()),
+        sortDirection = select(2, GetSort()),
         initializeFrame = function(button)
             Run("button", InitializeButton, button)
         end,
@@ -641,6 +671,11 @@ function FF:ResetAuraContainer()
     self:SetAuraContainerEnabled(false)
     profile.auraContainerFilter = nil
     profile.auraContainerMax = nil
+    profile.auraContainerSort = nil
+    profile.auraContainerSortReverse = nil
+    profile.auraContainerSource = nil
+    profile.auraContainerImportant = nil
+    profile.auraContainerMaxDuration = nil
     profile.auraContainerIconSize = nil
     profile.auraContainerIconScale = nil
     profile.auraContainerSpacing = nil
@@ -663,6 +698,45 @@ function FF:SetAuraContainerFilter(filter)
     ForEachContainer(function(container)
         Run("group", container.SetAuraGroupFilterString, container, GROUP_KEY, GetFilter())
     end)
+end
+
+function FF:SetAuraContainerSort(key, reverse)
+    local profile = GetProfile()
+    if not profile then
+        return
+    end
+    if key ~= nil then
+        profile.auraContainerSort = SORT_METHODS[key] and key or nil
+    end
+    if reverse ~= nil then
+        profile.auraContainerSortReverse = reverse == true or nil
+    end
+    local method, direction = GetSort()
+    ForEachContainer(function(container)
+        Run("group", container.SetAuraGroupSortMethod, container, GROUP_KEY, method, direction)
+    end)
+end
+
+local function ApplyCandidateFilters()
+    ForEachContainer(function(container)
+        Run("group", container.SetAuraGroupCandidateFilters, container, GROUP_KEY, GetCandidateFilters())
+    end)
+end
+
+function FF:SetAuraContainerCandidateFilter(name, value)
+    local profile = GetProfile()
+    if not profile then
+        return
+    end
+    if name == "source" then
+        profile.auraContainerSource = value == "MINE" and "MINE" or nil
+    elseif name == "important" then
+        profile.auraContainerImportant = value == true or nil
+    elseif name == "maxDuration" then
+        local seconds = tonumber(value)
+        profile.auraContainerMaxDuration = seconds and seconds > 0 and seconds or nil
+    end
+    ApplyCandidateFilters()
 end
 
 function FF:SetAuraContainerMax(value)
@@ -758,6 +832,20 @@ function FF:GetAuraContainerSetting(name)
         return self:GetAuraContainerMatchEditMode() and "MATCH" or "ENABLED"
     elseif name == "max" then
         return GetMax()
+    elseif name == "source" then
+        local profile = GetProfile()
+        return profile and profile.auraContainerSource == "MINE" and "MINE" or "ALL"
+    elseif name == "important" then
+        local profile = GetProfile()
+        return profile ~= nil and profile.auraContainerImportant == true
+    elseif name == "maxDuration" then
+        return RawNumber("auraContainerMaxDuration", 0, 0, 3600)
+    elseif name == "sort" then
+        local profile = GetProfile()
+        return SORT_METHODS[profile and profile.auraContainerSort] and profile.auraContainerSort or DEFAULT_SORT
+    elseif name == "sortReverse" then
+        local profile = GetProfile()
+        return profile ~= nil and profile.auraContainerSortReverse == true
     elseif name == "spacing" then
         return RawNumber("auraContainerSpacing", ICON_SPACING, 0, 20)
     elseif name == "iconSize" then
@@ -793,6 +881,12 @@ function FF:SetAuraContainerSetting(name, value)
         self:SetAuraContainerEnabled(value ~= "OFF")
     elseif name == "max" then
         self:SetAuraContainerMax(value)
+    elseif name == "source" or name == "important" or name == "maxDuration" then
+        self:SetAuraContainerCandidateFilter(name, value)
+    elseif name == "sort" then
+        self:SetAuraContainerSort(value, nil)
+    elseif name == "sortReverse" then
+        self:SetAuraContainerSort(nil, value == true)
     elseif name == "spacing" then
         self:SetAuraContainerSpacing(value)
     elseif name == "iconSize" then
