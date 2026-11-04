@@ -4,6 +4,7 @@ local _, addon = ...
 local FF = assert(FoxFrames, "FoxFrames: global FoxFrames missing (load order issue)")
 local FormRows = assert(addon.FormRows, "FoxFrames: FormRows missing (load order issue)")
 local CollapsibleSection = assert(addon.CollapsibleSection, "FoxFrames: CollapsibleSection missing (load order issue)")
+local Panel = assert(addon.Panel, "FoxFrames: Panel missing (load order issue)")
 local WindowPosition = assert(addon.WindowPosition, "FoxFrames: WindowPosition missing (load order issue)")
 local Organizer = {}
 addon.DotOrganizer = Organizer
@@ -564,31 +565,21 @@ function Organizer:LayoutSection(section, topOffset, width, items)
 end
 
 function Organizer:CreateDetails()
-    local detail = CreateFrame("Frame", nil, self.Frame, "ButtonFrameTemplate")
+    local detail, toolbar = Panel:Create(self.Frame, "Buff Settings", "Interface\\Icons\\Spell_Holy_Renew")
     detail:SetSize(DETAIL_WIDTH, DETAIL_SPELL_HEIGHT)
     detail:SetPoint("TOPLEFT", self.Frame, "TOPRIGHT", -8, -54)
     detail:SetFrameStrata("DIALOG")
     detail:SetFrameLevel(self.Frame:GetFrameLevel() + 5)
     detail:SetClampedToScreen(true)
-    detail:SetTitle("Buff Settings")
-    detail:SetPortraitToAsset("Interface\\Icons\\Spell_Holy_Renew")
-    ButtonFrameTemplate_HideButtonBar(detail)
     detail:Hide()
     self.Detail = detail
-
-    local background = detail:CreateTexture(nil, "BACKGROUND")
-    background:SetAtlas("character-panel-background")
-    background:SetPoint("TOPLEFT", detail.Inset, "TOPLEFT")
-    background:SetPoint("BOTTOMRIGHT", detail.Inset, "BOTTOMRIGHT")
 
     detail.CloseButton:SetScript("OnClick", function()
         self:SetSelectedSpell(nil)
         self:Refresh()
     end)
 
-    detail.SubToolbar = FormRows:CreateToolbar(detail)
-    detail.SubToolbar:SetPoint("TOPLEFT", detail.TitleContainer, "BOTTOMLEFT", 14, -3)
-    detail.SubToolbar:SetPoint("BOTTOMRIGHT", detail.Inset, "TOPRIGHT", -12, -3)
+    detail.SubToolbar = toolbar
 
     detail.Subtitle = detail.SubToolbar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     detail.Subtitle:SetPoint("LEFT", detail.SubToolbar, "LEFT")
@@ -801,29 +792,17 @@ local function ClearActiveDrag()
 end
 
 function Organizer:CreateWindow()
-    local frame = CreateFrame("Frame", nil, UIParent, "ButtonFrameTemplate")
+    local frame, toolbar = Panel:Create(UIParent, "Dot Buff Organizer", "Interface\\Icons\\Spell_Holy_Renew")
     frame:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
-    frame:SetTitle("Dot Buff Organizer")
     WindowPosition:Attach(frame, frame.TitleContainer, "dotOrganizer", DEFAULT_WINDOW_X, DEFAULT_WINDOW_Y,
         function()
             self:UpdateDetailsPosition()
         end)
-    frame:SetPortraitToAsset("Interface\\Icons\\Spell_Holy_Renew")
-    ButtonFrameTemplate_HideButtonBar(frame)
     self.Frame = frame
-
-    local background = frame:CreateTexture(nil, "BACKGROUND")
-    background:SetAtlas("character-panel-background")
-    background:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
-    background:SetPoint("BOTTOMRIGHT", frame.Inset, "BOTTOMRIGHT")
-
-    local toolbar = FormRows:CreateToolbar(frame)
-    toolbar:SetPoint("TOPLEFT", frame.TitleContainer, "BOTTOMLEFT", 14, -3)
-    toolbar:SetPoint("BOTTOMRIGHT", frame.Inset, "TOPRIGHT", -12, -3)
 
     local description = toolbar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     description:SetPoint("LEFT", toolbar, "LEFT")

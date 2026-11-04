@@ -31,6 +31,7 @@ Modules\AuraContainerPrototype.lua
 Modules\TrackedSpells.lua
 Components\DotIndicator.lua
 Components\FormRows.lua
+Components\Panel.lua
 Components\WindowPosition.lua
 Components\CollapsibleSection.lua
 Modules\Dots.lua
