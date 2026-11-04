@@ -96,7 +96,7 @@ function BuffSettings:CreateBuffSettings(category, options)
 
     SettingsLib:CreateHeader(category, { name = "Buffs (Experimental)" })
 
-    SettingsLib:CreateText(category, "Blizzard's buffs can't be hidden, only covered. Covering disables most options but still offers extras like cooldowns, glows and sorting.")
+    SettingsLib:CreateText(category, "Blizzard's buffs can't be hidden, only covered. Covering disables most options but still offers extras like cooldowns and glows.")
 
     local modeElement = SettingsLib:CreateDropdown(category, {
         key = "Buffs_mode",
@@ -175,8 +175,8 @@ function BuffSettings:CreateBuffSettings(category, options)
 
     local sortSection = Section("Sort")
     Dropdown("sort", "Order", "EXPIRATION", SORT_LABELS, SORT_ORDER,
-        "Which buffs come first. Time Remaining shows the soonest to expire first.", On(sortSection))
-    Checkbox("sortReverse", "Reverse Order", false, "Flip the sort order.", On(sortSection))
+        "Which buffs come first. Time Remaining shows the soonest to expire first. Fixed while covering Blizzard buffs so tooltips match.", Custom(sortSection))
+    Checkbox("sortReverse", "Reverse Order", false, "Flip the sort order.", Custom(sortSection))
 
     local glowSection = Section("Expiring Glow")
     Dropdown("glowStyle", "Glow Style", "alert", GLOW_LABELS, GLOW_ORDER,

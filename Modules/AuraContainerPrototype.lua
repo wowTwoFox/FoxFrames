@@ -59,7 +59,7 @@ local function GetFilter()
 end
 
 -- Blizzard draws 11px at 100%; ours is 1px larger.
-local DEFAULT_BASE_SIZE = 12
+local DEFAULT_BASE_SIZE = 11
 -- Blizzard's party and raid frames always show up to 6 buffs.
 local BLIZZARD_MAX_BUFFS = 6
 
@@ -159,6 +159,11 @@ end
 
 local function GetSort()
     local profile = GetProfile()
+    -- Covering Blizzard's buffs only works if ours sit in the same order, because hovering passes through to
+    -- Blizzard's icon underneath and its tooltip must describe the aura that is visible.
+    if profile and profile.auraContainerMatchEditMode == true then
+        return SORT_METHODS[DEFAULT_SORT], 0
+    end
     local key = profile and profile.auraContainerSort
     local method = SORT_METHODS[key] or SORT_METHODS[DEFAULT_SORT]
     return method, (profile and profile.auraContainerSortReverse == true) and 1 or 0
@@ -465,6 +470,16 @@ end
 -- of the button, and handed to Blizzard through the setters so it can bind them to the real aura.
 local function InitializeButton(button)
     button:SetSize(GetIconSize(), GetIconSize())
+
+    -- When covering Blizzard's buffs, let the mouse fall through so only Blizzard's tooltip shows.
+    if FF:GetAuraContainerMatchEditMode() then
+        if button.SetMouseMotionEnabled then
+            button:SetMouseMotionEnabled(false)
+        end
+        if button.SetMouseClickEnabled then
+            button:SetMouseClickEnabled(false)
+        end
+    end
 
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetAllPoints()
