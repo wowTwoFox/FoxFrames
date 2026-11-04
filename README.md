@@ -35,6 +35,49 @@ Raid adds "Same as Party" to each dropdown, which is the default.
 | `/ff` | Open the settings |
 | `/ff status` | Print client version, compatibility, group and frame diagnostics |
 | `/ff debug [on\|off]` | Toggle debug logging in chat (saved across reloads) |
+| `/ff list [setting]` | List settings and their values; changed ones are marked. Example: `/ff list raidFrame.playerName` |
+| `/ff get <setting>` | Show one setting |
+| `/ff set <setting> <value>` | Change a setting. Example: `/ff set raidFrame.playerName.placementScale 70` |
+| `/ff reset <setting>` | Restore a setting to its default |
+| `/ff export` | Show all settings in a copyable window |
+| `/ff export diff` | Show only the settings that differ from their defaults |
+
+Setting paths are the ones shown by `/ff list` (without the leading `profile.`).
+Booleans take `on` or `off`. Colors are set one channel at a time, for example
+`/ff set partyFrame.playerName.text.color.r 0.5`.
+
+### Buffs
+
+The experimental buffs feature is normally configured on the Buffs settings page.
+Without an argument, `/ff buffs` prints the current status.
+
+| Command | Description |
+|---|---|
+| `/ff buffs on\|off` | Enable or disable the buffs |
+| `/ff buffs reset` | Reset all buff settings |
+| `/ff buffs max <n>` | Maximum number of buffs |
+| `/ff buffs filter <filter>` | Aura filter string |
+| `/ff buffs iconsize <px>` | Base icon size |
+| `/ff buffs scale <50-200>` | Icon scale in percent |
+| `/ff buffs spacing <px>` | Spacing between icons |
+| `/ff buffs match on\|off` | Cover Blizzard's buffs |
+| `/ff buffs timer on\|off` | Show or hide the cooldown timer text |
+| `/ff buffs swipe on\|off` | Show or hide the cooldown swipe |
+| `/ff buffs swipe edge on\|off` | Swipe edge line |
+| `/ff buffs swipe reverse on\|off` | Reverse the swipe direction |
+| `/ff buffs swipe alpha <0-1>` | Swipe opacity |
+| `/ff buffs swipe color <RRGGBB>` | Swipe color |
+| `/ff buffs swipe reset` | Reset the swipe look |
+| `/ff buffs glow style ring\|proc\|alert\|border\|tint\|none` | Expiring glow style |
+| `/ff buffs glow color <RRGGBB>` | Glow color (or `r g b` from 0 to 1) |
+| `/ff buffs glow alpha <0-1>` | Glow opacity |
+| `/ff buffs glow pulse <seconds>` | Pulse length (0 is steady) |
+| `/ff buffs glow min <0-1>` | Lowest opacity of the pulse |
+| `/ff buffs glow fadein <0-2>` | Fade-in seconds (0 is off) |
+| `/ff buffs glow size <n>` | Glow scale, or border pixels for the border style |
+| `/ff buffs glow reset` | Reset the glow look |
+| `/ff buffs sizes` | Print the icon sizes in use (debugging) |
+| `/ff buffs enums` | Dump Blizzard's aura related enums (debugging) |
 
 `/foxframes` works as an alias for `/ff`.
 

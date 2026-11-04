@@ -132,8 +132,8 @@ local defaultRaidPlayerStatusSettings = {
     customizeTextType = raidFrameOverrideTypes.PARTY,
     customizeFrameType = raidFrameOverrideTypes.PARTY,
     colorMode = raidColorModes.PARTY,
-    textScale = 100,
-    placementScale = 100,
+    textScale = 80,
+    placementScale = 80,
     text = defaultPlayerStatusTextSettings,
     frame = defaultFrameSettings,
 }
@@ -142,8 +142,8 @@ local defaultRaidPlayerNameSettings = {
     customizeTextType = raidFrameOverrideTypes.PARTY,
     customizeFrameType = raidFrameOverrideTypes.PARTY,
     colorMode = raidColorModes.PARTY,
-    textScale = 100,
-    placementScale = 100,
+    textScale = 80,
+    placementScale = 80,
     text = defaultPlayerNameTextSettings,
     frame = defaultNameFrameSettings,
 }

@@ -6,10 +6,10 @@ local Utils = addon.Utils
 local Blizzard = addon.Blizzard
 local DB = addon.DB
 
--- Experimental, off by default (/ff auracontainer on). Shows buffs with Blizzard's AuraContainer widget
+-- Experimental, off by default (/ff buffs on). Shows buffs with Blizzard's AuraContainer widget
 -- (CustomAuraContainerTemplate): we only declare a group (filter, count, layout) and style each button
 -- (icon, cooldown, stack count); the client fills the buttons, so it keeps working while auras are
--- secret in combat. We never read aura data. Each call is pcall'd and counted (see /ff auracontainer).
+-- secret in combat. We never read aura data. Each call is pcall'd and counted (see /ff buffs).
 local GROUP_KEY = "buffs"
 local DEFAULT_FILTER = "HELPFUL|RAID_IN_COMBAT"
 local DEFAULT_MAX = 6
@@ -211,7 +211,7 @@ local function GetMax()
     return math.max(1, math.min(MAX_LIMIT, math.floor(value)))
 end
 
--- Glow look, tweakable in game with /ff auracontainer glow ....
+-- Glow look, tweakable in game with /ff buffs glow ....
 -- Size is the glow's scale relative to the icon for ring, proc and alert, and the line thickness in pixels for "border".
 local GLOW_DEFAULTS = { style = "alert", color = { 1, 0.15, 0.1 }, alpha = 1, pulse = 0.7, minAlpha = 0.35, fadeIn = 1 }
 local GLOW_DEFAULT_SIZE = { ring = 1.7, proc = 1.7, alert = 1.7, border = 2 }
@@ -361,7 +361,7 @@ local function ParseColor(args)
     end
 end
 
--- /ff auracontainer glow style|color|alpha|pulse|min|size|reset ...
+-- /ff buffs glow style|color|alpha|pulse|min|size|reset ...
 function FF:HandleAuraContainerGlowCommand(args)
     local profile = GetProfile()
     if not profile then
@@ -406,7 +406,7 @@ function FF:HandleAuraContainerGlowCommand(args)
         config.style, config.color[1], config.color[2], config.color[3], config.alpha, config.pulse, config.minAlpha, config.size))
 end
 
--- Swipe look, tweakable in game with /ff auracontainer swipe ....
+-- Swipe look, tweakable in game with /ff buffs swipe ....
 local SWIPE_DEFAULTS = { show = true, edge = false, reverse = true, color = { 0, 0, 0 }, alpha = 0.6 }
 
 local function GetSwipeConfig()
@@ -431,7 +431,7 @@ function FF:ApplyAuraContainerSwipe(cooldown)
     cooldown:SetSwipeColor(config.color[1], config.color[2], config.color[3], config.alpha)
 end
 
--- /ff auracontainer swipe on|off|edge on|off|reverse on|off|alpha <0-1>|color <RRGGBB>|reset
+-- /ff buffs swipe on|off|edge on|off|reverse on|off|alpha <0-1>|color <RRGGBB>|reset
 function FF:HandleAuraContainerSwipeCommand(args)
     local profile = GetProfile()
     if not profile then
@@ -784,6 +784,9 @@ function FF:PrintAuraContainerStatus()
         self:GetAuraContainerShowTimer() and "shown" or "hidden",
         tostring(InCombatLockdown())))
     self:Print(("  spacing %g"):format(GetSpacing()))
+    for _, line in ipairs(self:GetAuraContainerExportLines()) do
+        self:Print("  " .. line)
+    end
     for _, step in ipairs(STEPS) do
         local record = results[step]
         local message = ("  %s: %d ok, %d failed"):format(step, record.ok, record.failed)
@@ -888,6 +891,26 @@ function FF:GetAuraContainerSetting(name)
     elseif name == "swipeAlpha" then
         return swipe.alpha
     end
+end
+
+local EXPORT_SETTINGS = {
+    "mode", "max", "spacing", "iconSize", "scale", "timer", "source", "important", "maxDuration", "sort", "sortReverse",
+    "glowStyle", "glowPulse", "glowFadeIn", "glowAlpha", "glowSize",
+    "swipeShow", "swipeEdge", "swipeReverse", "swipeAlpha",
+}
+
+-- Effective buff values (stored or default), for /ff export.
+function FF:GetAuraContainerExportLines()
+    local lines = {}
+    for _, name in ipairs(EXPORT_SETTINGS) do
+        lines[#lines + 1] = ("%s = %s"):format(name, tostring(self:GetAuraContainerSetting(name)))
+    end
+    local function Color(label, color)
+        lines[#lines + 1] = ("%s = %.2f, %.2f, %.2f"):format(label, color[1], color[2], color[3])
+    end
+    Color("glowColor", GetGlowConfig().color)
+    Color("swipeColor", GetSwipeConfig().color)
+    return lines
 end
 
 function FF:SetAuraContainerSetting(name, value)

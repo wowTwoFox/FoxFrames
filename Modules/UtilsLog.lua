@@ -85,6 +85,17 @@ function Utils:FormatLogValue(value)
     return text
 end
 
+-- Debug lines go to a chat tab named "FoxFrames" when one exists, so they stay out of the main chat.
+function Utils:GetLogChatFrame()
+    for index = 1, NUM_CHAT_WINDOWS or 0 do
+        local name = GetChatWindowInfo and GetChatWindowInfo(index)
+        if name == "FoxFrames" then
+            return _G["ChatFrame" .. index]
+        end
+    end
+    return nil
+end
+
 function Utils:Log(title, ...)
     local DevTool = rawget(_G, "DevTool")
     local titleText = tostring(title or "")
@@ -108,7 +119,13 @@ function Utils:Log(title, ...)
         if argc > 0 then
             detail = ": " .. self:FormatLogValue(argc == 1 and logObject or { ... })
         end
-        print("|cffff9900[FF " .. date("%H:%M:%S") .. "]|r " .. titleText .. detail)
+        local line = "|cffff9900[FF " .. date("%H:%M:%S") .. "]|r " .. titleText .. detail
+        local chatFrame = self:GetLogChatFrame()
+        if chatFrame then
+            chatFrame:AddMessage(line)
+        else
+            print(line)
+        end
     end
 
     if DevTool and DevTool.AddData then

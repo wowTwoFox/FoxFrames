@@ -27,7 +27,6 @@ Modules\DBMigrations.lua
 Modules\GlobalsDB.lua
 Modules\FoxFrames.lua
 Modules\RaidFrames.lua
-Modules\AuraPrototype.lua
 Modules\AuraContainerPrototype.lua
 Components\Settings\SettingsComponentBuilder.lua
 Components\Settings\SettingsFlow.lua

@@ -18,6 +18,10 @@ globals = {
 }
 
 read_globals = {
+    "UIParent",
+    "NUM_CHAT_WINDOWS",
+    "GetChatWindowInfo",
+    "ChatFontNormal",
     "LibStub",
     "C_AddOns", "C_ClassColor", "C_EditMode", "C_PvP", "C_Timer", "C_UnitAuras",
     "C_CurveUtil", "C_StringUtil", "C_Secrets", "C_RestrictedActions",

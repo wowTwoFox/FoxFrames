@@ -5,6 +5,16 @@ local FF = FoxFrames
 local Utils = addon.Utils
 local Blizzard = addon.Blizzard
 local DB = addon.DB
+-- Command output goes to the "FoxFrames" chat tab when one exists (see Utils:GetLogChatFrame).
+local aceConsolePrint = FF.Print
+function FF:Print(...)
+    local chatFrame = Utils:GetLogChatFrame()
+    if chatFrame then
+        return aceConsolePrint(self, chatFrame, ...)
+    end
+    return aceConsolePrint(self, ...)
+end
+
 function FF:InAllowedGroup()
     if Blizzard:InRaidGroup() then return true end
     return BlizzardSettings:GetUseRaidStylePartyFrames() and Blizzard:InPartyGroup()
@@ -122,6 +132,199 @@ function FF:PrintStatus()
     line("Debug logging", Utils:IsDebugEnabled() and "on" or "off")
 end
 
+local function SerializeSettings(value, default, indent, lines, key, full)
+    local pad = string.rep("  ", indent)
+    if type(value) ~= "table" then
+        if full or value ~= default then
+            lines[#lines + 1] = string.format("%s%s = %s", pad, tostring(key), type(value) == "string" and string.format("%q", value) or tostring(value))
+        end
+        return
+    end
+    local keys = {}
+    for k in pairs(value) do
+        keys[#keys + 1] = k
+    end
+    if full and type(default) == "table" then
+        -- Defaults that were never saved are only reachable through the defaults table.
+        for k in pairs(default) do
+            if rawget(value, k) == nil then
+                keys[#keys + 1] = k
+            end
+        end
+    end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    local child = {}
+    for _, k in ipairs(keys) do
+        SerializeSettings(value[k], type(default) == "table" and default[k] or nil, indent + 1, child, k, full)
+    end
+    if #child > 0 then
+        lines[#lines + 1] = string.format("%s%s = {", pad, tostring(key))
+        for _, l in ipairs(child) do
+            lines[#lines + 1] = l
+        end
+        lines[#lines + 1] = pad .. "}"
+    end
+end
+
+local exportFrame
+
+-- Lists every setting, or only those that differ from their default, so defaults can be reviewed from a real configuration.
+function FF:ExportSettings(diffOnly)
+    local full = not diffOnly
+    local lines = {}
+    local function Add(title, db)
+        if db and type(db.profile) == "table" then
+            local defaults = db.defaults and db.defaults.profile
+            lines[#lines + 1] = "-- " .. title
+            SerializeSettings(db.profile, defaults, 0, lines, "profile", full)
+        end
+    end
+    Add("FoxFramesDB (profile " .. tostring(DB.storage and DB.storage:GetCurrentProfile()) .. ")", DB.db)
+    Add("FoxFramesGlobalsDB", addon.GlobalsDB and addon.GlobalsDB.db)
+
+    if full and self.GetAuraContainerExportLines then
+        lines[#lines + 1] = "-- Buffs (effective values)"
+        for _, l in ipairs(self:GetAuraContainerExportLines()) do
+            lines[#lines + 1] = "  " .. l
+        end
+    end
+
+    if not exportFrame then
+        local frame = CreateFrame("Frame", "FoxFramesExportFrame", UIParent, "BasicFrameTemplateWithInset")
+        frame:SetSize(560, 460)
+        frame:SetPoint("CENTER")
+        frame:SetFrameStrata("DIALOG")
+        frame:SetMovable(true)
+        frame:EnableMouse(true)
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", frame.StartMoving)
+        frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+        frame.TitleText:SetText("FoxFrames settings (Ctrl+A, Ctrl+C)")
+        local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", 12, -32)
+        scroll:SetPoint("BOTTOMRIGHT", -32, 12)
+        local edit = CreateFrame("EditBox", nil, scroll)
+        edit:SetMultiLine(true)
+        edit:SetFontObject(ChatFontNormal)
+        edit:SetWidth(500)
+        edit:SetAutoFocus(false)
+        edit:SetScript("OnEscapePressed", function() frame:Hide() end)
+        scroll:SetScrollChild(edit)
+        frame.edit = edit
+        exportFrame = frame
+    end
+    exportFrame.edit:SetText(table.concat(lines, "\n"))
+    exportFrame:Show()
+    exportFrame.edit:SetFocus()
+    exportFrame.edit:HighlightText()
+end
+
+local function NormalizeSettingPath(path)
+    path = path:gsub("^%s+", ""):gsub("%s+$", "")
+    if path == "" then
+        return "profile"
+    end
+    if path ~= "profile" and not path:find("^profile%.") then
+        path = "profile." .. path
+    end
+    return path
+end
+
+local function ListSettings(values, defaults, path, out)
+    local keys, seen = {}, {}
+    for _, source in ipairs({ values or {}, defaults or {} }) do
+        for key in pairs(source) do
+            if not seen[key] then
+                seen[key] = true
+                keys[#keys + 1] = key
+            end
+        end
+    end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    for _, key in ipairs(keys) do
+        local value = values and values[key]
+        local default = defaults and defaults[key]
+        local shown = value ~= nil and value or default
+        local childPath = path .. "." .. tostring(key)
+        if type(shown) == "table" then
+            ListSettings(type(value) == "table" and value or nil, type(default) == "table" and default or nil, childPath, out)
+        elseif childPath:find("^profile%.migration") == nil then
+            out[#out + 1] = string.format("%s = %s%s", childPath:gsub("^profile%.", ""), tostring(shown),
+                (value ~= nil and value ~= default) and " (changed)" or "")
+        end
+    end
+end
+
+-- Generic access to the saved profile: /ff get|set|reset|list <path> [value].
+function FF:HandleSettingCommand(command, argument)
+    local storage = DB.storage
+    if not storage then
+        return
+    end
+
+    if command == "list" or command == "get" then
+        local path = NormalizeSettingPath(argument)
+        local values, defaults = storage:GetValueAndDefaultAtPath(path)
+        if values == nil and defaults == nil then
+            self:Print("Unknown setting: " .. argument)
+            return
+        end
+        local out = {}
+        if type(values) == "table" or type(defaults) == "table" then
+            ListSettings(type(values) == "table" and values or nil, type(defaults) == "table" and defaults or nil, path, out)
+        else
+            out[1] = string.format("%s = %s", path:gsub("^profile%.", ""), tostring(values ~= nil and values or defaults))
+        end
+        for _, text in ipairs(out) do
+            self:Print(text)
+        end
+        return
+    end
+
+    local path, value = argument:match("^(%S+)%s*(.-)$")
+    if not path then
+        self:Print("Usage: /ff " .. command .. " <setting>" .. (command == "set" and " <value>" or ""))
+        return
+    end
+    path = NormalizeSettingPath(path)
+    local current, default = storage:GetValueAndDefaultAtPath(path)
+    local reference = current ~= nil and current or default
+    if reference == nil or type(reference) == "table" then
+        self:Print("Not a single setting (use /ff list to see them): " .. path)
+        return
+    end
+
+    local newValue
+    if command == "reset" then
+        newValue = default
+    elseif type(reference) == "boolean" then
+        local word = value:lower()
+        if word == "on" or word == "true" then
+            newValue = true
+        elseif word == "off" or word == "false" then
+            newValue = false
+        end
+    elseif type(reference) == "number" then
+        newValue = tonumber(value)
+    else
+        newValue = value ~= "" and value or nil
+    end
+    if newValue == nil then
+        self:Print("Invalid value for " .. path .. " (" .. type(reference) .. ")")
+        return
+    end
+
+    if not storage:SetValue(path, newValue) then
+        self:Print("Could not change " .. path)
+        return
+    end
+    self:SetAllowAnyAnchoring()
+    self:ShowPartyFrameIfNeeded()
+    self:ShowPartyFrameTitleIfNeeded()
+    self:RequestFrameRefresh("command", true)
+    self:Print(string.format("%s = %s", path:gsub("^profile%.", ""), tostring(newValue)))
+end
+
 function FF:SlashCommand(input)
     local trimmedInput = input and input:trim() or ""
     local command, argument = trimmedInput:match("^(%S+)%s*(.-)$")
@@ -131,6 +334,10 @@ function FF:SlashCommand(input)
         FF:OpenSettings()
     elseif command == "status" then
         self:PrintStatus()
+    elseif command == "get" or command == "set" or command == "reset" or command == "list" then
+        self:HandleSettingCommand(command, argument)
+    elseif command == "export" then
+        self:ExportSettings(argument:lower() == "diff")
     elseif command == "debug" then
         local enable
         argument = argument:lower()
@@ -143,7 +350,7 @@ function FF:SlashCommand(input)
         end
         Utils:SetDebugEnabled(enable)
         self:Print("Debug logging " .. (enable and "on" or "off"))
-    elseif command == "auracontainer" then
+    elseif command == "buffs" then
         local filter = argument:match("^[Ff][Ii][Ll][Tt][Ee][Rr]%s*(.*)$")
         if filter then
             self:SetAuraContainerFilter(filter:upper())
@@ -177,49 +384,18 @@ function FF:SlashCommand(input)
             self:SetAuraContainerEnabled(argument:lower() == "on")
         end
         self:PrintAuraContainerStatus()
-    elseif command == "auraproto" then
-        local filter = argument:match("^[Ff][Ii][Ll][Tt][Ee][Rr]%s*(.*)$")
-        if filter then
-            self:SetAuraPrototypeFilter(filter:upper())
-            self:SetAuraPrototypeEnabled(self:IsAuraPrototypeEnabled())
-        elseif argument:lower():match("^max%s") then
-            self:SetAuraPrototypeMax(argument:match("^%S+%s+(%d+)"))
-            self:SetAuraPrototypeEnabled(self:IsAuraPrototypeEnabled())
-        elseif argument:lower() == "dump" then
-            self:DumpAuraPrototype()
-            return
-        elseif argument:lower():match("^hide%s+o[nf]+$") then
-            self:SetAuraPrototypeHidingBlizzard(argument:lower():match("^hide%s+(%S+)") == "on")
-        elseif argument:lower():match("^glow") then
-            self:SetAuraPrototypeGlow(argument:match("^%S+%s+(%S+)"))
-            self:SetAuraPrototypeEnabled(self:IsAuraPrototypeEnabled())
-        elseif argument:lower() == "block" or argument:lower() == "unblock" then
-            self:BlockAuraPrototype(argument:lower() == "block")
-            return
-        elseif argument:lower():match("^container%s+o[nf]+$") then
-            self:TestPrivateAuraContainer(argument:lower():match("^container%s+(%S+)") == "on")
-            return
-        elseif argument:lower() == "reset" then
-            self:ResetAuraPrototype()
-            return
-        elseif argument:lower() == "probe" then
-            self:ProbeAuraAccess()
-            return
-        elseif argument:lower() == "frames" then
-            self:DumpAuraFrames()
-            return
-        elseif argument:lower() == "on" or argument:lower() == "off" then
-            self:SetAuraPrototypeEnabled(argument:lower() == "on")
-        end
-        self:PrintAuraPrototypeStatus()
     else
         self:Print(
             Utils:C("ffd100", "Usage: \n") ..
             Utils:C("80c0ff", "/ff") .. " open config\n" ..
             Utils:C("80c0ff", "/ff status") .. " show client and frame diagnostics\n" ..
             Utils:C("80c0ff", "/ff debug [on|off]") .. " toggle debug logging\n" ..
-            Utils:C("80c0ff", "/ff auracontainer [on|off|reset|max <n>|filter <filter>|iconsize <px>|match on|off|spacing <px>|scale <50-200>|timer on|off|glow ...|swipe ...|sizes|enums]") .. " experimental buffs drawn by Blizzard's AuraContainer\n" ..
-            Utils:C("80c0ff", "/ff auraproto [on|off|dump|frames|probe|reset|container on|off|block|unblock|glow <seconds>|max <n>|filter <filter>]") .. " experimental aura icons and API results"
+            Utils:C("80c0ff", "/ff list [setting]") .. " list settings and values, e.g. /ff list partyFrame.playerName\n" ..
+            Utils:C("80c0ff", "/ff get <setting>") .. " show one setting\n" ..
+            Utils:C("80c0ff", "/ff set <setting> <value>") .. " change a setting, e.g. /ff set raidFrame.playerName.placementScale 70\n" ..
+            Utils:C("80c0ff", "/ff reset <setting>") .. " restore a setting to its default\n" ..
+            Utils:C("80c0ff", "/ff export [diff]") .. " show all settings (add \"diff\" for only those that differ from defaults)\n" ..
+            Utils:C("80c0ff", "/ff buffs [on|off|reset|max <n>|filter <filter>|iconsize <px>|match on|off|spacing <px>|scale <50-200>|timer on|off|glow ...|swipe ...|sizes|enums]") .. " experimental buffs drawn by Blizzard's AuraContainer"
         )
     end
 end
@@ -279,7 +455,6 @@ function FF:UpdateFrame(frame)
     self:ApplyPlayerStatusSettingsForFrame(frame)
     self:ApplyPlayerNameSettingsForFrame(frame)
     self:UpdateTextures(frame)
-    self:UpdateAuraPrototype(frame)
     self:UpdateAuraContainer(frame)
 end
 
