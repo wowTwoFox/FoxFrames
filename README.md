@@ -117,6 +117,12 @@ luacheck .
 
 The `.luacheckrc` lists the WoW globals the addon uses and skips `Libs/`.
 
+Shared UI pieces live in `Components/` and are registered on the addon table, so any window can
+reuse them: `FormRows` (headers, label/control rows, sliders, dropdowns, color swatch, checkbox),
+`Panel` (Cooldown Manager style window), `CollapsibleSection`, `BuffTile`, `DotIndicator` and
+`WindowPosition` (draggable window that remembers where it was left). Each is loaded from
+`FoxFrames.toc` before the file that uses it.
+
 To test a dev build alongside a release, link the repository into the AddOns folder as
 `FoxFramesDev`; the game loads `FoxFramesDev.toc` (gitignored) for it. Enable only one
 copy at a time, since both use the same saved variables.

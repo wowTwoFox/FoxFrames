@@ -25,7 +25,6 @@ read_globals = {
     "GetSpecialization",
     "GetSpecializationInfo",
     "GetCursorPosition",
-    "IsMouseButtonDown",
     "CooldownViewerDraggedItem_Pickup",
     "CooldownViewerDraggedItem_Clear",
     "ButtonFrameTemplate_HideButtonBar",
