@@ -393,9 +393,6 @@ end
 
 local function StyleButton(button, size, isIcon, flashes, r, g, b)
     button:SetSize(size, size)
-    if button.SetMouseMotionEnabled then
-        button:SetMouseMotionEnabled(false)
-    end
     if flashes then
         pcall(AddExpiryFlash, button)
     end
@@ -413,11 +410,17 @@ local function StyleButton(button, size, isIcon, flashes, r, g, b)
     button:SetIcon(icon)
 end
 
-local function CreateContainer(frame, unit, group, names)
+-- A container factory is function(parent) returning an object with the AuraContainer methods used below.
+-- The live one makes Blizzard's widget; a preview can pass its own.
+local function CreateLiveContainer(parent)
+    return CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
+end
+
+local function CreateContainer(frame, unit, group, names, newContainer)
     local size = DB:GetDotSize(group)
     local isIcon = DB:GetDotStyle(group) == DB.DOT_STYLES.ICON
 
-    local ok, container = pcall(CreateFrame, "AuraContainer", nil, frame, "CustomAuraContainerTemplate")
+    local ok, container = pcall(newContainer or CreateLiveContainer, frame)
     if not ok or not container then
         return nil
     end
@@ -472,7 +475,7 @@ local function RemoveContainers(frame)
 end
 
 -- Keeps each position on the unit its frame currently shows; frames get new units when the roster changes.
-function FF:UpdateDots(frame)
+function FF:UpdateDots(frame, newContainer)
     if not frame then
         return
     end
@@ -492,7 +495,7 @@ function FF:UpdateDots(frame)
             if not container then
                 local names = self:GetDotList(group)
                 if #names > 0 then
-                    container = CreateContainer(frame, unit, group, names)
+                    container = CreateContainer(frame, unit, group, names, newContainer)
                     widgets[group] = container
                 end
             end
