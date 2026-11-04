@@ -35,6 +35,7 @@ Components\Panel.lua
 Components\BuffTile.lua
 Components\WindowPosition.lua
 Components\CollapsibleSection.lua
+Components\DotPreview.lua
 Modules\Dots.lua
 Components\Settings\SettingsComponentBuilder.lua
 Components\Settings\SettingsFlow.lua

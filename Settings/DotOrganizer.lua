@@ -7,6 +7,7 @@ local CollapsibleSection = assert(addon.CollapsibleSection, "FoxFrames: Collapsi
 local BuffTile = assert(addon.BuffTile, "FoxFrames: BuffTile missing (load order issue)")
 local Panel = assert(addon.Panel, "FoxFrames: Panel missing (load order issue)")
 local WindowPosition = assert(addon.WindowPosition, "FoxFrames: WindowPosition missing (load order issue)")
+local DotPreview = assert(addon.DotPreview, "FoxFrames: DotPreview missing (load order issue)")
 local Organizer = {}
 addon.DotOrganizer = Organizer
 
@@ -19,6 +20,7 @@ local DETAIL_WIDTH = 360
 local DETAIL_SPELL_HEIGHT = 230
 local DETAIL_GROUP_HEIGHT = 500
 local DETAIL_GAP = 18
+local PREVIEW_TOP_OFFSET = 4
 local ICON_SIZE = BuffTile.SIZE
 local ICON_GAP = 8
 local DOT_SIZE = BuffTile.DOT_SIZE
@@ -212,7 +214,8 @@ end
 function Organizer:CreateGroupSettingRow(parent, label, y, key, indent)
     local row, _, column = FormRows:CreateRow(parent, label, y, indent)
     local function Current()
-        return GetGroupSetting(self.groupSettingsKey, key)
+        local group = self.groupSettingsKey
+        return group and GetGroupSetting(group, key)
     end
 
     local choice = GROUP_SETTING_CHOICES[key]
@@ -573,12 +576,19 @@ function Organizer:UpdateDetailsPosition()
         return
     end
 
-    self.Detail:ClearAllPoints()
-    if rightSpace >= leftSpace then
-        self.Detail:SetPoint("TOPLEFT", self.Frame, "TOPRIGHT", DETAIL_GAP, -54)
-    else
-        self.Detail:SetPoint("TOPRIGHT", self.Frame, "TOPLEFT", -DETAIL_GAP, -54)
+    -- The preview takes the top of the side column and the details sit under it.
+    local onRight = rightSpace >= leftSpace
+    local point, relativePoint, x = "TOPRIGHT", "TOPLEFT", -DETAIL_GAP
+    if onRight then
+        point, relativePoint, x = "TOPLEFT", "TOPRIGHT", DETAIL_GAP
     end
+    local previewHeight = self.Preview and self.Preview:GetHeight() or 0
+    if self.Preview then
+        self.Preview:ClearAllPoints()
+        self.Preview:SetPoint(point, self.Frame, relativePoint, x, -PREVIEW_TOP_OFFSET)
+    end
+    self.Detail:ClearAllPoints()
+    self.Detail:SetPoint(point, self.Frame, relativePoint, x, -PREVIEW_TOP_OFFSET - previewHeight - DETAIL_GAP)
 end
 
 function Organizer:Refresh()
@@ -729,6 +739,10 @@ function Organizer:CreateWindow()
     end
     self.availableSection = self:CreateSection("Available Buffs", "available")
     self:CreateDetails()
+
+    self.Preview = DotPreview:Create(frame)
+    self.Preview:SetWidth(DETAIL_WIDTH)
+    self:UpdateDetailsPosition()
 
     self.Scroll:SetScript("OnSizeChanged", function(scroll, width)
         self.Child:SetWidth(math.max(1, width))

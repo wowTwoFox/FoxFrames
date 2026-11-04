@@ -474,7 +474,13 @@ local function RemoveContainers(frame)
     frame._ffDotWidgets = nil
 end
 
+-- Removes the containers from a frame, for callers that draw dots on their own frame (a preview).
+function FF:ClearDots(frame)
+    RemoveContainers(frame)
+end
+
 -- Keeps each position on the unit its frame currently shows; frames get new units when the roster changes.
+-- newContainer is only passed for frames that aren't Blizzard's; they get their containers from it.
 function FF:UpdateDots(frame, newContainer)
     if not frame then
         return
@@ -510,6 +516,7 @@ function FF:UpdateDots(frame, newContainer)
 end
 
 -- Buttons are styled once when created, so any change replaces the containers. Debounced for sliders and pickers.
+-- Sends DOTS_REBUILT afterwards, so a preview can redraw its own dots.
 local rebuildPending = false
 
 function FF:RebuildDots()
@@ -523,6 +530,7 @@ function FF:RebuildDots()
             RemoveContainers(frame)
             self:UpdateDots(frame)
         end
+        self:SendMessage("DOTS_REBUILT")
     end)
 end
 
