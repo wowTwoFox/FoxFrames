@@ -52,8 +52,15 @@ function FF:IsAuraContainerEnabled()
     return profile ~= nil and profile.auraContainer == true
 end
 
+local inCombat = InCombatLockdown()
+
 local function GetFilter()
     local profile = GetProfile()
+    -- Blizzard's frames show buffs you cast (never other players' group buffs). Out of combat that also includes
+    -- Mark of the Wild, which the in-combat flag leaves out.
+    if profile and profile.auraContainerMatchEditMode == true then
+        return inCombat and DEFAULT_FILTER or "HELPFUL|PLAYER|RAID_PLAYER_DISPELLABLE"
+    end
     local filter = profile and profile.auraContainerFilter
     return type(filter) == "string" and filter ~= "" and filter or DEFAULT_FILTER
 end
@@ -777,6 +784,36 @@ function FF:DumpAuraContainerEnums()
     end
 end
 
+-- Lists every helpful aura on every frame's unit with the filter flags the client reports for it, to see
+-- why a buff is or isn't covered. A flag is shown when the aura passes HELPFUL plus that flag. Values are only
+-- printed when they are not secret.
+local DUMP_FLAGS = { "PLAYER", "RAID", "RAID_IN_COMBAT", "RAID_PLAYER_DISPELLABLE", "EXTERNAL_DEFENSIVE" }
+
+function FF:DumpAuraContainer()
+    self:Print(("Flags: %s (in combat: %s)"):format(table.concat(DUMP_FLAGS, ", "), tostring(InCombatLockdown())))
+    for _, frame in ipairs(Blizzard:GetFrames()) do
+        local unit = frame.displayedUnit or frame.unit
+        local ok, ids = pcall(C_UnitAuras.GetUnitAuraInstanceIDs, unit, "HELPFUL", 40, Enum.UnitAuraSortRule.Expiration)
+        if ok and type(ids) == "table" then
+            self:Print(("%s: %d helpful auras"):format(tostring(unit), #ids))
+            for _, id in ipairs(ids) do
+                local gotData, data = pcall(C_UnitAuras.GetAuraDataByAuraInstanceID, unit, id)
+                if not gotData or not data or (issecretvalue and issecretvalue(data.spellId)) then
+                    self:Print("  secret")
+                else
+                    local flags = {}
+                    for _, extra in ipairs(DUMP_FLAGS) do
+                        local queried, isOut = pcall(C_UnitAuras.IsAuraFilteredOutByInstanceID, unit, id, "HELPFUL|" .. extra)
+                        flags[#flags + 1] = (queried and not isOut) and "Y" or "-"
+                    end
+                    self:Print(("  %s (%s) from %s canApply=%s [%s]"):format(tostring(data.name), tostring(data.spellId),
+                        tostring(data.sourceUnit), tostring(data.canApplyAura), table.concat(flags, " ")))
+                end
+            end
+        end
+    end
+end
+
 function FF:PrintAuraContainerStatus()
     self:Print(("Aura container: %s, filter %s, max %d, icon size %.1f%s, timer %s, in combat %s"):format(
         self:IsAuraContainerEnabled() and "on" or "off", (GetFilter():gsub("|", "||")), GetMax(), GetIconSize(),
@@ -956,7 +993,18 @@ end
 
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
-eventFrame:SetScript("OnEvent", function()
+eventFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+eventFrame:SetScript("OnEvent", function(_, event)
+    if event ~= "GROUP_ROSTER_UPDATE" then
+        inCombat = event == "PLAYER_REGEN_DISABLED"
+        if FF:IsAuraContainerEnabled() and FF:GetAuraContainerMatchEditMode() then
+            ForEachContainer(function(container)
+                Run("group", container.SetAuraGroupFilterString, container, GROUP_KEY, GetFilter())
+            end)
+        end
+        return
+    end
     if not FF:IsAuraContainerEnabled() then
         return
     end

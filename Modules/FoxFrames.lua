@@ -336,6 +336,10 @@ function FF:SlashCommand(input)
         self:PrintStatus()
     elseif command == "get" or command == "set" or command == "reset" or command == "list" then
         self:HandleSettingCommand(command, argument)
+    elseif command == "spells" then
+        self:PrintTrackedSpells(argument)
+    elseif command == "dots" then
+        self:PrintDots()
     elseif command == "export" then
         self:ExportSettings(argument:lower() == "diff")
     elseif command == "debug" then
@@ -374,6 +378,9 @@ function FF:SlashCommand(input)
             return
         elseif argument:lower():match("^timer%s") then
             self:SetAuraContainerShowTimer(argument:lower():match("^timer%s+(%S+)") == "on")
+        elseif argument:lower() == "dump" then
+            self:DumpAuraContainer()
+            return
         elseif argument:lower() == "sizes" then
             self:PrintAuraContainerSizes()
             return
@@ -394,6 +401,8 @@ function FF:SlashCommand(input)
             Utils:C("80c0ff", "/ff get <setting>") .. " show one setting\n" ..
             Utils:C("80c0ff", "/ff set <setting> <value>") .. " change a setting, e.g. /ff set raidFrame.playerName.placementScale 70\n" ..
             Utils:C("80c0ff", "/ff reset <setting>") .. " restore a setting to its default\n" ..
+            Utils:C("80c0ff", "/ff dots") .. " show the configured dots (set them up in the Dots settings page)\n" ..
+            Utils:C("80c0ff", "/ff spells [filter]") .. " list known spell names and IDs\n" ..
             Utils:C("80c0ff", "/ff export [diff]") .. " show all settings (add \"diff\" for only those that differ from defaults)\n" ..
             Utils:C("80c0ff", "/ff buffs [on|off|reset|max <n>|filter <filter>|iconsize <px>|match on|off|spacing <px>|scale <50-200>|timer on|off|glow ...|swipe ...|sizes|enums]") .. " experimental buffs drawn by Blizzard's AuraContainer"
         )
@@ -456,6 +465,7 @@ function FF:UpdateFrame(frame)
     self:ApplyPlayerNameSettingsForFrame(frame)
     self:UpdateTextures(frame)
     self:UpdateAuraContainer(frame)
+    self:UpdateDots(frame)
 end
 
 function FF:UpdateFrames(reason)

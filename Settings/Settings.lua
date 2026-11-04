@@ -209,4 +209,8 @@ function FF:SetupOptions()
     FrameSettings:CreateRaidSettings(rootCategory, {
         prefix = RAID_FRAME_PREFIX,
     })
+
+    addon.DotSettings:CreateDotSettings(rootCategory, {
+        prefix = SETTINGS_PREFIX .. "Dots_",
+    })
 end

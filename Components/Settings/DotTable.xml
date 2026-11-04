@@ -1,0 +1,11 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+	<Frame name="FoxFrames_DotTableTemplate"
+		inherits="SettingsListElementTemplate"
+		mixin="FoxFrames_DotTableMixin"
+		virtual="true">
+		<Size x="1" y="230"/>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+		</Scripts>
+	</Frame>
+</Ui>

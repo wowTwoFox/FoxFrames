@@ -1,0 +1,444 @@
+local _, addon = ...
+
+local FF = assert(FoxFrames, "FoxFrames: global FoxFrames missing (load order issue)")
+local Blizzard = addon.Blizzard
+local DB = addon.DB
+
+-- Dots: small markers on a party or raid frame while its unit has a chosen helpful buff. Buffs belong to one of
+-- three groups (primary, secondary, tertiary). Each group has its own placement, direction and spacing, and each
+-- buff its own color. A group is one AuraContainer with one aura group per buff, filtered by spell ID, so
+-- Blizzard shows the markers in combat and we never read aura data.
+local DOT_FRAME_LEVEL = 140
+local PALETTE = {
+    { 0.1, 1, 0.2 }, { 1, 0.85, 0.1 }, { 0.2, 0.7, 1 }, { 1, 0.3, 0.3 },
+    { 0.8, 0.4, 1 }, { 1, 0.6, 0.1 }, { 0.1, 1, 0.9 }, { 1, 1, 1 },
+}
+
+local GROUPS = { primary = "Primary", secondary = "Secondary", tertiary = "Tertiary" }
+local GROUP_ORDER = { "primary", "secondary", "tertiary" }
+
+FF.DOTS_GROUPS = GROUPS
+FF.DOTS_GROUP_ORDER = GROUP_ORDER
+
+local function GetProfile()
+    local globals = addon.GlobalsDB
+    return globals and globals.GetDBProfile and globals:GetDBProfile()
+end
+
+local function GetData(create)
+    local profile = GetProfile()
+    if not profile then
+        return nil
+    end
+    if type(profile.dots) ~= "table" then
+        if not create then
+            return nil
+        end
+        profile.dots = {}
+    end
+    return profile.dots
+end
+
+-- Buff lists and colors are saved per specialization; style, size and placement are shared by all of them.
+local function GetSpecID()
+    local index = GetSpecialization and GetSpecialization()
+    local id = index and GetSpecializationInfo and GetSpecializationInfo(index)
+    return id or 0
+end
+
+local function GetSpecData(create)
+    local data = GetData(create)
+    if not data then
+        return nil
+    end
+    local specID = GetSpecID()
+    if type(data.specs) ~= "table" then
+        if not create then
+            return nil
+        end
+        data.specs = {}
+    end
+    if type(data.specs[specID]) ~= "table" then
+        if not create then
+            return nil
+        end
+        data.specs[specID] = {}
+    end
+    return data.specs[specID]
+end
+
+-- Buffs you cast, recorded per spec as they show up on yourself or your group. Aura data is readable only
+-- outside restricted states, so anything secret is skipped. These are real spell IDs from the game, so they
+-- cover buffs the hand-written list misses.
+function FF:GetSeenSpells()
+    local spec = GetSpecData()
+    return spec and type(spec.seen) == "table" and spec.seen or {}
+end
+
+function FF:GetSeenSpellID(name)
+    for spellID, seenName in pairs(self:GetSeenSpells()) do
+        if seenName:lower() == name:lower() then
+            return spellID
+        end
+    end
+end
+
+local function IsReadable(value)
+    return value ~= nil and not (issecretvalue and issecretvalue(value))
+end
+
+local function RecordUnitBuffs(unit)
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then
+        return
+    end
+    if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then
+        return
+    end
+    for index = 1, 40 do
+        local aura = C_UnitAuras.GetAuraDataByIndex(unit, index, "HELPFUL")
+        if not aura then
+            break
+        end
+        if IsReadable(aura.sourceUnit) and aura.sourceUnit == "player" and IsReadable(aura.spellId)
+            and IsReadable(aura.name) then
+            local spec = GetSpecData(true)
+            spec.seen = spec.seen or {}
+            if spec.seen[aura.spellId] == nil then
+                spec.seen[aura.spellId] = aura.name
+            end
+        end
+    end
+end
+
+local seenPending = {}
+local seenWatcher = CreateFrame("Frame")
+seenWatcher:RegisterEvent("UNIT_AURA")
+seenWatcher:SetScript("OnEvent", function(_, _, unit)
+    if type(unit) ~= "string" or seenPending[unit] then
+        return
+    end
+    if unit ~= "player" and not unit:find("^party%d") and not unit:find("^raid%d") then
+        return
+    end
+    seenPending[unit] = true
+    C_Timer.After(1, function()
+        seenPending[unit] = nil
+        RecordUnitBuffs(unit)
+    end)
+end)
+
+-- Only names that still exist in the spell list are kept, so a removed spell can't leave a dead entry.
+function FF:GetDotList(group)
+    local spec = GetSpecData()
+    local list = {}
+    local saved = spec and type(spec.lists) == "table" and spec.lists[group]
+    if type(saved) == "table" then
+        for _, name in ipairs(saved) do
+            if self:ResolveTrackedSpell(name) then
+                list[#list + 1] = name
+            end
+        end
+    end
+    return list
+end
+
+function FF:SetDotList(group, names)
+    local spec = GetSpecData(true)
+    if not (spec and GROUPS[group]) then
+        return
+    end
+    spec.lists = spec.lists or {}
+    spec.lists[group] = #names > 0 and names or nil
+    self:RebuildDots()
+end
+
+function FF:GetDefaultDotColor(name)
+    local sorted = self:GetTrackedSpellNames()
+    for index, spellName in ipairs(sorted) do
+        if spellName == name then
+            local color = PALETTE[(index - 1) % #PALETTE + 1]
+            return color[1], color[2], color[3]
+        end
+    end
+    local spellID = self:ResolveTrackedSpell(name)
+    if spellID then
+        local color = PALETTE[spellID % #PALETTE + 1]
+        return color[1], color[2], color[3]
+    end
+    return 1, 1, 1
+end
+
+function FF:GetDotColor(name)
+    local spec = GetSpecData()
+    local color = spec and type(spec.colors) == "table" and spec.colors[name]
+    if type(color) == "table" and tonumber(color.r) and tonumber(color.g) and tonumber(color.b) then
+        return color.r, color.g, color.b
+    end
+    return self:GetDefaultDotColor(name)
+end
+
+-- Flashing is per buff and on by default; only buffs explicitly turned off are stored.
+function FF:GetDotFlash(name)
+    local spec = GetSpecData()
+    return not (spec and spec.noFlash and spec.noFlash[name])
+end
+
+function FF:SetDotFlash(name, enabled)
+    local spec = GetSpecData(true)
+    if spec then
+        spec.noFlash = spec.noFlash or {}
+        spec.noFlash[name] = (not enabled) or nil
+        self:RebuildDots()
+    end
+end
+
+function FF:SetDotColor(name, r, g, b)
+    local spec = GetSpecData(true)
+    if spec then
+        spec.colors = spec.colors or {}
+        spec.colors[name] = { r = r, g = g, b = b }
+        self:RebuildDots()
+    end
+end
+
+-- Clears the current specialization's buffs and colors, and restores every group's style, size and placement.
+function FF:ResetDots()
+    local data = GetData()
+    if data then
+        if type(data.specs) == "table" then
+            data.specs[GetSpecID()] = nil
+        end
+        DB:ResetDotSettings()
+        self:RebuildDots()
+    end
+end
+
+-- Each specialization has its own buffs, so the markers and the settings page follow a spec change.
+local specWatcher = CreateFrame("Frame")
+specWatcher:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
+specWatcher:RegisterEvent("PLAYER_TALENT_UPDATE")
+specWatcher:SetScript("OnEvent", function(_, event, unit)
+    if event == "PLAYER_SPECIALIZATION_CHANGED" and unit and unit ~= "player" then
+        return
+    end
+    FF:RebuildDots()
+    if addon.SettingsCommon then
+        addon.SettingsCommon:RefreshSettingsLayout()
+    end
+end)
+
+-- The container is pinned by the placement's anchor point. Layout starts from the matching corner and grows
+-- the way the group's direction says; Auto goes horizontally, away from the anchored side.
+local function ApplyPlacement(container, frame, group)
+    local point, relativePoint, target, x, y = DB:GetDotAnchors(group, Blizzard:InRaidGroup())
+    local anchorTo = frame
+    if target == DB.FRAME_ANCHOR_TARGETS.HEALTHBAR and frame.healthBar then
+        anchorTo = frame.healthBar
+    end
+    container:ClearAllPoints()
+    container:SetPoint(point, anchorTo, relativePoint, x, y)
+
+    local direction = DB:GetDotDirection(group)
+    if direction == DB.DOT_DIRECTIONS.AUTO then
+        direction = point:find("RIGHT") and "LEFT" or "RIGHT"
+    end
+    local vertical = direction == "UP" or direction == "DOWN"
+    local anchorV = (direction == "UP" and "BOTTOM") or (direction == "DOWN" and "TOP")
+        or (point:find("BOTTOM") and "BOTTOM") or "TOP"
+    local anchorH = (direction == "LEFT" and "RIGHT") or (direction == "RIGHT" and "LEFT")
+        or (point:find("RIGHT") and "RIGHT") or "LEFT"
+    local flow = AnchorUtil and AnchorUtil.FlowLayoutAxis
+    if container.SetFlowLayoutAxis and flow then
+        pcall(container.SetFlowLayoutAxis, container, vertical and flow.Vertical or flow.Horizontal)
+    end
+    if container.SetFlowLayoutAnchorPoint then
+        pcall(container.SetFlowLayoutAnchorPoint, container, anchorV .. anchorH)
+    end
+    if container.SetFlowLayoutGrowthDirection then
+        pcall(container.SetFlowLayoutGrowthDirection, container, anchorH == "RIGHT" and -1 or 1, anchorV == "BOTTOM" and 1 or -1)
+    end
+end
+
+-- Blizzard plays pandemic animations only while the aura is in its final stretch (the last 30% of its duration),
+-- so the remaining time is never read here and this works in combat.
+local function AddExpiryFlash(button)
+    local flash = button:CreateAnimationGroup()
+    flash:SetLooping("BOUNCE")
+    local fade = flash:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0)
+    fade:SetDuration(0.5)
+    fade:SetSmoothing("IN_OUT")
+    button:AddPandemicActiveAnimation(flash)
+end
+
+local FLAT = "Interface\\Buttons\\WHITE8X8"
+local ROUND = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+
+-- A flat layer, rounded by a mask for colored dots, grown by `grow` pixels on every side.
+local function AddLayer(button, layer, grow, isRound, r, g, b, a)
+    local texture = button:CreateTexture(nil, layer, nil, grow > 0 and 0 or 1)
+    texture:SetPoint("TOPLEFT", -grow, grow)
+    texture:SetPoint("BOTTOMRIGHT", grow, -grow)
+    texture:SetTexture(FLAT)
+    texture:SetVertexColor(r, g, b, a)
+    if isRound then
+        local mask = button:CreateMaskTexture()
+        mask:SetAllPoints(texture)
+        mask:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        texture:AddMaskTexture(mask)
+    end
+    return texture
+end
+
+local function StyleButton(button, size, isIcon, flashes, outlined, r, g, b)
+    button:SetSize(size, size)
+    if button.SetMouseMotionEnabled then
+        button:SetMouseMotionEnabled(false)
+    end
+    local isRound = not isIcon
+    if outlined then
+        AddLayer(button, "ARTWORK", 1, isRound, 0, 0, 0, 0.5)
+    end
+    local texture = AddLayer(button, "OVERLAY", 0, isRound, 1, 1, 1, 1)
+    if flashes then
+        pcall(AddExpiryFlash, button)
+    end
+    if isIcon then
+        -- Blizzard fills the texture with the aura's own icon.
+        button:SetIcon(texture)
+        return
+    end
+    texture:SetVertexColor(r, g, b)
+
+    -- A light-to-dark sheen over the color gives the dot a rounded look.
+    local sheen = AddLayer(button, "OVERLAY", 0, true, 1, 1, 1, 1)
+    sheen:SetDrawLayer("OVERLAY", 2)
+    sheen:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.35), CreateColor(1, 1, 1, 0.35))
+end
+
+local function CreateContainer(frame, unit, group, names)
+    local size = DB:GetDotSize(group)
+    local isIcon = DB:GetDotStyle(group) == DB.DOT_STYLES.ICON
+    local outlined = DB:GetDotOutline(group)
+
+    local ok, container = pcall(CreateFrame, "AuraContainer", nil, frame, "CustomAuraContainerTemplate")
+    if not ok or not container then
+        return nil
+    end
+    container:SetFrameLevel(DOT_FRAME_LEVEL)
+    ApplyPlacement(container, frame, group)
+
+    local spacing = DB:GetDotSpacing(group)
+    local added = 0
+    for order, name in ipairs(names) do
+        local spellID = FF:ResolveTrackedSpell(name)
+        local r, g, b = FF:GetDotColor(name)
+        local flashes = FF:GetDotFlash(name)
+        local groupAdded = spellID and pcall(container.AddAuraGroup, container, "dot" .. order, "HELPFUL", {
+            maxFrameCount = 1,
+            candidateFilters = { includeSpellIDs = { [spellID] = true } },
+            initializeFrame = function(button)
+                pcall(StyleButton, button, size, isIcon, flashes, outlined, r, g, b)
+            end,
+            layout = {
+                elementSpacing = spacing,
+                lineSpacing = spacing,
+                groupSpacing = spacing,
+                elementWidth = size,
+                elementHeight = size,
+                layoutIndex = order,
+            },
+        })
+        if groupAdded then
+            added = added + 1
+        end
+    end
+    if added == 0 then
+        container:Hide()
+        return nil
+    end
+    pcall(container.SetUnit, container, unit)
+    container._ffUnit = unit
+    pcall(container.SetEnabled, container, true)
+    return container
+end
+
+local function RemoveContainers(frame)
+    local widgets = frame._ffDotWidgets
+    if not widgets then
+        return
+    end
+    for _, container in pairs(widgets) do
+        pcall(container.SetEnabled, container, false)
+        container:Hide()
+    end
+    frame._ffDotWidgets = nil
+end
+
+-- Keeps each position on the unit its frame currently shows; frames get new units when the roster changes.
+function FF:UpdateDots(frame)
+    if not frame then
+        return
+    end
+    local unit = frame.displayedUnit or frame.unit
+    local widgets = frame._ffDotWidgets
+    if not widgets then
+        widgets = {}
+        frame._ffDotWidgets = widgets
+    end
+    for _, group in ipairs(GROUP_ORDER) do
+        local container = widgets[group]
+        if not unit then
+            if container then
+                container:Hide()
+            end
+        else
+            if not container then
+                local names = self:GetDotList(group)
+                if #names > 0 then
+                    container = CreateContainer(frame, unit, group, names)
+                    widgets[group] = container
+                end
+            end
+            if container then
+                if container._ffUnit ~= unit and pcall(container.SetUnit, container, unit) then
+                    container._ffUnit = unit
+                end
+                container:Show()
+            end
+        end
+    end
+end
+
+-- Buttons are styled once when created, so any change replaces the containers. Debounced for sliders and pickers.
+local rebuildPending = false
+
+function FF:RebuildDots()
+    if rebuildPending then
+        return
+    end
+    rebuildPending = true
+    C_Timer.After(0.25, function()
+        rebuildPending = false
+        for _, frame in ipairs(Blizzard:GetFrames()) do
+            RemoveContainers(frame)
+            self:UpdateDots(frame)
+        end
+    end)
+end
+
+function FF:PrintDots()
+    self:Print(("Dots (spec %d):"):format(GetSpecID()))
+    local any = false
+    for _, group in ipairs(GROUP_ORDER) do
+        local names = self:GetDotList(group)
+        if #names > 0 then
+            any = true
+            self:Print(("  %s: %s"):format(GROUPS[group], table.concat(names, ", ")))
+        end
+    end
+    if not any then
+        self:Print("  none configured (see the Dots settings page)")
+    end
+end
