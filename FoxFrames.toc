@@ -29,6 +29,7 @@ Modules\FoxFrames.lua
 Modules\RaidFrames.lua
 Modules\AuraContainerPrototype.lua
 Modules\TrackedSpells.lua
+Components\DotIndicator.lua
 Modules\Dots.lua
 Components\Settings\SettingsComponentBuilder.lua
 Components\Settings\SettingsFlow.lua

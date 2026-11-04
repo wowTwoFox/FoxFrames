@@ -329,21 +329,13 @@ local function AddExpiryFlash(button)
 end
 
 local FLAT = "Interface\\Buttons\\WHITE8X8"
-local ROUND = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 
--- A flat layer, rounded by a mask for colored dots, grown by `grow` pixels on every side.
-local function AddLayer(button, layer, grow, isRound, r, g, b, a)
+local function AddLayer(button, layer, grow, r, g, b, a)
     local texture = button:CreateTexture(nil, layer, nil, grow > 0 and 0 or 1)
     texture:SetPoint("TOPLEFT", -grow, grow)
     texture:SetPoint("BOTTOMRIGHT", grow, -grow)
     texture:SetTexture(FLAT)
     texture:SetVertexColor(r, g, b, a)
-    if isRound then
-        local mask = button:CreateMaskTexture()
-        mask:SetAllPoints(texture)
-        mask:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        texture:AddMaskTexture(mask)
-    end
     return texture
 end
 
@@ -352,23 +344,21 @@ local function StyleButton(button, size, isIcon, flashes, r, g, b)
     if button.SetMouseMotionEnabled then
         button:SetMouseMotionEnabled(false)
     end
-    local isRound = not isIcon
-    AddLayer(button, "ARTWORK", 1, isRound, 0, 0, 0, 0.5)
-    local texture = AddLayer(button, "OVERLAY", 0, isRound, 1, 1, 1, 1)
     if flashes then
         pcall(AddExpiryFlash, button)
     end
     if isIcon then
-        -- Blizzard fills the texture with the aura's own icon.
+        AddLayer(button, "ARTWORK", 1, 0, 0, 0, 0.5)
+        local texture = AddLayer(button, "OVERLAY", 0, 1, 1, 1, 1)
         button:SetIcon(texture)
         return
     end
-    texture:SetVertexColor(r, g, b)
-
-    -- A light-to-dark sheen over the color gives the dot a rounded look.
-    local sheen = AddLayer(button, "OVERLAY", 0, true, 1, 1, 1, 1)
-    sheen:SetDrawLayer("OVERLAY", 2)
-    sheen:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.35), CreateColor(1, 1, 1, 0.35))
+    local indicator = addon.DotIndicator:Create(button, size)
+    addon.DotIndicator:SetColor(indicator, r, g, b)
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    icon:SetAlpha(0)
+    button:SetIcon(icon)
 end
 
 local function CreateContainer(frame, unit, group, names)

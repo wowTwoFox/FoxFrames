@@ -22,47 +22,62 @@ local DOT_GAP = 2
 local AVAILABLE_NOTE_HEIGHT = 28
 local AVAILABLE_NOTE_GAP = 6
 local ROW_GAP = 6
-local DOT_TEXTURE = "Interface\\Buttons\\WHITE8X8"
-local DOT_MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
 local activeDrag
-
-local function CreateDotLayer(dot, layer, grow, r, g, b, a)
-    local texture = dot:CreateTexture(nil, layer, nil, grow > 0 and 0 or 1)
-    texture:SetPoint("TOPLEFT", -grow, grow)
-    texture:SetPoint("BOTTOMRIGHT", grow, -grow)
-    texture:SetTexture(DOT_TEXTURE)
-    texture:SetVertexColor(r, g, b, a)
-
-    local mask = dot:CreateMaskTexture()
-    mask:SetAllPoints(texture)
-    mask:SetTexture(DOT_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    texture:AddMaskTexture(mask)
-    return texture
-end
 
 local function CreateSpellDot(parent)
     local dot = CreateFrame("Frame", nil, parent)
     dot:SetSize(DOT_SIZE, DOT_SIZE)
     dot:SetPoint("TOP", parent, "BOTTOM", 0, -DOT_GAP)
-    dot.Border = CreateDotLayer(dot, "ARTWORK", 1, 0, 0, 0, 0.5)
-    dot.Fill = CreateDotLayer(dot, "OVERLAY", 0, 1, 1, 1, 1)
-    dot.Sheen = CreateDotLayer(dot, "OVERLAY", 0, 1, 1, 1, 1)
-    dot.Sheen:SetDrawLayer("OVERLAY", 2)
-    dot.Sheen:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.35), CreateColor(1, 1, 1, 0.35))
+    dot.Indicator = addon.DotIndicator:Create(dot, DOT_SIZE)
     return dot
 end
 
 local function StyleSpellDot(dot, name)
-    dot.Border:SetVertexColor(0, 0, 0, 0.5)
     local r, g, b = FF:GetDotColor(name)
-    dot.Fill:SetVertexColor(r, g, b, 1)
+    addon.DotIndicator:SetColor(dot.Indicator, r, g, b)
 end
 
 local function CreateSpellTile(parent)
     local button = CreateFrame("Frame", nil, parent, "CooldownViewerSettingsItemTemplate")
     button:SetSize(ICON_SIZE, ICON_SIZE)
+    button.SelectionGlow = button:CreateTexture(nil, "OVERLAY", nil, 7)
+    button.HasSelectionGlow = pcall(button.SelectionGlow.SetAtlas, button.SelectionGlow,
+        "UI-HUD-ActionBar-Proc-Loop-Flipbook")
+    if button.HasSelectionGlow then
+        button.SelectionGlow:SetPoint("CENTER", button.Icon, "CENTER")
+        button.SelectionGlow:SetSize(ICON_SIZE * 1.5, ICON_SIZE * 1.5)
+        button.SelectionGlow:SetBlendMode("ADD")
+        button.SelectionGlow:SetVertexColor(0.35, 0.75, 1, 0.65)
+
+        button.SelectionGlowAnimation = button.SelectionGlow:CreateAnimationGroup()
+        button.SelectionGlowAnimation:SetLooping("REPEAT")
+        local flipbook = button.SelectionGlowAnimation:CreateAnimation("FlipBook")
+        flipbook:SetFlipBookRows(6)
+        flipbook:SetFlipBookColumns(5)
+        flipbook:SetFlipBookFrames(30)
+        flipbook:SetDuration(1)
+    else
+        button.SelectionGlow:Hide()
+    end
     button.Dot = CreateSpellDot(button)
     return button
+end
+
+local function SetSpellTileSelected(button, selected)
+    if not button.HasSelectionGlow then
+        return
+    end
+    if selected then
+        button.SelectionGlow:Show()
+        if button.SelectionGlowAnimation and not button.SelectionGlowAnimation:IsPlaying() then
+            button.SelectionGlowAnimation:Play()
+        end
+    else
+        if button.SelectionGlowAnimation then
+            button.SelectionGlowAnimation:Stop()
+        end
+        button.SelectionGlow:Hide()
+    end
 end
 
 local function RemoveFromList(group, name)
@@ -209,6 +224,12 @@ local function CreateSettingSectionHeader(parent, title, y)
     return header
 end
 
+local function CreateSubToolbar(parent)
+    local toolbar = CreateFrame("Frame", nil, parent)
+    toolbar:SetHeight(26)
+    return toolbar
+end
+
 local function CreateSettingRow(parent, label, y, indent, labelWidth)
     local row = CreateFrame("Frame", nil, parent)
     row:SetPoint("TOPLEFT", parent, "TOPLEFT", 12 + (indent or 0), -y)
@@ -319,26 +340,23 @@ local function PickColor(name, onChanged)
 end
 
 local function GetAvailableSpells()
-    local used = {}
-    local usedIDs = {}
-    for _, group in ipairs(FF.DOTS_GROUP_ORDER) do
-        for _, name in ipairs(FF:GetDotList(group)) do
-            used[name:lower()] = true
-            local spellID = FF:ResolveTrackedSpell(name)
-            if spellID then
-                usedIDs[spellID] = true
-            end
+    local trackedIDsByName = {}
+    for _, group in ipairs(FF:GetTrackedSpellGroups()) do
+        for _, spell in ipairs(group[2]) do
+            trackedIDsByName[spell[1]:lower()] = { spell[2], spell[3] }
         end
     end
 
-    local trackedNames = {}
-    local trackedIDs = {}
-    for _, group in ipairs(FF:GetTrackedSpellGroups()) do
-        for _, spell in ipairs(group[2]) do
-            trackedNames[spell[1]:lower()] = true
-            trackedIDs[spell[2]] = true
-            if spell[3] then
-                trackedIDs[spell[3]] = true
+    local assignedNames = {}
+    local assignedIDs = {}
+    for _, group in ipairs(FF.DOTS_GROUP_ORDER) do
+        for _, name in ipairs(FF:GetDotList(group)) do
+            local normalizedName = name:lower()
+            assignedNames[normalizedName] = true
+            for _, id in ipairs(trackedIDsByName[normalizedName] or {}) do
+                if id then
+                    assignedIDs[id] = true
+                end
             end
         end
     end
@@ -346,17 +364,17 @@ local function GetAvailableSpells()
     local available = {}
     local seenIDs = {}
     local seenNames = {}
-    for spellID, name in pairs(FF:GetSeenSpells()) do
-        local id = tonumber(spellID)
-        if type(name) == "string" and id then
-            local normalizedName = name:lower()
-            if not used[normalizedName] and not usedIDs[id]
-                and not trackedNames[normalizedName] and not trackedIDs[id]
+    for _, group in ipairs(FF:GetAvailableSpellGroups()) do
+        for _, spell in ipairs(group[2]) do
+            local name = spell[1]
+            local id = tonumber(spell[2])
+            local normalizedName = type(name) == "string" and name:lower()
+            if normalizedName and id and not assignedNames[normalizedName] and not assignedIDs[id]
                 and not seenNames[normalizedName] and not seenIDs[id] then
                 available[#available + 1] = {
                     name = name,
                     id = id,
-                    class = "Seen on your group",
+                    class = group[1],
                 }
                 seenNames[normalizedName] = true
                 seenIDs[id] = true
@@ -416,18 +434,26 @@ function Organizer:CreateSpellButton(section)
     button:SetScript("OnEnter", function()
         if button.spell then
             button.Highlight:Show()
+            SetSpellTileSelected(button, button.spell.name == Organizer.selectedName)
             GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-            GameTooltip:SetText(button.spell.name, 1, 1, 1)
+            local spellID = button.spell.id or FF:ResolveTrackedSpell(button.spell.name)
+            if spellID and GameTooltip.SetSpellByID then
+                GameTooltip:SetSpellByID(spellID)
+            else
+                GameTooltip:SetText(button.spell.name, 1, 1, 1)
+            end
             if button.spell.class then
+                GameTooltip:AddLine(" ")
                 GameTooltip:AddLine(button.spell.class, 0.8, 0.8, 0.8)
+            end
+            if spellID then
+                GameTooltip:AddLine("Spell ID: " .. spellID, 0.5, 0.5, 0.5)
             end
             GameTooltip:Show()
         end
     end)
     button:SetScript("OnLeave", function()
-        if not button.spell or button.spell.name ~= Organizer.selectedName then
-            button.Highlight:Hide()
-        end
+        button.Highlight:Hide()
         GameTooltip:Hide()
     end)
 
@@ -442,7 +468,6 @@ function Organizer:CreateSpellButton(section)
             source = section.groupKey or "available",
             button = button,
         }
-        Organizer.selectedName = button.spell.name
         Organizer:Refresh()
         CooldownViewerDraggedItem_Pickup(C_Spell.GetSpellTexture(button.spell.id) or 134400)
     end)
@@ -471,12 +496,11 @@ function Organizer:CreateSpellButton(section)
                     or nil
                 MoveToGroup(drag.name, drag.source == "available" and nil or drag.source,
                     destinationGroup, insertIndex)
-                Organizer:Refresh()
                 RefreshSettingsLayout()
                 break
             end
         end
-        drag.button.Icon:SetDesaturated(drag.name == Organizer.selectedName)
+        Organizer:Refresh()
     end)
     return button
 end
@@ -538,7 +562,7 @@ function Organizer:CreateSection(title, groupKey)
         section.Note:SetPoint("TOPRIGHT", section.Content, "TOPRIGHT", 0, -SECTION_VERTICAL_PADDING)
         section.Note:SetHeight(AVAILABLE_NOTE_HEIGHT)
         section.Note:SetJustifyH("LEFT")
-        section.Note:SetText("Spells are picked up as you play so we can determine which are valid and which are not.")
+        section.Note:SetText("Drag a buff into a group to track it. Buffs appear here once they've been seen in game, and only buffs Blizzard's raid frames show can be tracked.")
     end
     self.sections[#self.sections + 1] = section
     return section
@@ -594,9 +618,10 @@ function Organizer:LayoutSection(section, topOffset, width, items)
                 -SECTION_VERTICAL_PADDING - noteOffset - row * (ICON_SIZE + ICON_GAP))
             button.spell = spell
             button.Icon:SetTexture(C_Spell.GetSpellTexture(spell.id) or 134400)
-            button.Icon:SetDesaturated(spell.name == self.selectedName)
+            button.Icon:SetDesaturated(activeDrag ~= nil and spell.name == activeDrag.name)
             StyleSpellDot(button.Dot, spell.name)
-            button.Highlight:SetShown(spell.name == self.selectedName or button:IsMouseOver())
+            button.Highlight:SetShown(button:IsMouseOver())
+            SetSpellTileSelected(button, spell.name == self.selectedName)
             button:Show()
         end
     end
@@ -630,14 +655,20 @@ function Organizer:CreateDetails()
         self:Refresh()
     end)
 
-    detail.SpellID = detail:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    detail.SpellID:SetPoint("TOPLEFT", detail.TitleContainer, "BOTTOMLEFT", 14, -21)
+    detail.SubToolbar = CreateSubToolbar(detail)
+    detail.SubToolbar:SetPoint("TOPLEFT", detail.TitleContainer, "BOTTOMLEFT", 14, -3)
+    detail.SubToolbar:SetPoint("BOTTOMRIGHT", detail.Inset, "TOPRIGHT", -12, -3)
+
+    detail.Subtitle = detail.SubToolbar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    detail.Subtitle:SetPoint("LEFT", detail.SubToolbar, "LEFT")
+    detail.Subtitle:SetPoint("RIGHT", detail.SubToolbar, "RIGHT", -88, 0)
+    detail.Subtitle:SetJustifyH("LEFT")
 
     detail.SpellSettingsHeader = CreateSettingSectionHeader(detail.Inset, "Appearance", 16)
 
-    detail.ResetGroupSettings = CreateFrame("Button", nil, detail.Inset, "UIPanelButtonTemplate")
+    detail.ResetGroupSettings = CreateFrame("Button", nil, detail.SubToolbar, "UIPanelButtonTemplate")
     detail.ResetGroupSettings:SetSize(76, 22)
-    detail.ResetGroupSettings:SetPoint("RIGHT", detail.Inset, "RIGHT", -12, 0)
+    detail.ResetGroupSettings:SetPoint("RIGHT", detail.SubToolbar, "RIGHT")
     detail.ResetGroupSettings:SetText("Reset")
     detail.ResetGroupSettings:SetScript("OnClick", function()
         local groupKey = self.groupSettingsKey
@@ -780,8 +811,8 @@ function Organizer:Refresh()
         self:UpdateDetailsPosition()
         detail:SetTitle(FF.DOTS_GROUPS[groupKey] .. " Settings")
         detail:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Gear_01")
-        detail.SpellID:SetText("Display settings")
-        detail.SpellID:Show()
+        detail.Subtitle:SetText("Display settings")
+        detail.Subtitle:Show()
         detail.ResetGroupSettings:Show()
         detail.SpellSettingsHeader:Hide()
         detail.ColorRow:Hide()
@@ -800,8 +831,8 @@ function Organizer:Refresh()
         local spellIcon = (spellID and C_Spell.GetSpellTexture(spellID)) or 134400
         detail:SetTitle(selected.name)
         detail:SetPortraitToAsset(spellIcon)
-        detail.SpellID:SetText("Spell ID: " .. tostring(spellID or "Unknown"))
-        detail.SpellID:Show()
+        detail.Subtitle:SetText("Spell ID: " .. tostring(spellID or "Unknown"))
+        detail.Subtitle:Show()
         detail.ResetGroupSettings:Hide()
         detail.SpellSettingsHeader:Show()
         detail.ColorRow:Show()
@@ -816,7 +847,7 @@ function Organizer:Refresh()
         end
     else
         detail.ResetGroupSettings:Hide()
-        detail.SpellID:Hide()
+        detail.Subtitle:Hide()
         detail.SpellSettingsHeader:Hide()
         detail.ColorRow:Hide()
         detail.FlashRow:Hide()
