@@ -2,6 +2,7 @@
 local _, addon = ...
 
 local FF = assert(FoxFrames, "FoxFrames: global FoxFrames missing (load order issue)")
+local FormRows = assert(addon.FormRows, "FoxFrames: FormRows missing (load order issue)")
 local Organizer = {}
 addon.DotOrganizer = Organizer
 
@@ -260,102 +261,30 @@ local function SetGroupSetting(group, key, value)
     end
 end
 
-local function CreateSettingSectionHeader(parent, title, y)
-    local header = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    header:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, -y)
-    header:SetText(title)
-    return header
-end
-
-local function CreateSubToolbar(parent)
-    local toolbar = CreateFrame("Frame", nil, parent)
-    toolbar:SetHeight(26)
-    return toolbar
-end
-
-local function CreateSettingRow(parent, label, y, indent, labelWidth)
-    local row = CreateFrame("Frame", nil, parent)
-    row:SetPoint("TOPLEFT", parent, "TOPLEFT", 12 + (indent or 0), -y)
-    row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -12, -y)
-    row:SetHeight(32)
-
-    local labelText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    labelText:SetPoint("LEFT", row, "LEFT", 0, 0)
-    labelText:SetWidth(labelWidth or 100)
-    labelText:SetJustifyH("LEFT")
-    labelText:SetText(label)
-
-    local valueColumn = CreateFrame("Frame", nil, row)
-    valueColumn:SetPoint("LEFT", labelText, "RIGHT", 3, 0)
-    valueColumn:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-    valueColumn:SetPoint("TOP", row, "TOP")
-    valueColumn:SetPoint("BOTTOM", row, "BOTTOM")
-    return row, labelText, valueColumn
-end
-
 function Organizer:CreateGroupSettingRow(parent, label, y, key, indent)
-    local row, _, valueColumn = CreateSettingRow(parent, label, y, indent)
-
-    local choice = GROUP_SETTING_CHOICES[key]
-    if choice then
-        local dropdown = CreateFrame("DropdownButton", nil, row, "WowStyle1DropdownTemplate")
-        dropdown:SetPoint("LEFT", valueColumn, "LEFT")
-        dropdown:SetPoint("RIGHT", valueColumn, "RIGHT")
-        dropdown:SetHeight(28)
-        dropdown:SetDefaultText("")
-        dropdown:SetupMenu(function(_, rootDescription)
-            local group = self.groupSettingsKey
-            for _, value in ipairs(choice.values) do
-                local option = {
-                    value = value,
-                    group = group,
-                    key = key,
-                }
-                rootDescription:CreateRadio(choice.labels[value], function(data)
-                    return GetGroupSetting(data.group, data.key) == data.value
-                end, function(data)
-                    SetGroupSetting(data.group, data.key, data.value)
-                end, option)
-            end
-        end)
-        row.Update = function()
-            local value = GetGroupSetting(self.groupSettingsKey, key)
-            local labelText = choice.labels[value] or tostring(value)
-            if dropdown.OverrideText then
-                dropdown:OverrideText(labelText)
-            else
-                dropdown:SetText(labelText)
-            end
-        end
-    else
-        local number = GROUP_SETTING_NUMBERS[key]
-        local slider = CreateFrame("Frame", nil, row, "MinimalSliderWithSteppersTemplate")
-        slider:SetPoint("LEFT", valueColumn, "LEFT")
-        -- The value label is drawn to the right of the slider, so leave room for it inside the column.
-        slider:SetPoint("RIGHT", valueColumn, "RIGHT", -36, 0)
-        local formatter = CreateMinimalSliderFormatter(MinimalSliderWithSteppersMixin.Label.Right,
-            function(value)
-                return value .. number.suffix
-            end)
-        slider:Init(number.min, number.min, number.max,
-            (number.max - number.min) / number.step, { [MinimalSliderWithSteppersMixin.Label.Right] = formatter })
-        local updating = false
-        slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
-            if updating or not self.groupSettingsKey then
-                return
-            end
-            value = math.floor(value / number.step + 0.5) * number.step
-            if value ~= GetGroupSetting(self.groupSettingsKey, key) then
-                SetGroupSetting(self.groupSettingsKey, key, value)
-            end
-        end, slider)
-        row.Update = function()
-            updating = true
-            slider.Slider:SetValue(tonumber(GetGroupSetting(self.groupSettingsKey, key)) or number.min)
-            updating = false
-        end
+    local row, _, column = FormRows:CreateRow(parent, label, y, indent)
+    local function Current()
+        return GetGroupSetting(self.groupSettingsKey, key)
     end
 
+    local choice = GROUP_SETTING_CHOICES[key]
+    local setValue
+    if choice then
+        setValue = FormRows:CreateSingleSelectDropdown(column, choice, function(value)
+            return Current() == value
+        end, function(value)
+            SetGroupSetting(self.groupSettingsKey, key, value)
+        end)
+    else
+        setValue = FormRows:CreateSlider(column, GROUP_SETTING_NUMBERS[key], function(value)
+            if self.groupSettingsKey and value ~= Current() then
+                SetGroupSetting(self.groupSettingsKey, key, value)
+            end
+        end)
+    end
+    row.Update = function()
+        setValue(Current())
+    end
     return row
 end
 
@@ -690,7 +619,7 @@ function Organizer:CreateDetails()
         self:Refresh()
     end)
 
-    detail.SubToolbar = CreateSubToolbar(detail)
+    detail.SubToolbar = FormRows:CreateToolbar(detail)
     detail.SubToolbar:SetPoint("TOPLEFT", detail.TitleContainer, "BOTTOMLEFT", 14, -3)
     detail.SubToolbar:SetPoint("BOTTOMRIGHT", detail.Inset, "TOPRIGHT", -12, -3)
 
@@ -699,7 +628,7 @@ function Organizer:CreateDetails()
     detail.Subtitle:SetPoint("RIGHT", detail.SubToolbar, "RIGHT", -88, 0)
     detail.Subtitle:SetJustifyH("LEFT")
 
-    detail.SpellSettingsHeader = CreateSettingSectionHeader(detail.Inset, "Appearance", 16)
+    detail.SpellSettingsHeader = FormRows:CreateHeader(detail.Inset, "Appearance", 16)
 
     detail.ResetGroupSettings = CreateFrame("Button", nil, detail.SubToolbar, "UIPanelButtonTemplate")
     detail.ResetGroupSettings:SetSize(76, 22)
@@ -714,7 +643,7 @@ function Organizer:CreateDetails()
     end)
 
     detail.ColorRow, detail.ColorLabel, detail.ColorValue =
-        CreateSettingRow(detail.Inset, "Color", 36, 8, 150)
+        FormRows:CreateRow(detail.Inset, "Color", 36, 8, 150)
     detail.Color = CreateFrame("Button", nil, detail.ColorValue)
     detail.Color:SetSize(24, 18)
     detail.Color:SetPoint("CENTER", detail.ColorValue, "CENTER")
@@ -734,7 +663,7 @@ function Organizer:CreateDetails()
     end)
 
     detail.FlashRow, detail.FlashLabel, detail.FlashValue =
-        CreateSettingRow(detail.Inset, "Flash when expiring", 70, 8, 150)
+        FormRows:CreateRow(detail.Inset, "Flash when expiring", 70, 8, 150)
     detail.Flash = CreateFrame("CheckButton", nil, detail.FlashValue, "UICheckButtonTemplate")
     detail.Flash:SetSize(26, 26)
     detail.Flash:SetPoint("CENTER", detail.FlashValue, "CENTER")
@@ -778,7 +707,7 @@ function Organizer:CreateDetails()
         },
     }
     for sectionIndex, section in ipairs(groupSettingSections) do
-        local header = CreateSettingSectionHeader(detail.Inset, section.title, section.y)
+        local header = FormRows:CreateHeader(detail.Inset, section.title, section.y)
         detail.GroupSectionHeaders[sectionIndex] = header
         for rowIndex, setting in ipairs(section.rows) do
             local y = section.y + 20 + (rowIndex - 1) * 34
@@ -965,7 +894,7 @@ function Organizer:CreateWindow()
     background:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
     background:SetPoint("BOTTOMRIGHT", frame.Inset, "BOTTOMRIGHT")
 
-    local toolbar = CreateSubToolbar(frame)
+    local toolbar = FormRows:CreateToolbar(frame)
     toolbar:SetPoint("TOPLEFT", frame.TitleContainer, "BOTTOMLEFT", 14, -3)
     toolbar:SetPoint("BOTTOMRIGHT", frame.Inset, "TOPRIGHT", -12, -3)
 
