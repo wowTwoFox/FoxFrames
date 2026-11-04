@@ -3,6 +3,7 @@ local _, addon = ...
 
 local FF = assert(FoxFrames, "FoxFrames: global FoxFrames missing (load order issue)")
 local FormRows = assert(addon.FormRows, "FoxFrames: FormRows missing (load order issue)")
+local WindowPosition = assert(addon.WindowPosition, "FoxFrames: WindowPosition missing (load order issue)")
 local Organizer = {}
 addon.DotOrganizer = Organizer
 
@@ -833,58 +834,18 @@ local function ClearActiveDrag()
     CooldownViewerDraggedItem_Clear()
 end
 
-local function GetSavedWindowPosition()
-    local globals = addon.GlobalsDB
-    local store = globals and globals.db and globals.db.global
-    if type(store) ~= "table" then
-        return nil
-    end
-    return store
-end
-
--- Offsets are from the top-left of the screen, like Blizzard's Cooldown Manager window.
-function Organizer:RestoreWindowPosition(frame)
-    local store = GetSavedWindowPosition()
-    local saved = store and store.dotOrganizerPosition
-    frame:ClearAllPoints()
-    if type(saved) == "table" and tonumber(saved.x) and tonumber(saved.y) then
-        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", saved.x, saved.y)
-    else
-        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", DEFAULT_WINDOW_X, DEFAULT_WINDOW_Y)
-    end
-end
-
-function Organizer:SaveWindowPosition(frame)
-    local store = GetSavedWindowPosition()
-    local left, top, screenTop = frame:GetLeft(), frame:GetTop(), UIParent:GetTop()
-    if not (store and left and top and screenTop) then
-        return
-    end
-    store.dotOrganizerPosition = { x = left, y = top - screenTop }
-    -- StartMoving leaves the frame anchored to the screen's bottom-left; keep the saved anchor.
-    self:RestoreWindowPosition(frame)
-end
-
 function Organizer:CreateWindow()
     local frame = CreateFrame("Frame", nil, UIParent, "ButtonFrameTemplate")
     frame:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
-    self:RestoreWindowPosition(frame)
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
-    frame:SetMovable(true)
     frame:SetTitle("Dot Buff Organizer")
-    frame.TitleContainer:EnableMouse(true)
-    frame.TitleContainer:RegisterForDrag("LeftButton")
-    frame.TitleContainer:SetScript("OnDragStart", function()
-        frame:StartMoving()
-    end)
-    frame.TitleContainer:SetScript("OnDragStop", function()
-        frame:StopMovingOrSizing()
-        self:SaveWindowPosition(frame)
-        self:UpdateDetailsPosition()
-    end)
+    WindowPosition:Attach(frame, frame.TitleContainer, "dotOrganizer", DEFAULT_WINDOW_X, DEFAULT_WINDOW_Y,
+        function()
+            self:UpdateDetailsPosition()
+        end)
     frame:SetPortraitToAsset("Interface\\Icons\\Spell_Holy_Renew")
     ButtonFrameTemplate_HideButtonBar(frame)
     self.Frame = frame
