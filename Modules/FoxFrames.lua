@@ -420,7 +420,7 @@ function FF:SlashCommand(input)
             Utils:C("80c0ff", "/ff get <setting>") .. " show one setting\n" ..
             Utils:C("80c0ff", "/ff set <setting> <value>") .. " change a setting, e.g. /ff set raidFrame.playerName.placementScale 70\n" ..
             Utils:C("80c0ff", "/ff reset <setting>") .. " restore a setting to its default\n" ..
-            Utils:C("80c0ff", "/ff dots [show]") .. " open the spell organizer\n" ..
+            Utils:C("80c0ff", "/ff dots [show]") .. " open the buff organizer\n" ..
             Utils:C("80c0ff", "/ff dots list") .. " print the configured dots\n" ..
             Utils:C("80c0ff", "/ff spells [filter|clear]") .. " list known spells, or clear this character's discovered spell list\n" ..
             Utils:C("80c0ff", "/ff export [diff]") .. " show all settings (add \"diff\" for only those that differ from defaults)\n" ..

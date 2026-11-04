@@ -191,9 +191,9 @@ function FF:SetupOptions()
         name = "Main",
     })
     SettingsLib:CreateButton(rootCategory, {
-        text = "Open Dot Spell Organizer",
-        label = "Manage dot spells",
-        desc = "Assign spells to groups and configure spell and group display settings.",
+        text = "Open Dot Buff Organizer",
+        label = "Manage dot buffs",
+        desc = "Assign buffs to groups and configure buff and group display settings.",
         click = function()
             if addon.DotOrganizer then
                 addon.DotOrganizer:Open()

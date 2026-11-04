@@ -31,11 +31,15 @@ Raid adds "Same as Party" to each dropdown, which is the default.
 ## Dots
 
 Dots show markers on party or raid frames while a player has selected helpful buffs.
-Use `/ff dots` to open the spell organizer and assign spells to Primary, Secondary,
-and Tertiary groups. Select a spell to edit its color and flash behavior, or use a
-group's cog to configure its placement, direction, spacing, style, size, and outline.
-Spell lists and per-spell settings are saved per specialization. Available spells are
-discovered as you play.
+Use `/ff dots` (or the button in the settings) to open the buff organizer, which matches
+the Cooldown Manager's settings window, and drag buffs into the Primary, Secondary, and
+Tertiary groups. Drop a buff on a group's header to add it to the end, or between icons
+to place it exactly. Select a buff to edit its color and flash behavior, or use a group's
+cog to configure its placement, direction, spacing, style, and size. Buff lists and
+per-buff settings are saved per specialization, and the window remembers where you move it.
+
+Available buffs are discovered as you play, and only buffs that Blizzard's raid frames
+show can be tracked. Use `/ff spells clear` to reset the discovered list.
 
 ## Commands
 
@@ -50,7 +54,7 @@ discovered as you play.
 | `/ff reset <setting>` | Restore a setting to its default |
 | `/ff spells [filter]` | List built-in spell names and IDs, optionally filtered by name or class |
 | `/ff spells clear` | Clear this character's discovered spell list; discovery saves spells again as they are seen |
-| `/ff dots [show]` | Open the spell organizer |
+| `/ff dots [show]` | Open the buff organizer |
 | `/ff dots list` | Print the configured dots |
 | `/ff export` | Show all settings in a copyable window |
 | `/ff export diff` | Show only the settings that differ from their defaults |

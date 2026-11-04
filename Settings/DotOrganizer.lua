@@ -8,6 +8,8 @@ addon.DotOrganizer = Organizer
 -- Same size and position as Blizzard's CooldownViewerSettings frame.
 local WINDOW_WIDTH = 399
 local WINDOW_HEIGHT = 609
+local DEFAULT_WINDOW_X = 16
+local DEFAULT_WINDOW_Y = -116
 local DETAIL_WIDTH = 360
 local DETAIL_SPELL_HEIGHT = 230
 local DETAIL_GROUP_HEIGHT = 500
@@ -129,7 +131,8 @@ end
 local function GetDropIndex(section, cursorX, cursorY, count)
     local content = section.Content
     local left, top = content:GetLeft(), content:GetTop()
-    if not section.expanded or not left or not top then
+    -- Collapsed sections and drops on the header append to the end.
+    if not section.expanded or not left or not top or cursorY > top then
         return count + 1
     end
 
@@ -671,7 +674,7 @@ function Organizer:CreateDetails()
     detail:SetFrameStrata("DIALOG")
     detail:SetFrameLevel(self.Frame:GetFrameLevel() + 5)
     detail:SetClampedToScreen(true)
-    detail:SetTitle("Spell Settings")
+    detail:SetTitle("Buff Settings")
     detail:SetPortraitToAsset("Interface\\Icons\\Spell_Holy_Renew")
     ButtonFrameTemplate_HideButtonBar(detail)
     detail:Hide()
@@ -901,16 +904,48 @@ local function ClearActiveDrag()
     CooldownViewerDraggedItem_Clear()
 end
 
+local function GetSavedWindowPosition()
+    local globals = addon.GlobalsDB
+    local store = globals and globals.db and globals.db.global
+    if type(store) ~= "table" then
+        return nil
+    end
+    return store
+end
+
+-- Offsets are from the top-left of the screen, like Blizzard's Cooldown Manager window.
+function Organizer:RestoreWindowPosition(frame)
+    local store = GetSavedWindowPosition()
+    local saved = store and store.dotOrganizerPosition
+    frame:ClearAllPoints()
+    if type(saved) == "table" and tonumber(saved.x) and tonumber(saved.y) then
+        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", saved.x, saved.y)
+    else
+        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", DEFAULT_WINDOW_X, DEFAULT_WINDOW_Y)
+    end
+end
+
+function Organizer:SaveWindowPosition(frame)
+    local store = GetSavedWindowPosition()
+    local left, top, screenTop = frame:GetLeft(), frame:GetTop(), UIParent:GetTop()
+    if not (store and left and top and screenTop) then
+        return
+    end
+    store.dotOrganizerPosition = { x = left, y = top - screenTop }
+    -- StartMoving leaves the frame anchored to the screen's bottom-left; keep the saved anchor.
+    self:RestoreWindowPosition(frame)
+end
+
 function Organizer:CreateWindow()
     local frame = CreateFrame("Frame", nil, UIParent, "ButtonFrameTemplate")
     frame:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
-    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
+    self:RestoreWindowPosition(frame)
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     frame:SetMovable(true)
-    frame:SetTitle("Dot Spell Organizer")
+    frame:SetTitle("Dot Buff Organizer")
     frame.TitleContainer:EnableMouse(true)
     frame.TitleContainer:RegisterForDrag("LeftButton")
     frame.TitleContainer:SetScript("OnDragStart", function()
@@ -918,6 +953,7 @@ function Organizer:CreateWindow()
     end)
     frame.TitleContainer:SetScript("OnDragStop", function()
         frame:StopMovingOrSizing()
+        self:SaveWindowPosition(frame)
         self:UpdateDetailsPosition()
     end)
     frame:SetPortraitToAsset("Interface\\Icons\\Spell_Holy_Renew")
@@ -972,7 +1008,7 @@ function Organizer:CreateWindow()
     for _, groupKey in ipairs(FF.DOTS_GROUP_ORDER) do
         self.groupSections[groupKey] = self:CreateSection(FF.DOTS_GROUPS[groupKey], groupKey)
     end
-    self.availableSection = self:CreateSection("Available Spells", "available")
+    self.availableSection = self:CreateSection("Available Buffs", "available")
     self:CreateDetails()
 
     self.Scroll:SetScript("OnSizeChanged", function(scroll, width)
