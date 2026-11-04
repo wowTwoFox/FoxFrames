@@ -52,17 +52,22 @@ function FF:IsAuraContainerEnabled()
     return profile ~= nil and profile.auraContainer == true
 end
 
-local inCombat = InCombatLockdown()
-
-local function GetFilter()
+local function GetFilter(inCombat)
     local profile = GetProfile()
     -- Blizzard's frames show buffs you cast (never other players' group buffs). Out of combat that also includes
     -- Mark of the Wild, which the in-combat flag leaves out.
     if profile and profile.auraContainerMatchEditMode == true then
+        if inCombat == nil then
+            inCombat = InCombatLockdown()
+        end
         return inCombat and DEFAULT_FILTER or "HELPFUL|PLAYER|RAID_PLAYER_DISPELLABLE"
     end
     local filter = profile and profile.auraContainerFilter
     return type(filter) == "string" and filter ~= "" and filter or DEFAULT_FILTER
+end
+
+function FF:GetAuraContainerFilter(inCombat)
+    return GetFilter(inCombat)
 end
 
 -- Blizzard draws 11px at 100%; ours is 1px larger.
@@ -195,6 +200,10 @@ local function GetCandidateFilters()
         filters.maxDuration = maxDuration
     end
     return filters
+end
+
+function FF:GetAuraContainerCandidateFilters()
+    return GetCandidateFilters()
 end
 
 local function GetLayoutOptions()
@@ -997,7 +1006,6 @@ eventFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 eventFrame:SetScript("OnEvent", function(_, event)
     if event ~= "GROUP_ROSTER_UPDATE" then
-        inCombat = event == "PLAYER_REGEN_DISABLED"
         if FF:IsAuraContainerEnabled() and FF:GetAuraContainerMatchEditMode() then
             ForEachContainer(function(container)
                 Run("group", container.SetAuraGroupFilterString, container, GROUP_KEY, GetFilter())

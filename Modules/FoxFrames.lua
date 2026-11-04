@@ -337,9 +337,28 @@ function FF:SlashCommand(input)
     elseif command == "get" or command == "set" or command == "reset" or command == "list" then
         self:HandleSettingCommand(command, argument)
     elseif command == "spells" then
-        self:PrintTrackedSpells(argument)
+        if argument:lower() == "clear" then
+            if self:ClearSeenSpells() then
+                self:Print("Discovered spell list cleared for this character. Spells will be saved again as they are discovered.")
+            else
+                self:Print("Could not clear the discovered spell list.")
+            end
+        else
+            self:PrintTrackedSpells(argument)
+        end
     elseif command == "dots" then
-        self:PrintDots()
+        local dotsArgument = argument:lower()
+        if dotsArgument == "" or dotsArgument == "show" or dotsArgument == "organizer" then
+            if addon.DotOrganizer then
+                addon.DotOrganizer:Open()
+            else
+                self:Print("The dot organizer has not loaded. Check the addon files and reload the UI.")
+            end
+        elseif dotsArgument == "list" then
+            self:PrintDots()
+        else
+            self:Print("Usage: /ff dots [show|list]")
+        end
     elseif command == "export" then
         self:ExportSettings(argument:lower() == "diff")
     elseif command == "debug" then
@@ -401,8 +420,9 @@ function FF:SlashCommand(input)
             Utils:C("80c0ff", "/ff get <setting>") .. " show one setting\n" ..
             Utils:C("80c0ff", "/ff set <setting> <value>") .. " change a setting, e.g. /ff set raidFrame.playerName.placementScale 70\n" ..
             Utils:C("80c0ff", "/ff reset <setting>") .. " restore a setting to its default\n" ..
-            Utils:C("80c0ff", "/ff dots") .. " show the configured dots (set them up in the Dots settings page)\n" ..
-            Utils:C("80c0ff", "/ff spells [filter]") .. " list known spell names and IDs\n" ..
+            Utils:C("80c0ff", "/ff dots [show]") .. " open the spell organizer\n" ..
+            Utils:C("80c0ff", "/ff dots list") .. " print the configured dots\n" ..
+            Utils:C("80c0ff", "/ff spells [filter|clear]") .. " list known spells, or clear this character's discovered spell list\n" ..
             Utils:C("80c0ff", "/ff export [diff]") .. " show all settings (add \"diff\" for only those that differ from defaults)\n" ..
             Utils:C("80c0ff", "/ff buffs [on|off|reset|max <n>|filter <filter>|iconsize <px>|match on|off|spacing <px>|scale <50-200>|timer on|off|glow ...|swipe ...|sizes|enums]") .. " experimental buffs drawn by Blizzard's AuraContainer"
         )

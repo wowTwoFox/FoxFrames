@@ -67,12 +67,47 @@ local function GetSpecData(create)
     return data.specs[specID]
 end
 
--- Buffs you cast, recorded per spec as they show up on yourself or your group. Aura data is readable only
--- outside restricted states, so anything secret is skipped. These are real spell IDs from the game, so they
--- cover buffs the hand-written list misses.
+local function GetSeenSpecData(create)
+    local globals = addon.GlobalsDB
+    local character = globals and globals.db and globals.db.char
+    if type(character) ~= "table" then
+        return nil
+    end
+    if type(character.dotSpellDiscovery) ~= "table" then
+        if not create then
+            return nil
+        end
+        character.dotSpellDiscovery = {}
+    end
+    local discovery = character.dotSpellDiscovery
+    local specID = GetSpecID()
+    if type(discovery[specID]) ~= "table" then
+        if not create then
+            return nil
+        end
+        discovery[specID] = {}
+    end
+    return discovery[specID]
+end
+
+-- Buffs eligible for the Buffs containers, recorded per spec from the player and group units. Filtered
+-- aura fields are unreadable in restricted states, so those entries are skipped.
 function FF:GetSeenSpells()
-    local spec = GetSpecData()
-    return spec and type(spec.seen) == "table" and spec.seen or {}
+    local spec = GetSeenSpecData()
+    return spec and spec.seenFilterVersion == 6 and type(spec.seen) == "table" and spec.seen or {}
+end
+
+function FF:ClearSeenSpells()
+    local spec = GetSeenSpecData(true)
+    if not spec then
+        return false
+    end
+    spec.seen = {}
+    spec.seenFilterVersion = 6
+    if addon.DotOrganizer then
+        addon.DotOrganizer:RefreshIfOpen()
+    end
+    return true
 end
 
 function FF:GetSeenSpellID(name)
@@ -94,14 +129,35 @@ local function RecordUnitBuffs(unit)
     if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then
         return
     end
+    local spec = GetSeenSpecData(true)
+    if not spec then
+        return
+    end
+    if spec.seenFilterVersion ~= 6 then
+        spec.seen = {}
+        spec.seenFilterVersion = 6
+    end
+    local filter = FF.GetAuraContainerFilter and FF:GetAuraContainerFilter(true) or "HELPFUL|RAID_IN_COMBAT"
+    local candidateFilters = FF.GetAuraContainerCandidateFilters
+        and FF:GetAuraContainerCandidateFilters() or {}
     for index = 1, 40 do
-        local aura = C_UnitAuras.GetAuraDataByIndex(unit, index, "HELPFUL")
+        local aura = C_UnitAuras.GetAuraDataByIndex(unit, index, filter)
         if not aura then
             break
         end
-        if IsReadable(aura.sourceUnit) and aura.sourceUnit == "player" and IsReadable(aura.spellId)
-            and IsReadable(aura.name) then
-            local spec = GetSpecData(true)
+        local eligible = IsReadable(aura.spellId) and IsReadable(aura.name)
+        if eligible and candidateFilters.isFromPlayerOrPlayerPet then
+            eligible = IsReadable(aura.sourceUnit)
+                and (aura.sourceUnit == "player" or aura.sourceUnit == "pet")
+        end
+        if eligible and candidateFilters.isPriorityAura then
+            eligible = IsReadable(aura.isPriorityAura) and aura.isPriorityAura == true
+        end
+        if eligible and candidateFilters.maxDuration then
+            eligible = IsReadable(aura.duration) and type(aura.duration) == "number"
+                and aura.duration <= candidateFilters.maxDuration
+        end
+        if eligible then
             spec.seen = spec.seen or {}
             if spec.seen[aura.spellId] == nil then
                 spec.seen[aura.spellId] = aura.name
@@ -291,15 +347,13 @@ local function AddLayer(button, layer, grow, isRound, r, g, b, a)
     return texture
 end
 
-local function StyleButton(button, size, isIcon, flashes, outlined, r, g, b)
+local function StyleButton(button, size, isIcon, flashes, r, g, b)
     button:SetSize(size, size)
     if button.SetMouseMotionEnabled then
         button:SetMouseMotionEnabled(false)
     end
     local isRound = not isIcon
-    if outlined then
-        AddLayer(button, "ARTWORK", 1, isRound, 0, 0, 0, 0.5)
-    end
+    AddLayer(button, "ARTWORK", 1, isRound, 0, 0, 0, 0.5)
     local texture = AddLayer(button, "OVERLAY", 0, isRound, 1, 1, 1, 1)
     if flashes then
         pcall(AddExpiryFlash, button)
@@ -320,7 +374,6 @@ end
 local function CreateContainer(frame, unit, group, names)
     local size = DB:GetDotSize(group)
     local isIcon = DB:GetDotStyle(group) == DB.DOT_STYLES.ICON
-    local outlined = DB:GetDotOutline(group)
 
     local ok, container = pcall(CreateFrame, "AuraContainer", nil, frame, "CustomAuraContainerTemplate")
     if not ok or not container then
@@ -339,7 +392,7 @@ local function CreateContainer(frame, unit, group, names)
             maxFrameCount = 1,
             candidateFilters = { includeSpellIDs = { [spellID] = true } },
             initializeFrame = function(button)
-                pcall(StyleButton, button, size, isIcon, flashes, outlined, r, g, b)
+                pcall(StyleButton, button, size, isIcon, flashes, r, g, b)
             end,
             layout = {
                 elementSpacing = spacing,
@@ -439,6 +492,6 @@ function FF:PrintDots()
         end
     end
     if not any then
-        self:Print("  none configured (see the Dots settings page)")
+        self:Print("  none configured (open /ff dots to assign spells)")
     end
 end

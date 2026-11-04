@@ -30,11 +30,12 @@ Raid adds "Same as Party" to each dropdown, which is the default.
 
 ## Dots
 
-The Dots settings page shows a marker on a party or raid frame while that player has a
-chosen helpful buff, such as Renew. Buffs are added to one of three groups (Primary,
-Secondary, Tertiary). Each group has its own placement (inside or outside the frame,
-following the Edit Mode layout; the health bar by default), direction, spacing, style, size and outline, and each
-buff has its own color and flash setting. Buff lists, colors and flash settings are saved per specialization. The Add Buff menu offers the built-in buffs your current spec knows, plus any buffs you cast that were seen on you or your group (recorded per spec while out of combat). It works in combat. `/ff spells` lists every built-in buff.
+Dots show markers on party or raid frames while a player has selected helpful buffs.
+Use `/ff dots` to open the spell organizer and assign spells to Primary, Secondary,
+and Tertiary groups. Select a spell to edit its color and flash behavior, or use a
+group's cog to configure its placement, direction, spacing, style, size, and outline.
+Spell lists and per-spell settings are saved per specialization. Available spells are
+discovered as you play.
 
 ## Commands
 
@@ -47,14 +48,17 @@ buff has its own color and flash setting. Buff lists, colors and flash settings 
 | `/ff get <setting>` | Show one setting |
 | `/ff set <setting> <value>` | Change a setting. Example: `/ff set raidFrame.playerName.placementScale 70` |
 | `/ff reset <setting>` | Restore a setting to its default |
-| `/ff spells [filter]` | List the built-in spell names and IDs, optionally filtered by name or class |
-| `/ff dots` | Print the configured dots (set them up on the Dots settings page) |
+| `/ff spells [filter]` | List built-in spell names and IDs, optionally filtered by name or class |
+| `/ff spells clear` | Clear this character's discovered spell list; discovery saves spells again as they are seen |
+| `/ff dots [show]` | Open the spell organizer |
+| `/ff dots list` | Print the configured dots |
 | `/ff export` | Show all settings in a copyable window |
 | `/ff export diff` | Show only the settings that differ from their defaults |
 
 Setting paths are the ones shown by `/ff list` (without the leading `profile.`).
 Booleans take `on` or `off`. Colors are set one channel at a time, for example
 `/ff set partyFrame.playerName.text.color.r 0.5`.
+Discovered available spells are saved per character and specialization, independently of shared profile settings.
 
 ### Buffs
 

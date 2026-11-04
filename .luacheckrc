@@ -15,7 +15,6 @@ globals = {
     "CompactRaidFrameContainer",
     "FoxFrames_SettingsFlowMixin",
     "FoxFrames_SettingsRowMixin",
-    "FoxFrames_DotTableMixin",
 }
 
 read_globals = {
@@ -25,6 +24,11 @@ read_globals = {
     "C_SpellBook",
     "GetSpecialization",
     "GetSpecializationInfo",
+    "GetCursorPosition",
+    "IsMouseButtonDown",
+    "CooldownViewerDraggedItem_Pickup",
+    "CooldownViewerDraggedItem_Clear",
+    "ButtonFrameTemplate_HideButtonBar",
     "IsPlayerSpell",
     "AnchorUtil",
     "C_Spell",

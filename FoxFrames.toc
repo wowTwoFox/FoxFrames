@@ -5,7 +5,7 @@
 ## Version: 1.2.0
 ## IconTexture: Interface\AddOns\FoxFrames\icon.png
 ## SavedVariables: FoxFramesDB, FoxFramesGlobalsDB
-## OptionalDeps: Ace3, LibEQOL, LibSharedMedia-3.0
+## OptionalDeps: Ace3, LibEQOL, LibSharedMedia-3.0, Blizzard_CooldownViewer
 ## X-Embeds: Ace3, LibEQOL, LibSharedMedia-3.0
 ## X-Curse-Project-ID: 1482279
 ## Category: Raid Frames
@@ -34,13 +34,11 @@ Components\Settings\SettingsComponentBuilder.lua
 Components\Settings\SettingsFlow.lua
 Components\Settings\SettingsRow.lua
 Components\Settings\SettingsRow.xml
-Components\Settings\DotTable.lua
-Components\Settings\DotTable.xml
 Settings\SettingsCommon.lua
 Settings\SettingsControls.lua
 Settings\ProfileSettings.lua
 Settings\FrameSettings.lua
 Settings\BuffSettings.lua
-Settings\DotSettings.lua
+Settings\DotOrganizer.lua
 Settings\Settings.lua
 Core.lua

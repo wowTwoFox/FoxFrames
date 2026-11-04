@@ -127,7 +127,6 @@ local function DotGroupDefaults(position, align)
         spacing = 1,
         style = dotStyles.DOT,
         size = 10,
-        outline = true,
     }
 end
 
@@ -443,20 +442,24 @@ function Object:GetDotSize(group)
     return self.storage:GetIntegerAtPath("profile.dots." .. group .. ".size", 4, 24) or 10
 end
 
-function Object:GetDotOutline(group)
-    return self.storage:GetBooleanAtPath("profile.dots." .. group .. ".outline") ~= false
+function Object:ResetDotGroupSettings(group)
+    local settings = defaultDotSettings[group]
+    if not settings then
+        return false
+    end
+    for key, value in pairs(settings.frame) do
+        self.storage:SetValue("profile.dots." .. group .. ".frame." .. key, value)
+    end
+    self.storage:SetValue("profile.dots." .. group .. ".direction", settings.direction)
+    self.storage:SetValue("profile.dots." .. group .. ".spacing", settings.spacing)
+    self.storage:SetValue("profile.dots." .. group .. ".style", settings.style)
+    self.storage:SetValue("profile.dots." .. group .. ".size", settings.size)
+    return true
 end
 
 function Object:ResetDotSettings()
-    for group, settings in pairs(defaultDotSettings) do
-        for key, value in pairs(settings.frame) do
-            self.storage:SetValue("profile.dots." .. group .. ".frame." .. key, value)
-        end
-        self.storage:SetValue("profile.dots." .. group .. ".direction", settings.direction)
-        self.storage:SetValue("profile.dots." .. group .. ".spacing", settings.spacing)
-        self.storage:SetValue("profile.dots." .. group .. ".style", settings.style)
-        self.storage:SetValue("profile.dots." .. group .. ".size", settings.size)
-        self.storage:SetValue("profile.dots." .. group .. ".outline", settings.outline)
+    for group in pairs(defaultDotSettings) do
+        self:ResetDotGroupSettings(group)
     end
 end
 

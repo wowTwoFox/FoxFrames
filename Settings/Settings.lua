@@ -187,6 +187,20 @@ function FF:SetupOptions()
     local rootCategory = SettingsLib:CreateRootCategory("Fox Frames")
     self._rootCategory = rootCategory
 
+    SettingsLib:CreateHeader(rootCategory, {
+        name = "Main",
+    })
+    SettingsLib:CreateButton(rootCategory, {
+        text = "Open Dot Spell Organizer",
+        label = "Manage dot spells",
+        desc = "Assign spells to groups and configure spell and group display settings.",
+        click = function()
+            if addon.DotOrganizer then
+                addon.DotOrganizer:Open()
+            end
+        end,
+    })
+
     CreateFramesSettings(rootCategory, {
         prefix = SETTINGS_PREFIX,
     })
@@ -198,6 +212,7 @@ function FF:SetupOptions()
     ProfileSettings:CreateProfilesSettings(rootCategory, {
         onProfileActivated = function()
             self:SetupFrames()
+            addon.DotOrganizer:RefreshIfOpen()
         end,
         prefix = SETTINGS_PREFIX,
     })
@@ -208,9 +223,5 @@ function FF:SetupOptions()
 
     FrameSettings:CreateRaidSettings(rootCategory, {
         prefix = RAID_FRAME_PREFIX,
-    })
-
-    addon.DotSettings:CreateDotSettings(rootCategory, {
-        prefix = SETTINGS_PREFIX .. "Dots_",
     })
 end
