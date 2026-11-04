@@ -32,6 +32,7 @@ Modules\TrackedSpells.lua
 Components\DotIndicator.lua
 Components\FormRows.lua
 Components\WindowPosition.lua
+Components\CollapsibleSection.lua
 Modules\Dots.lua
 Components\Settings\SettingsComponentBuilder.lua
 Components\Settings\SettingsFlow.lua

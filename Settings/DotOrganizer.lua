@@ -3,6 +3,7 @@ local _, addon = ...
 
 local FF = assert(FoxFrames, "FoxFrames: global FoxFrames missing (load order issue)")
 local FormRows = assert(addon.FormRows, "FoxFrames: FormRows missing (load order issue)")
+local CollapsibleSection = assert(addon.CollapsibleSection, "FoxFrames: CollapsibleSection missing (load order issue)")
 local WindowPosition = assert(addon.WindowPosition, "FoxFrames: WindowPosition missing (load order issue)")
 local Organizer = {}
 addon.DotOrganizer = Organizer
@@ -16,10 +17,6 @@ local DETAIL_WIDTH = 360
 local DETAIL_SPELL_HEIGHT = 230
 local DETAIL_GROUP_HEIGHT = 500
 local DETAIL_GAP = 18
-local SECTION_HEADER_HEIGHT = 26
-local SECTION_PADDING = 12
-local SECTION_VERTICAL_PADDING = SECTION_PADDING / 2
-local HEADER_INSET = 8
 local ICON_SIZE = 38
 local ICON_GAP = 8
 local DOT_SIZE = 8
@@ -466,25 +463,12 @@ function Organizer:CreateSpellButton(section)
 end
 
 function Organizer:CreateSection(title, groupKey)
-    local section = {
-        title = title,
-        groupKey = groupKey,
-        expanded = true,
-        buttons = {},
-    }
-
-    section.Frame = CreateFrame("Frame", nil, self.Child)
-
-    section.Header = CreateFrame("Button", nil, section.Frame, "ListHeaderThreeSliceTemplate")
-    section.Header:SetPoint("TOPLEFT", section.Frame, "TOPLEFT", HEADER_INSET, 0)
-    section.Header:SetPoint("TOPRIGHT", section.Frame, "TOPRIGHT", -HEADER_INSET, 0)
-    section.Header:SetHeight(SECTION_HEADER_HEIGHT)
-
-    section.Header:SetScript("OnClick", function()
-        section.expanded = not section.expanded
-        section.Header:UpdateCollapsedState(not section.expanded)
+    local section = CollapsibleSection:Create(self.Child, title, function()
         self:Refresh()
     end)
+    section.groupKey = groupKey
+    section.buttons = {}
+
     if groupKey ~= "available" then
         section.SettingsButton = CreateFrame("Button", nil, section.Header)
         section.SettingsButton:SetSize(20, 20)
@@ -512,10 +496,6 @@ function Organizer:CreateSection(title, groupKey)
             GameTooltip:Hide()
         end)
     end
-    section.Header:SetHeaderText(title)
-    section.Header:UpdateCollapsedState(not section.expanded)
-
-    section.Content = CreateFrame("Frame", nil, section.Frame)
     if groupKey == "available" then
         section.Note = section.Content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         section.Note:SetPoint("TOPLEFT", section.Content, "TOPLEFT", 0, 0)
@@ -528,11 +508,11 @@ end
 
 function Organizer:LayoutSection(section, topOffset, width, items)
     local columns = math.max(1, math.floor(
-        (width - (HEADER_INSET + SECTION_PADDING) * 2 + ICON_GAP) / (ICON_SIZE + ICON_GAP)))
+        (CollapsibleSection.GetContentWidth(width) + ICON_GAP) / (ICON_SIZE + ICON_GAP)))
     local rows = math.ceil(#items / columns)
     local noteOffset = 0
     if section.Note then
-        section.Note:SetWidth(width - (HEADER_INSET + SECTION_PADDING) * 2)
+        section.Note:SetWidth(CollapsibleSection.GetContentWidth(width))
         noteOffset = math.ceil(section.Note:GetStringHeight()) + AVAILABLE_NOTE_GAP
     end
     section.NoteOffset = noteOffset
@@ -544,22 +524,8 @@ function Organizer:LayoutSection(section, topOffset, width, items)
                 + (rows - 1) * ICON_GAP + DOT_SIZE + DOT_GAP
         end
     end
-    -- Padding lives on the section, equal on all sides; the content (icons and their dots) has none.
-    local height = SECTION_HEADER_HEIGHT + SECTION_VERTICAL_PADDING
-    if section.expanded then
-        height = height + contentHeight + SECTION_VERTICAL_PADDING
-    end
-
-    section.Frame:ClearAllPoints()
-    section.Frame:SetPoint("TOPLEFT", self.Child, "TOPLEFT", 0, -topOffset)
-    section.Frame:SetSize(width, height)
-    section.Content:ClearAllPoints()
-    section.Content:SetPoint("TOPLEFT", section.Frame, "TOPLEFT",
-        HEADER_INSET + SECTION_PADDING, -(SECTION_HEADER_HEIGHT + SECTION_VERTICAL_PADDING))
-    section.Content:SetSize(width - (HEADER_INSET + SECTION_PADDING) * 2, contentHeight)
-    section.Content:SetShown(section.expanded)
-    section.Header:SetHeaderText(section.title .. " (" .. #items .. ")")
-    section.Header:UpdateCollapsedState(not section.expanded)
+    local height = section:Layout(self.Child, topOffset, width, contentHeight)
+    section:SetTitle(section.title .. " (" .. #items .. ")")
     if section.SettingsButton then
         local icon = section.SettingsButton:GetNormalTexture()
         if icon then
