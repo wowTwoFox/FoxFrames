@@ -5,23 +5,22 @@ local FF = assert(FoxFrames, "FoxFrames: global FoxFrames missing (load order is
 local Organizer = {}
 addon.DotOrganizer = Organizer
 
-local WINDOW_WIDTH = 680
-local WINDOW_HEIGHT = 700
-local LIST_HEIGHT = 620
-local DETAIL_WIDTH = 300
+-- Same size and position as Blizzard's CooldownViewerSettings frame.
+local WINDOW_WIDTH = 399
+local WINDOW_HEIGHT = 609
+local DETAIL_WIDTH = 360
 local DETAIL_SPELL_HEIGHT = 230
 local DETAIL_GROUP_HEIGHT = 500
 local DETAIL_GAP = 18
-local SECTION_HEADER_HEIGHT = 30
-local SECTION_HORIZONTAL_PADDING = 20
-local SECTION_VERTICAL_PADDING = 8
+local SECTION_HEADER_HEIGHT = 26
+local SECTION_PADDING = 12
+local SECTION_VERTICAL_PADDING = SECTION_PADDING / 2
+local HEADER_INSET = 8
 local ICON_SIZE = 38
 local ICON_GAP = 8
 local DOT_SIZE = 8
 local DOT_GAP = 2
-local AVAILABLE_NOTE_HEIGHT = 28
 local AVAILABLE_NOTE_GAP = 6
-local ROW_GAP = 6
 local activeDrag
 
 local function CreateSpellDot(parent)
@@ -137,9 +136,8 @@ local function GetDropIndex(section, cursorX, cursorY, count)
     local step = ICON_SIZE + ICON_GAP
     local columns = math.max(1, math.floor((content:GetWidth() + ICON_GAP) / step))
     local relativeX = math.max(0, cursorX - left)
-    local noteOffset = section.groupKey == "available"
-        and AVAILABLE_NOTE_HEIGHT + AVAILABLE_NOTE_GAP or 0
-    local relativeY = math.max(0, top - cursorY - SECTION_VERTICAL_PADDING - noteOffset)
+    local noteOffset = section.NoteOffset or 0
+    local relativeY = math.max(0, top - cursorY - noteOffset)
     local row = math.floor(relativeY / step)
     local column = math.floor(relativeX / step)
     local index = row * columns + column + 1
@@ -147,6 +145,48 @@ local function GetDropIndex(section, cursorX, cursorY, count)
         index = index + 1
     end
     return math.max(1, math.min(index, count + 1))
+end
+
+local function GetUICursorPosition()
+    local x, y = GetCursorPosition()
+    local scale = UIParent:GetEffectiveScale()
+    return x / scale, y / scale
+end
+
+local function FindSectionAt(cursorX, cursorY)
+    for _, target in ipairs(Organizer.sections) do
+        local left, bottom = target.Frame:GetLeft(), target.Frame:GetBottom()
+        local right, top = target.Frame:GetRight(), target.Frame:GetTop()
+        if left and bottom and right and top
+            and cursorX >= left and cursorX <= right
+            and cursorY >= bottom and cursorY <= top then
+            return target
+        end
+    end
+end
+
+-- Shows the insertion marker in the gap where a dragged spell would land, or hides it.
+function Organizer:UpdateDropMarker()
+    local marker = self.DropMarker
+    local target
+    if activeDrag then
+        local cursorX, cursorY = GetUICursorPosition()
+        target = FindSectionAt(cursorX, cursorY)
+        if target and target.groupKey ~= "available" and target.expanded then
+            local count = #FF:GetDotList(target.groupKey)
+            local index = GetDropIndex(target, cursorX, cursorY, count)
+            local step = ICON_SIZE + ICON_GAP
+            local columns = math.max(1, math.floor((target.Content:GetWidth() + ICON_GAP) / step))
+            local column = (index - 1) % columns
+            local row = math.floor((index - 1) / columns)
+            marker:ClearAllPoints()
+            marker:SetPoint("CENTER", target.Content, "TOPLEFT",
+                column * step - ICON_GAP / 2, -row * step - ICON_SIZE / 2)
+            marker:Show()
+            return
+        end
+    end
+    marker:Hide()
 end
 
 local function RefreshSettingsLayout()
@@ -286,34 +326,30 @@ function Organizer:CreateGroupSettingRow(parent, label, y, key, indent)
         end
     else
         local number = GROUP_SETTING_NUMBERS[key]
-        local value = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        value:SetPoint("CENTER", valueColumn, "CENTER", 0, 0)
-        value:SetWidth(50)
-
-        local function Adjust(delta)
-            local current = tonumber(GetGroupSetting(self.groupSettingsKey, key)) or 0
-            SetGroupSetting(self.groupSettingsKey, key,
-                math.max(number.min, math.min(number.max, current + delta * number.step)))
-        end
-        local minus = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        minus:SetSize(27, 24)
-        minus:SetPoint("LEFT", valueColumn, "LEFT", 0, 0)
-        minus:SetText("-")
-        minus:SetScript("OnClick", function()
-            Adjust(-1)
-        end)
-
-        local plus = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        plus:SetSize(27, 24)
-        plus:SetPoint("RIGHT", valueColumn, "RIGHT", 0, 0)
-        plus:SetText("+")
-        plus:SetScript("OnClick", function()
-            Adjust(1)
-        end)
-        value:SetPoint("LEFT", minus, "RIGHT", 3, 0)
-        value:SetPoint("RIGHT", plus, "LEFT", -3, 0)
+        local slider = CreateFrame("Frame", nil, row, "MinimalSliderWithSteppersTemplate")
+        slider:SetPoint("LEFT", valueColumn, "LEFT")
+        -- The value label is drawn to the right of the slider, so leave room for it inside the column.
+        slider:SetPoint("RIGHT", valueColumn, "RIGHT", -36, 0)
+        local formatter = CreateMinimalSliderFormatter(MinimalSliderWithSteppersMixin.Label.Right,
+            function(value)
+                return value .. number.suffix
+            end)
+        slider:Init(number.min, number.min, number.max,
+            (number.max - number.min) / number.step, { [MinimalSliderWithSteppersMixin.Label.Right] = formatter })
+        local updating = false
+        slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
+            if updating or not self.groupSettingsKey then
+                return
+            end
+            value = math.floor(value / number.step + 0.5) * number.step
+            if value ~= GetGroupSetting(self.groupSettingsKey, key) then
+                SetGroupSetting(self.groupSettingsKey, key, value)
+            end
+        end, slider)
         row.Update = function()
-            value:SetText(tostring(GetGroupSetting(self.groupSettingsKey, key)) .. number.suffix)
+            updating = true
+            slider.Slider:SetValue(tonumber(GetGroupSetting(self.groupSettingsKey, key)) or number.min)
+            updating = false
         end
     end
 
@@ -479,26 +515,17 @@ function Organizer:CreateSpellButton(section)
         activeDrag = nil
         CooldownViewerDraggedItem_Clear()
 
-        local cursorX, cursorY = GetCursorPosition()
-        local scale = UIParent:GetEffectiveScale()
-        cursorX, cursorY = cursorX / scale, cursorY / scale
-        for _, target in ipairs(Organizer.sections) do
-            local left, bottom = target.Frame:GetLeft(), target.Frame:GetBottom()
-            local right, top = target.Frame:GetRight(), target.Frame:GetTop()
-            if left and bottom and right and top
-                and cursorX >= left and cursorX <= right
-                and cursorY >= bottom and cursorY <= top then
-                local destination = target.groupKey
-                local destinationGroup = destination == "available" and nil or destination
-                local destinationCount = destinationGroup and #FF:GetDotList(destinationGroup) or 0
-                local insertIndex = destinationGroup
-                    and GetDropIndex(target, cursorX, cursorY, destinationCount)
-                    or nil
-                MoveToGroup(drag.name, drag.source == "available" and nil or drag.source,
-                    destinationGroup, insertIndex)
-                RefreshSettingsLayout()
-                break
-            end
+        local cursorX, cursorY = GetUICursorPosition()
+        local target = FindSectionAt(cursorX, cursorY)
+        if target then
+            local destinationGroup = target.groupKey ~= "available" and target.groupKey or nil
+            local destinationCount = destinationGroup and #FF:GetDotList(destinationGroup) or 0
+            local insertIndex = destinationGroup
+                and GetDropIndex(target, cursorX, cursorY, destinationCount)
+                or nil
+            MoveToGroup(drag.name, drag.source == "available" and nil or drag.source,
+                destinationGroup, insertIndex)
+            RefreshSettingsLayout()
         end
         Organizer:Refresh()
     end)
@@ -516,9 +543,9 @@ function Organizer:CreateSection(title, groupKey)
     section.Frame = CreateFrame("Frame", nil, self.Child)
 
     section.Header = CreateFrame("Button", nil, section.Frame, "ListHeaderThreeSliceTemplate")
-    section.Header:SetPoint("TOPLEFT", section.Frame, "TOPLEFT", 8, -4)
-    section.Header:SetPoint("TOPRIGHT", section.Frame, "TOPRIGHT", -8, -4)
-    section.Header:SetHeight(SECTION_HEADER_HEIGHT - 4)
+    section.Header:SetPoint("TOPLEFT", section.Frame, "TOPLEFT", HEADER_INSET, 0)
+    section.Header:SetPoint("TOPRIGHT", section.Frame, "TOPRIGHT", -HEADER_INSET, 0)
+    section.Header:SetHeight(SECTION_HEADER_HEIGHT)
 
     section.Header:SetScript("OnClick", function()
         section.expanded = not section.expanded
@@ -558,9 +585,7 @@ function Organizer:CreateSection(title, groupKey)
     section.Content = CreateFrame("Frame", nil, section.Frame)
     if groupKey == "available" then
         section.Note = section.Content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        section.Note:SetPoint("TOPLEFT", section.Content, "TOPLEFT", 0, -SECTION_VERTICAL_PADDING)
-        section.Note:SetPoint("TOPRIGHT", section.Content, "TOPRIGHT", 0, -SECTION_VERTICAL_PADDING)
-        section.Note:SetHeight(AVAILABLE_NOTE_HEIGHT)
+        section.Note:SetPoint("TOPLEFT", section.Content, "TOPLEFT", 0, 0)
         section.Note:SetJustifyH("LEFT")
         section.Note:SetText("Drag a buff into a group to track it. Buffs appear here once they've been seen in game, and only buffs Blizzard's raid frames show can be tracked.")
     end
@@ -570,28 +595,35 @@ end
 
 function Organizer:LayoutSection(section, topOffset, width, items)
     local columns = math.max(1, math.floor(
-        (width - SECTION_HORIZONTAL_PADDING * 2 + ICON_GAP) / (ICON_SIZE + ICON_GAP)))
+        (width - (HEADER_INSET + SECTION_PADDING) * 2 + ICON_GAP) / (ICON_SIZE + ICON_GAP)))
     local rows = math.ceil(#items / columns)
-    local noteOffset = section.Note and AVAILABLE_NOTE_HEIGHT + AVAILABLE_NOTE_GAP or 0
+    local noteOffset = 0
+    if section.Note then
+        section.Note:SetWidth(width - (HEADER_INSET + SECTION_PADDING) * 2)
+        noteOffset = math.ceil(section.Note:GetStringHeight()) + AVAILABLE_NOTE_GAP
+    end
+    section.NoteOffset = noteOffset
     local contentHeight = 0
     if section.expanded then
         contentHeight = noteOffset
         if rows > 0 then
-            contentHeight = contentHeight + SECTION_VERTICAL_PADDING * 2 + rows * ICON_SIZE
+            contentHeight = contentHeight + rows * ICON_SIZE
                 + (rows - 1) * ICON_GAP + DOT_SIZE + DOT_GAP
-        elseif section.Note then
-            contentHeight = contentHeight + SECTION_VERTICAL_PADDING
         end
     end
-    local height = SECTION_HEADER_HEIGHT + contentHeight
+    -- Padding lives on the section, equal on all sides; the content (icons and their dots) has none.
+    local height = SECTION_HEADER_HEIGHT + SECTION_VERTICAL_PADDING
+    if section.expanded then
+        height = height + contentHeight + SECTION_VERTICAL_PADDING
+    end
 
     section.Frame:ClearAllPoints()
     section.Frame:SetPoint("TOPLEFT", self.Child, "TOPLEFT", 0, -topOffset)
     section.Frame:SetSize(width, height)
     section.Content:ClearAllPoints()
     section.Content:SetPoint("TOPLEFT", section.Frame, "TOPLEFT",
-        SECTION_HORIZONTAL_PADDING, -SECTION_HEADER_HEIGHT)
-    section.Content:SetSize(width - SECTION_HORIZONTAL_PADDING * 2, contentHeight)
+        HEADER_INSET + SECTION_PADDING, -(SECTION_HEADER_HEIGHT + SECTION_VERTICAL_PADDING))
+    section.Content:SetSize(width - (HEADER_INSET + SECTION_PADDING) * 2, contentHeight)
     section.Content:SetShown(section.expanded)
     section.Header:SetHeaderText(section.title .. " (" .. #items .. ")")
     section.Header:UpdateCollapsedState(not section.expanded)
@@ -615,7 +647,7 @@ function Organizer:LayoutSection(section, topOffset, width, items)
             button:ClearAllPoints()
             button:SetPoint("TOPLEFT", section.Content, "TOPLEFT",
                 column * (ICON_SIZE + ICON_GAP),
-                -SECTION_VERTICAL_PADDING - noteOffset - row * (ICON_SIZE + ICON_GAP))
+                -noteOffset - row * (ICON_SIZE + ICON_GAP))
             button.spell = spell
             button.Icon:SetTexture(C_Spell.GetSpellTexture(spell.id) or 134400)
             button.Icon:SetDesaturated(activeDrag ~= nil and spell.name == activeDrag.name)
@@ -679,9 +711,9 @@ function Organizer:CreateDetails()
     end)
 
     detail.ColorRow, detail.ColorLabel, detail.ColorValue =
-        CreateSettingRow(detail.Inset, "Color", 48, 8, 150)
+        CreateSettingRow(detail.Inset, "Color", 36, 8, 150)
     detail.Color = CreateFrame("Button", nil, detail.ColorValue)
-    detail.Color:SetSize(42, 22)
+    detail.Color:SetSize(24, 18)
     detail.Color:SetPoint("CENTER", detail.ColorValue, "CENTER")
     detail.Color.Border = detail.Color:CreateTexture(nil, "BACKGROUND")
     detail.Color.Border:SetAllPoints()
@@ -699,7 +731,7 @@ function Organizer:CreateDetails()
     end)
 
     detail.FlashRow, detail.FlashLabel, detail.FlashValue =
-        CreateSettingRow(detail.Inset, "Flash when expiring", 82, 8, 150)
+        CreateSettingRow(detail.Inset, "Flash when expiring", 70, 8, 150)
     detail.Flash = CreateFrame("CheckButton", nil, detail.FlashValue, "UICheckButtonTemplate")
     detail.Flash:SetSize(26, 26)
     detail.Flash:SetPoint("CENTER", detail.FlashValue, "CENTER")
@@ -797,9 +829,9 @@ function Organizer:Refresh()
     local topOffset = 0
     for _, section in ipairs(self.sections) do
         local height = self:LayoutSection(section, topOffset, width, sectionItems[section.groupKey])
-        topOffset = topOffset + height + ROW_GAP
+        topOffset = topOffset + height
     end
-    self.Child:SetHeight(math.max(LIST_HEIGHT, topOffset))
+    self.Child:SetHeight(math.max(self.Scroll:GetHeight(), topOffset))
     self.Scroll:UpdateScrollChildRect()
 
     local detail = self.Detail
@@ -872,7 +904,7 @@ end
 function Organizer:CreateWindow()
     local frame = CreateFrame("Frame", nil, UIParent, "ButtonFrameTemplate")
     frame:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
-    frame:SetPoint("CENTER")
+    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -116)
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
@@ -897,13 +929,19 @@ function Organizer:CreateWindow()
     background:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT")
     background:SetPoint("BOTTOMRIGHT", frame.Inset, "BOTTOMRIGHT")
 
-    local description = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    description:SetPoint("TOPLEFT", frame, "TOPLEFT", 72, -43)
-    description:SetText("Drag spells into an area.")
+    local toolbar = CreateSubToolbar(frame)
+    toolbar:SetPoint("TOPLEFT", frame.TitleContainer, "BOTTOMLEFT", 14, -3)
+    toolbar:SetPoint("BOTTOMRIGHT", frame.Inset, "TOPRIGHT", -12, -3)
 
-    local reset = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    reset:SetSize(68, 22)
-    reset:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -34, -39)
+    local description = toolbar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    description:SetPoint("LEFT", toolbar, "LEFT")
+    description:SetPoint("RIGHT", toolbar, "RIGHT", -88, 0)
+    description:SetJustifyH("LEFT")
+    description:SetText("Drag buffs into an area.")
+
+    local reset = CreateFrame("Button", nil, toolbar, "UIPanelButtonTemplate")
+    reset:SetSize(76, 22)
+    reset:SetPoint("RIGHT", toolbar, "RIGHT")
     reset:SetText("Reset")
     reset:SetScript("OnClick", function()
         FF:ResetDots()
@@ -914,10 +952,20 @@ function Organizer:CreateWindow()
 
     self.Scroll = CreateFrame("ScrollFrame", nil, frame, "ScrollFrameTemplate")
     self.Scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 17, -72)
-    self.Scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -30, 29)
+    self.Scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -30, 8)
     self.Child = CreateFrame("Frame", nil, self.Scroll)
-    self.Child:SetSize(math.max(1, self.Scroll:GetWidth()), LIST_HEIGHT)
+    self.Child:SetSize(math.max(1, self.Scroll:GetWidth()), math.max(1, self.Scroll:GetHeight()))
     self.Scroll:SetScrollChild(self.Child)
+
+    -- Same marker Blizzard's Cooldown Manager shows between icons while reordering.
+    self.DropMarker = CreateFrame("Frame", nil, self.Child)
+    self.DropMarker:SetSize(ICON_GAP, ICON_SIZE + 14)
+    self.DropMarker:SetFrameLevel(self.Child:GetFrameLevel() + 20)
+    self.DropMarker.Texture = self.DropMarker:CreateTexture(nil, "ARTWORK")
+    self.DropMarker.Texture:SetAtlas("CDM-vertical", true)
+    self.DropMarker.Texture:SetPoint("CENTER")
+    self.DropMarker.Texture:SetBlendMode("ADD")
+    self.DropMarker:Hide()
 
     self.sections = {}
     self.groupSections = {}
@@ -932,6 +980,9 @@ function Organizer:CreateWindow()
         self:Refresh()
     end)
     frame:SetScript("OnUpdate", function()
+        if activeDrag or self.DropMarker:IsShown() then
+            self:UpdateDropMarker()
+        end
         if self.selectedName and not activeDrag and IsMouseButtonDown("LeftButton")
             and not frame:IsMouseOver() and not self.Detail:IsMouseOver() then
             self:SetSelectedSpell(nil)

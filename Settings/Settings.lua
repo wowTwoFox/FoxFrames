@@ -197,6 +197,9 @@ function FF:SetupOptions()
         click = function()
             if addon.DotOrganizer then
                 addon.DotOrganizer:Open()
+                if SettingsPanel and SettingsPanel:IsShown() then
+                    HideUIPanel(SettingsPanel)
+                end
             end
         end,
     })
