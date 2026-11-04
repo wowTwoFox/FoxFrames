@@ -738,11 +738,6 @@ function Organizer:CreateWindow()
         if activeDrag or self.DropMarker:IsShown() then
             self:UpdateDropMarker()
         end
-        if self.selectedName and not activeDrag and IsMouseButtonDown("LeftButton")
-            and not frame:IsMouseOver() and not self.Detail:IsMouseOver() then
-            self:SetSelectedSpell(nil)
-            self:Refresh()
-        end
     end)
     frame:SetScript("OnHide", function()
         ClearActiveDrag()
