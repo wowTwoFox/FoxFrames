@@ -255,57 +255,6 @@ local function PickColor(name, onChanged)
     })
 end
 
-local function GetAvailableSpells()
-    local trackedIDsByName = {}
-    for _, group in ipairs(FF:GetTrackedSpellGroups()) do
-        for _, spell in ipairs(group[2]) do
-            trackedIDsByName[spell[1]:lower()] = { spell[2], spell[3] }
-        end
-    end
-
-    local assignedNames = {}
-    local assignedIDs = {}
-    for _, group in ipairs(FF.DOTS_GROUP_ORDER) do
-        for _, name in ipairs(FF:GetDotList(group)) do
-            local normalizedName = name:lower()
-            assignedNames[normalizedName] = true
-            for _, id in ipairs(trackedIDsByName[normalizedName] or {}) do
-                if id then
-                    assignedIDs[id] = true
-                end
-            end
-        end
-    end
-
-    local available = {}
-    local seenIDs = {}
-    local seenNames = {}
-    for _, group in ipairs(FF:GetAvailableSpellGroups()) do
-        for _, spell in ipairs(group[2]) do
-            local name = spell[1]
-            local id = tonumber(spell[2])
-            local normalizedName = type(name) == "string" and name:lower()
-            if normalizedName and id and not assignedNames[normalizedName] and not assignedIDs[id]
-                and not seenNames[normalizedName] and not seenIDs[id] then
-                available[#available + 1] = {
-                    name = name,
-                    id = id,
-                    class = group[1],
-                }
-                seenNames[normalizedName] = true
-                seenIDs[id] = true
-            end
-        end
-    end
-    table.sort(available, function(a, b)
-        if a.name == b.name then
-            return (a.id or 0) < (b.id or 0)
-        end
-        return a.name < b.name
-    end)
-    return available
-end
-
 function Organizer:GetSelectedEntry()
     if not self.selectedName then
         return nil
@@ -650,7 +599,7 @@ function Organizer:Refresh()
     if not self.sections then
         return
     end
-    local available = GetAvailableSpells()
+    local available = FF:GetUnassignedDotSpells()
     self.availableSpells = available
     local sectionItems = {}
     for _, group in ipairs(FF.DOTS_GROUP_ORDER) do
