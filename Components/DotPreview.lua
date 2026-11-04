@@ -16,6 +16,8 @@ local MOCK_WIDTH = 110
 local MOCK_HEIGHT = 46
 local MAX_MOCK_WIDTH = 220
 local MAX_MOCK_HEIGHT = 72
+-- The real container leaves about 2px more between dots than the spacing it is given.
+local EXTRA_SPACING = 2
 local DEFAULT_BAR_TEXTURE = "Interface\\TargetingFrame\\UI-StatusBar"
 
 local function IsUsableSize(value)
@@ -57,6 +59,7 @@ local function CreateButton(container, group)
     local button = Mixin(CreateFrame("Frame", nil, container), ButtonMethods)
     button.spellID = group.spellID
     button:EnableMouse(true)
+    button:SetPropagateMouseClicks(true)
     button:SetScript("OnEnter", function()
         GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
         GameTooltip:SetSpellByID(button.spellID)
@@ -76,7 +79,7 @@ function FakeContainer:Layout()
         return
     end
     local layout = self.groups[1].layout
-    local size, spacing = layout.elementWidth, layout.elementSpacing
+    local size, spacing = layout.elementWidth, layout.elementSpacing + EXTRA_SPACING
     local length = #self.buttons * size + (#self.buttons - 1) * spacing
     if self.vertical then
         self:SetSize(size, length)
@@ -121,6 +124,11 @@ function DotPreview.NewContainer(parent)
     container.groups = {}
     container.buttons = {}
     return container
+end
+
+-- Shows or hides the preview dots on the real frames.
+function DotPreview:SetOnFrames(enabled)
+    FF:SetDotsPreviewFactory(enabled and DotPreview.NewContainer or nil)
 end
 
 -- The mock takes the size and bar texture of the first real frame, so the dots land where they would on it.

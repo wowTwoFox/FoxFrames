@@ -698,11 +698,17 @@ function Organizer:CreateWindow()
         end)
     self.Frame = frame
 
-    local description = toolbar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    description:SetPoint("LEFT", toolbar, "LEFT")
-    description:SetPoint("RIGHT", toolbar, "RIGHT", -88, 0)
-    description:SetJustifyH("LEFT")
-    description:SetText("Drag buffs into an area.")
+    local onFrames = CreateFrame("CheckButton", nil, toolbar, "UICheckButtonTemplate")
+    onFrames:SetSize(24, 24)
+    onFrames:SetPoint("LEFT", toolbar, "LEFT")
+    onFrames.text:SetText("Preview on frames")
+    onFrames.text:ClearAllPoints()
+    onFrames.text:SetPoint("LEFT", onFrames, "RIGHT", 2, 0)
+    onFrames:SetHitRectInsets(0, -110, 0, 0)
+    onFrames:SetScript("OnClick", function(button)
+        DotPreview:SetOnFrames(button:GetChecked())
+    end)
+    self.PreviewOnFrames = onFrames
 
     local reset = CreateFrame("Button", nil, toolbar, "UIPanelButtonTemplate")
     reset:SetSize(76, 22)
@@ -756,7 +762,15 @@ function Organizer:CreateWindow()
     frame:SetScript("OnHide", function()
         ClearActiveDrag()
         self:SetSelectedSpell(nil)
+        self:ClearPreviewOnFrames()
     end)
+end
+
+function Organizer:ClearPreviewOnFrames()
+    if self.PreviewOnFrames and self.PreviewOnFrames:GetChecked() then
+        self.PreviewOnFrames:SetChecked(false)
+        DotPreview:SetOnFrames(false)
+    end
 end
 
 function Organizer:Open()
@@ -782,6 +796,12 @@ specWatcher:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
 specWatcher:RegisterEvent("PLAYER_TALENT_UPDATE")
 specWatcher:SetScript("OnEvent", function()
     Organizer:RefreshIfOpen()
+end)
+
+local combatWatcher = CreateFrame("Frame")
+combatWatcher:RegisterEvent("PLAYER_REGEN_DISABLED")
+combatWatcher:SetScript("OnEvent", function()
+    Organizer:ClearPreviewOnFrames()
 end)
 
 local auraWatcher = CreateFrame("Frame")

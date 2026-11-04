@@ -416,11 +416,14 @@ local function CreateLiveContainer(parent)
     return CreateFrame("AuraContainer", nil, parent, "CustomAuraContainerTemplate")
 end
 
+-- While set, frames that aren't given a factory use this one instead of the live one (preview mode).
+local previewFactory
+
 local function CreateContainer(frame, unit, group, names, newContainer)
     local size = DB:GetDotSize(group)
     local isIcon = DB:GetDotStyle(group) == DB.DOT_STYLES.ICON
 
-    local ok, container = pcall(newContainer or CreateLiveContainer, frame)
+    local ok, container = pcall(newContainer or previewFactory or CreateLiveContainer, frame)
     if not ok or not container then
         return nil
     end
@@ -477,6 +480,12 @@ end
 -- Removes the containers from a frame, for callers that draw dots on their own frame (a preview).
 function FF:ClearDots(frame)
     RemoveContainers(frame)
+end
+
+-- Preview mode draws the real frames' dots with the given factory (nil turns it off) and rebuilds them.
+function FF:SetDotsPreviewFactory(factory)
+    previewFactory = factory
+    self:RebuildDots()
 end
 
 -- Keeps each position on the unit its frame currently shows; frames get new units when the roster changes.
