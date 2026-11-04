@@ -32,6 +32,7 @@ Modules\TrackedSpells.lua
 Components\DotIndicator.lua
 Components\FormRows.lua
 Components\Panel.lua
+Components\BuffTile.lua
 Components\WindowPosition.lua
 Components\CollapsibleSection.lua
 Modules\Dots.lua

@@ -4,6 +4,7 @@ local _, addon = ...
 local FF = assert(FoxFrames, "FoxFrames: global FoxFrames missing (load order issue)")
 local FormRows = assert(addon.FormRows, "FoxFrames: FormRows missing (load order issue)")
 local CollapsibleSection = assert(addon.CollapsibleSection, "FoxFrames: CollapsibleSection missing (load order issue)")
+local BuffTile = assert(addon.BuffTile, "FoxFrames: BuffTile missing (load order issue)")
 local Panel = assert(addon.Panel, "FoxFrames: Panel missing (load order issue)")
 local WindowPosition = assert(addon.WindowPosition, "FoxFrames: WindowPosition missing (load order issue)")
 local Organizer = {}
@@ -18,67 +19,15 @@ local DETAIL_WIDTH = 360
 local DETAIL_SPELL_HEIGHT = 230
 local DETAIL_GROUP_HEIGHT = 500
 local DETAIL_GAP = 18
-local ICON_SIZE = 38
+local ICON_SIZE = BuffTile.SIZE
 local ICON_GAP = 8
-local DOT_SIZE = 8
-local DOT_GAP = 2
+local DOT_SIZE = BuffTile.DOT_SIZE
+local DOT_GAP = BuffTile.DOT_GAP
 local AVAILABLE_NOTE_GAP = 6
 local activeDrag
 
-local function CreateSpellDot(parent)
-    local dot = CreateFrame("Frame", nil, parent)
-    dot:SetSize(DOT_SIZE, DOT_SIZE)
-    dot:SetPoint("TOP", parent, "BOTTOM", 0, -DOT_GAP)
-    dot.Indicator = addon.DotIndicator:Create(dot, DOT_SIZE)
-    return dot
-end
-
-local function StyleSpellDot(dot, name)
-    local r, g, b = FF:GetDotColor(name)
-    addon.DotIndicator:SetColor(dot.Indicator, r, g, b)
-end
-
-local function CreateSpellTile(parent)
-    local button = CreateFrame("Frame", nil, parent, "CooldownViewerSettingsItemTemplate")
-    button:SetSize(ICON_SIZE, ICON_SIZE)
-    button.SelectionGlow = button:CreateTexture(nil, "OVERLAY", nil, 7)
-    button.HasSelectionGlow = pcall(button.SelectionGlow.SetAtlas, button.SelectionGlow,
-        "UI-HUD-ActionBar-Proc-Loop-Flipbook")
-    if button.HasSelectionGlow then
-        button.SelectionGlow:SetPoint("CENTER", button.Icon, "CENTER")
-        button.SelectionGlow:SetSize(ICON_SIZE * 1.5, ICON_SIZE * 1.5)
-        button.SelectionGlow:SetBlendMode("ADD")
-        button.SelectionGlow:SetVertexColor(0.35, 0.75, 1, 0.65)
-
-        button.SelectionGlowAnimation = button.SelectionGlow:CreateAnimationGroup()
-        button.SelectionGlowAnimation:SetLooping("REPEAT")
-        local flipbook = button.SelectionGlowAnimation:CreateAnimation("FlipBook")
-        flipbook:SetFlipBookRows(6)
-        flipbook:SetFlipBookColumns(5)
-        flipbook:SetFlipBookFrames(30)
-        flipbook:SetDuration(1)
-    else
-        button.SelectionGlow:Hide()
-    end
-    button.Dot = CreateSpellDot(button)
-    return button
-end
-
-local function SetSpellTileSelected(button, selected)
-    if not button.HasSelectionGlow then
-        return
-    end
-    if selected then
-        button.SelectionGlow:Show()
-        if button.SelectionGlowAnimation and not button.SelectionGlowAnimation:IsPlaying() then
-            button.SelectionGlowAnimation:Play()
-        end
-    else
-        if button.SelectionGlowAnimation then
-            button.SelectionGlowAnimation:Stop()
-        end
-        button.SelectionGlow:Hide()
-    end
+local function StyleSpellDot(tile, name)
+    BuffTile:SetDotColor(tile, FF:GetDotColor(name))
 end
 
 local function RemoveFromList(group, name)
@@ -383,7 +332,7 @@ function Organizer:SetSelectedSpell(name)
 end
 
 function Organizer:CreateSpellButton(section)
-    local button = CreateSpellTile(section.Content)
+    local button = BuffTile:Create(section.Content)
     button:SetScript("OnMouseUp", function(_, mouseButton, upInside)
         if mouseButton == "LeftButton" and upInside and button.spell then
             if button.dragging then
@@ -401,7 +350,7 @@ function Organizer:CreateSpellButton(section)
     button:SetScript("OnEnter", function()
         if button.spell then
             button.Highlight:Show()
-            SetSpellTileSelected(button, button.spell.name == Organizer.selectedName)
+            BuffTile:SetSelected(button, button.spell.name == Organizer.selectedName)
             GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
             local spellID = button.spell.id or FF:ResolveTrackedSpell(button.spell.name)
             if spellID and GameTooltip.SetSpellByID then
@@ -551,9 +500,9 @@ function Organizer:LayoutSection(section, topOffset, width, items)
             button.spell = spell
             button.Icon:SetTexture(C_Spell.GetSpellTexture(spell.id) or 134400)
             button.Icon:SetDesaturated(activeDrag ~= nil and spell.name == activeDrag.name)
-            StyleSpellDot(button.Dot, spell.name)
+            StyleSpellDot(button, spell.name)
             button.Highlight:SetShown(button:IsMouseOver())
-            SetSpellTileSelected(button, spell.name == self.selectedName)
+            BuffTile:SetSelected(button, spell.name == self.selectedName)
             button:Show()
         end
     end
