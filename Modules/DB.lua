@@ -411,6 +411,11 @@ function Object:GetBuffAnchors(isRaid)
     local target = Utils:SanitizeOption(profile and profile.anchorTarget, frameAnchorTargets)
         or defaults.anchorTarget
         or frameAnchorTargets.FRAME
+    local position = Utils:SanitizeOption(profile and profile.position, positions) or defaults.position
+    if outsideSides[position] then
+        -- Outside placements sit beside the frame, never against the health bar.
+        target = frameAnchorTargets.FRAME
+    end
     local point, relativePoint, offsetX, offsetY = GetPlacementAnchorsAndOffsets(profile, defaults, -40, 40, isRaid)
     return point, relativePoint, target, offsetX, offsetY
 end

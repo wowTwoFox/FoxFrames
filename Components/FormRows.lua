@@ -23,8 +23,9 @@ function FormRows:CreateToolbar(parent)
     return toolbar
 end
 
--- Returns the row, its label, and the column that controls should fill.
-function FormRows:CreateRow(parent, label, y, indent, labelWidth)
+-- Returns the row, its label, and the column that controls should fill. A description adds a tooltip
+-- with the label and that text when hovering the label.
+function FormRows:CreateRow(parent, label, y, indent, labelWidth, description)
     local row = CreateFrame("Frame", nil, parent)
     row:SetPoint("TOPLEFT", parent, "TOPLEFT", 12 + (indent or 0), -y)
     row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -12, -y)
@@ -35,6 +36,20 @@ function FormRows:CreateRow(parent, label, y, indent, labelWidth)
     labelText:SetWidth(labelWidth or 100)
     labelText:SetJustifyH("LEFT")
     labelText:SetText(label)
+
+    if description then
+        local hover = CreateFrame("Frame", nil, row)
+        hover:SetAllPoints(labelText)
+        hover:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(label, 1, 1, 1)
+            GameTooltip:AddLine(description, nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        hover:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+    end
 
     local valueColumn = CreateFrame("Frame", nil, row)
     valueColumn:SetPoint("LEFT", labelText, "RIGHT", 3, 0)
@@ -98,12 +113,12 @@ function FormRows:CreateSingleSelectDropdown(column, options, isSelected, onSele
     end
 end
 
--- A small color swatch button centered in the column. onClick runs on click; the returned setter
+-- A small color swatch button at the right of the column. onClick runs on click; the returned setter
 -- shows the given color.
 function FormRows:CreateColorSwatch(column, onClick)
     local swatch = CreateFrame("Button", nil, column)
     swatch:SetSize(24, 18)
-    swatch:SetPoint("CENTER", column, "CENTER")
+    swatch:SetPoint("RIGHT", column, "RIGHT")
     local border = swatch:CreateTexture(nil, "BACKGROUND")
     border:SetAllPoints()
     border:SetColorTexture(0.8, 0.8, 0.8, 1)
@@ -117,12 +132,12 @@ function FormRows:CreateColorSwatch(column, onClick)
     end
 end
 
--- A checkbox without text, centered in the column. onToggle(checked) runs on click; the returned setter
+-- A checkbox without text, at the right of the column. onToggle(checked) runs on click; the returned setter
 -- shows the given state.
 function FormRows:CreateCheckbox(column, onToggle)
     local checkbox = CreateFrame("CheckButton", nil, column, "UICheckButtonTemplate")
     checkbox:SetSize(26, 26)
-    checkbox:SetPoint("CENTER", column, "CENTER")
+    checkbox:SetPoint("RIGHT", column, "RIGHT")
     checkbox.Text:Hide()
     checkbox:SetScript("OnClick", function(button)
         onToggle(button:GetChecked() and true or false)

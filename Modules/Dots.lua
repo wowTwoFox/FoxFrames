@@ -397,7 +397,6 @@ local function StyleButton(button, size, isIcon, flashes, r, g, b)
         pcall(AddExpiryFlash, button)
     end
     if isIcon then
-        AddLayer(button, "ARTWORK", 1, 0, 0, 0, 0.5)
         local texture = AddLayer(button, "OVERLAY", 0, 1, 1, 1, 1)
         button:SetIcon(texture)
         return

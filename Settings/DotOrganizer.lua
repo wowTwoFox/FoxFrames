@@ -17,7 +17,7 @@ local WINDOW_HEIGHT = 609
 local DEFAULT_WINDOW_X = 16
 local DEFAULT_WINDOW_Y = -116
 local DETAIL_WIDTH = 360
-local DETAIL_SPELL_HEIGHT = 230
+local DETAIL_SPELL_HEIGHT = 170
 local DETAIL_GROUP_HEIGHT = 500
 local DETAIL_GAP = 18
 local PREVIEW_TOP_OFFSET = 4
@@ -178,6 +178,18 @@ local GROUP_SETTING_CHOICES = {
     },
 }
 
+local SETTING_DESCRIPTIONS = {
+    anchorTarget = "What the dots attach to: the whole unit frame or just its health bar. Unavailable for Outside positions, which always use the unit frame.",
+    position = "Where the dots sit relative to the frame. Outside positions go beside the frame, or above and below it when frames sit side by side.",
+    positionOffset = "Moves the dots toward or away from the anchor edge, in pixels.",
+    align = "Which part of the chosen edge the dots start from: start, middle or end.",
+    alignOffset = "Shifts the dots along the edge from their alignment point, in pixels.",
+    direction = "The way additional dots grow from the first. Auto grows horizontally, away from the anchored side.",
+    spacing = "The gap between dots, in pixels.",
+    style = "Draw each buff as a colored dot or as its spell icon.",
+    size = "The width and height of each dot, in pixels.",
+}
+
 local GROUP_SETTING_NUMBERS = {
     positionOffset = { min = -40, max = 40, step = 1, suffix = "px" },
     alignOffset = { min = -40, max = 40, step = 1, suffix = "px" },
@@ -211,10 +223,27 @@ local function SetGroupSetting(group, key, value)
     end
 end
 
+local function IsOutsidePosition(group)
+    local position = GetGroupSetting(group, "position")
+    return position == "OUTSIDE_START" or position == "OUTSIDE_END"
+end
+
+local function SetControlsEnabled(row, enabled)
+    row:SetAlpha(enabled and 1 or 0.4)
+    for _, column in ipairs({ row:GetChildren() }) do
+        for _, control in ipairs({ column:GetChildren() }) do
+            control:SetEnabled(enabled)
+        end
+    end
+end
+
 function Organizer:CreateGroupSettingRow(parent, label, y, key, indent)
-    local row, _, column = FormRows:CreateRow(parent, label, y, indent)
+    local row, _, column = FormRows:CreateRow(parent, label, y, indent, nil, SETTING_DESCRIPTIONS[key])
     local function Current()
         local group = self.groupSettingsKey
+        if group and key == "anchorTarget" and IsOutsidePosition(group) then
+            return "FRAME"
+        end
         return group and GetGroupSetting(group, key)
     end
 
@@ -235,6 +264,10 @@ function Organizer:CreateGroupSettingRow(parent, label, y, key, indent)
     end
     row.Update = function()
         setValue(Current())
+        if key == "anchorTarget" then
+            local group = self.groupSettingsKey
+            SetControlsEnabled(row, not (group and IsOutsidePosition(group)))
+        end
     end
     return row
 end
@@ -502,7 +535,8 @@ function Organizer:CreateDetails()
     end)
 
     local _, colorColumn, flashColumn
-    detail.ColorRow, _, colorColumn = FormRows:CreateRow(detail.Inset, "Color", 36, 8, 150)
+    detail.ColorRow, _, colorColumn = FormRows:CreateRow(detail.Inset, "Color", 36, 8, 150,
+        "The color of this buff's dot. Unavailable when the group uses the Spell Icon style.")
     detail.SetColor = FormRows:CreateColorSwatch(colorColumn, function()
         local entry = self:GetSelectedEntry()
         if entry then
@@ -512,7 +546,8 @@ function Organizer:CreateDetails()
         end
     end)
 
-    detail.FlashRow, _, flashColumn = FormRows:CreateRow(detail.Inset, "Flash when expiring", 70, 8, 150)
+    detail.FlashRow, _, flashColumn = FormRows:CreateRow(detail.Inset, "Flash when expiring", 70, 8, 150,
+        "Make the dot flash during the last stretch of the buff's duration so you can refresh it in time.")
     detail.SetFlash = FormRows:CreateCheckbox(flashColumn, function(checked)
         local entry = self:GetSelectedEntry()
         if entry then
@@ -527,8 +562,8 @@ function Organizer:CreateDetails()
             title = "Placement",
             y = 16,
             rows = {
-                { "Anchor To", "anchorTarget" },
                 { "Position", "position" },
+                { "Anchor To", "anchorTarget" },
                 { "Position Offset", "positionOffset" },
                 { "Align", "align" },
                 { "Alignment Offset", "alignOffset" },
@@ -588,7 +623,12 @@ function Organizer:UpdateDetailsPosition()
         self.Preview:SetPoint(point, self.Frame, relativePoint, x, -PREVIEW_TOP_OFFSET)
     end
     self.Detail:ClearAllPoints()
-    self.Detail:SetPoint(point, self.Frame, relativePoint, x, -PREVIEW_TOP_OFFSET - previewHeight - DETAIL_GAP)
+    local top = PREVIEW_TOP_OFFSET + previewHeight + DETAIL_GAP
+    self.Detail:SetPoint(point, self.Frame, relativePoint, x, -top)
+    if self.groupSettingsKey then
+        -- Category settings run down to the bottom edge of the organizer.
+        self.Detail:SetHeight(math.max(1, self.Frame:GetHeight() - top))
+    end
 end
 
 function Organizer:Refresh()
@@ -658,6 +698,9 @@ function Organizer:Refresh()
         end
         detail.SetColor(FF:GetDotColor(selected.name))
         detail.SetFlash(FF:GetDotFlash(selected.name))
+        -- Spell icon style has no dot to color.
+        local isDot = addon.DB:GetDotStyle(selected.group) ~= addon.DB.DOT_STYLES.ICON
+        SetControlsEnabled(detail.ColorRow, isDot)
         for _, row in ipairs(detail.GroupControls) do
             row:Hide()
         end
