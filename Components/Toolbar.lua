@@ -27,12 +27,6 @@ local function CycleLogMode()
     FF:UpdateToolbar()
 end
 
-local function ToggleDebug()
-    Utils:SetDebugEnabled(not Utils:IsDebugEnabled())
-    FF:Print("Debug logging " .. (Utils:IsDebugEnabled() and "on" or "off"))
-    FF:UpdateToolbar()
-end
-
 local ACTIONS = {
     settings = {
         name = "Settings",
@@ -132,13 +126,6 @@ local ACTIONS = {
         icon = "Interface\\Icons\\INV_Misc_EngGizmos_27",
         onClick = ReloadUI,
     },
-    debug = {
-        name = "Debug Logging",
-        description = "Turn debug logging on or off.",
-        icon = "Interface\\Icons\\INV_Gizmo_01",
-        text = function() return Utils:IsDebugEnabled() and "On" or "Off" end,
-        onClick = ToggleDebug,
-    },
     rebuildDots = {
         name = "Rebuild Dots",
         description = "Rebuild all dot indicators.",
@@ -157,7 +144,7 @@ local ACTIONS = {
 }
 
 local DEFAULT_ORDER = {
-    "settings", "dots", "cooldowns", "clickCasting", "macros", "editMode", "reload", "debug", "rebuildDots", "dotLogs",
+    "settings", "dots", "cooldowns", "clickCasting", "macros", "editMode", "reload", "rebuildDots", "dotLogs",
 }
 
 local DEFAULT_SETTINGS = { direction = "RIGHT", scale = 100, spacing = 2 }
@@ -194,14 +181,46 @@ local function GetSetting(key)
     return value
 end
 
-local function ApplyPosition(layoutName)
+local function GetSavedPosition(layoutName)
     local store = GetStore()
-    local saved = store and store.positions and store.positions[layoutName or "default"]
+    return store and store.positions and store.positions[layoutName or "default"]
+end
+
+-- Screen coordinates of a point on a frame.
+local function ScreenPoint(frame, point)
+    local left, bottom, width, height = frame:GetRect()
+    if not left then
+        return nil
+    end
+    local scale = frame:GetEffectiveScale()
+    local x = left + (point:find("LEFT") and 0 or point:find("RIGHT") and width or width / 2)
+    local y = bottom + (point:find("BOTTOM") and 0 or point:find("TOP") and height or height / 2)
+    return x * scale, y * scale
+end
+
+local anchorRetries = 0
+
+-- A position can be anchored to a named frame the toolbar was snapped to in Edit Mode. If that frame is not
+-- available yet (for example party frames that have not been built), the saved screen position is used and
+-- the anchor is retried shortly after.
+local function ApplyPosition(layoutName)
+    local saved = GetSavedPosition(layoutName)
     local point = saved and saved.point or DEFAULT_POSITION.point
     local x = saved and saved.x or DEFAULT_POSITION.x
     local y = saved and saved.y or DEFAULT_POSITION.y
+    local anchor = saved and saved.anchor and _G[saved.anchor]
     toolbar:ClearAllPoints()
-    toolbar:SetPoint(point, UIParent, saved and saved.relativePoint or point, x, y)
+    if anchor then
+        toolbar:SetPoint(point, anchor, saved.relativePoint or point, x, y)
+    elseif saved and saved.anchor then
+        toolbar:SetPoint(point, UIParent, "BOTTOMLEFT", saved.fallbackX or 0, saved.fallbackY or 0)
+        if anchorRetries < 5 then
+            anchorRetries = anchorRetries + 1
+            C_Timer.After(2, function() ApplyPosition(layoutName) end)
+        end
+    else
+        toolbar:SetPoint(point, UIParent, saved and saved.relativePoint or point, x, y)
+    end
 end
 
 -- The corner of the toolbar its first icon sits in for each direction.
@@ -209,18 +228,43 @@ local START_CORNERS = { RIGHT = "TOPLEFT", LEFT = "TOPRIGHT", DOWN = "TOPLEFT", 
 
 -- Anchors the toolbar by the corner holding its first icon, so that icon stays put and the rest grow away
 -- from it when the direction, scale or spacing change. centerX/centerY is where that icon's center must be.
+-- Keeps the saved anchor frame, only changing the offset from it.
 local function PinToFirstIcon(centerX, centerY, layoutName)
     local direction = GetSetting("direction")
     local corner = START_CORNERS[direction] or START_CORNERS.RIGHT
     local half = ICON_SIZE * GetSetting("scale") / 200
-    local x = corner:find("LEFT") and centerX - half or centerX + half
-    local y = corner:find("TOP") and centerY + half or centerY - half
-    toolbar:ClearAllPoints()
-    toolbar:SetPoint(corner, UIParent, "BOTTOMLEFT", x, y)
+    local first = toolbar.buttons[1]
+    local screenScale = first:GetEffectiveScale()
+    local cornerX = (corner:find("LEFT") and centerX - half or centerX + half) * screenScale
+    local cornerY = (corner:find("TOP") and centerY + half or centerY - half) * screenScale
+
     local store = GetStore()
+    local saved = store and store.positions and store.positions[layoutName or "default"]
+    local anchorName = saved and saved.anchor
+    local anchor = anchorName and _G[anchorName]
+    local relativePoint = anchor and saved.relativePoint or "BOTTOMLEFT"
+    local originX, originY = 0, 0
+    if anchor then
+        originX, originY = ScreenPoint(anchor, relativePoint)
+        if not originX then
+            return
+        end
+    end
+    local scale = toolbar:GetEffectiveScale()
+    local x, y = (cornerX - originX) / scale, (cornerY - originY) / scale
+    toolbar:ClearAllPoints()
+    toolbar:SetPoint(corner, anchor or UIParent, relativePoint, x, y)
     if store then
         store.positions = store.positions or {}
-        store.positions[layoutName or "default"] = { point = corner, relativePoint = "BOTTOMLEFT", x = x, y = y }
+        store.positions[layoutName or "default"] = {
+            point = corner,
+            relativePoint = relativePoint,
+            x = x,
+            y = y,
+            anchor = anchor and anchorName or nil,
+            fallbackX = cornerX / scale,
+            fallbackY = cornerY / scale,
+        }
     end
 end
 
@@ -229,12 +273,28 @@ local function GetActiveLayoutName()
     return editMode and editMode.activeLayoutName or nil
 end
 
+-- Edit Mode reports a drop as an offset from the screen, so when the toolbar snapped to a named frame the
+-- frame is taken from the snap recorded by SnapToFrame (or, for nudges, from the toolbar's current anchor).
 local function SavePosition(_, layoutName, point, x, y)
     local store = GetStore()
     if store then
+        local entry = { point = point, x = x, y = y }
+        local snap = toolbar.recentSnap
+        toolbar.recentSnap = nil
+        if snap and GetTime() - snap.time < 1 and _G[snap.anchor] then
+            entry = { point = snap.point, relativePoint = snap.relativePoint, x = snap.x, y = snap.y, anchor = snap.anchor }
+        else
+            local _, relativeTo, relativePoint = toolbar:GetPoint(1)
+            local name = relativeTo and relativeTo ~= UIParent and relativeTo.GetName and relativeTo:GetName()
+            if name and _G[name] == relativeTo then
+                entry.anchor = name
+                entry.relativePoint = relativePoint
+            end
+        end
         store.positions = store.positions or {}
-        store.positions[layoutName or "default"] = { point = point, x = x, y = y }
+        store.positions[layoutName or "default"] = entry
     end
+    anchorRetries = 0
     ApplyPosition(layoutName)
     local first = toolbar.buttons and toolbar.buttons[1]
     local centerX, centerY
@@ -354,6 +414,21 @@ local function CreateToolbar()
     local editMode = LibStub("LibEQOLEditMode-1.0", true)
     if editMode then
         editMode:AddFrame(toolbar, SavePosition, DEFAULT_POSITION)
+        -- Remember which frame Edit Mode snapped the toolbar to; the library's drop callback only reports screen
+        -- coordinates.
+        local snapToFrame = toolbar.SnapToFrame
+        if snapToFrame then
+            toolbar.SnapToFrame = function(self, frameInfo)
+                snapToFrame(self, frameInfo)
+                local point, relativeTo, relativePoint, x, y = self:GetPoint(1)
+                local name = relativeTo and relativeTo ~= UIParent and relativeTo.GetName and relativeTo:GetName()
+                if name and _G[name] == relativeTo then
+                    self.recentSnap = {
+                        time = GetTime(), anchor = name, point = point, relativePoint = relativePoint, x = x, y = y,
+                    }
+                end
+            end
+        end
         editMode:AddFrameSettings(toolbar, {
             {
                 kind = editMode.SettingType.Dropdown,
