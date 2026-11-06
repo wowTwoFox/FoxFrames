@@ -234,6 +234,7 @@ function FF:OnEnable()
     -- before we registered for it.
     self:EDIT_MODE_LAYOUTS_UPDATED()
     self:RequestFrameRefresh("PLAYER_LOGIN", true)
+    self:SetupUserToolbar()
 end
 
 function FF:EDIT_MODE_LAYOUTS_UPDATED()

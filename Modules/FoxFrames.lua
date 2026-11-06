@@ -130,6 +130,7 @@ function FF:PrintStatus()
     line("Frames found", #frames)
     line("Profile", profile or "unknown")
     line("Debug logging", Utils:IsDebugEnabled() and "on" or "off")
+    line("Dot debug logs", self:GetDotLogMode())
 end
 
 local function SerializeSettings(value, default, indent, lines, key, full)
@@ -364,6 +365,16 @@ function FF:SlashCommand(input)
     elseif command == "debug" then
         local enable
         argument = argument:lower()
+        local logMode = argument:match("^dots%s+(%a+)$")
+        if logMode then
+            if self:SetDotLogMode(logMode) then
+                self:Print("Dot debug logs: " .. logMode)
+                self:UpdateToolbar()
+            else
+                self:Print("Usage: /ff debug dots [always|combat|never]")
+            end
+            return
+        end
         if argument == "on" then
             enable = true
         elseif argument == "off" then
@@ -373,6 +384,19 @@ function FF:SlashCommand(input)
         end
         Utils:SetDebugEnabled(enable)
         self:Print("Debug logging " .. (enable and "on" or "off"))
+        self:UpdateToolbar()
+    elseif command == "toolbar" then
+        local arg = argument:lower()
+        local enable
+        if arg == "on" then
+            enable = true
+        elseif arg == "off" then
+            enable = false
+        else
+            enable = not self:IsToolbarEnabled()
+        end
+        self:SetToolbarEnabled(enable)
+        self:Print("Toolbar " .. (enable and "shown" or "hidden"))
     elseif command == "buffs" then
         local filter = argument:match("^[Ff][Ii][Ll][Tt][Ee][Rr]%s*(.*)$")
         if filter then
@@ -414,8 +438,10 @@ function FF:SlashCommand(input)
         self:Print(
             Utils:C("ffd100", "Usage: \n") ..
             Utils:C("80c0ff", "/ff") .. " open config\n" ..
+            Utils:C("80c0ff", "/ff toolbar [on|off]") .. " show or hide the icon toolbar (move it in Edit Mode)\n" ..
             Utils:C("80c0ff", "/ff status") .. " show client and frame diagnostics\n" ..
             Utils:C("80c0ff", "/ff debug [on|off]") .. " toggle debug logging\n" ..
+            Utils:C("80c0ff", "/ff debug dots [always|combat|never]") .. " when dot flash debug lines print\n" ..
             Utils:C("80c0ff", "/ff list [setting]") .. " list settings and values, e.g. /ff list partyFrame.playerName\n" ..
             Utils:C("80c0ff", "/ff get <setting>") .. " show one setting\n" ..
             Utils:C("80c0ff", "/ff set <setting> <value>") .. " change a setting, e.g. /ff set raidFrame.playerName.placementScale 70\n" ..

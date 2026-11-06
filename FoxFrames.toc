@@ -32,11 +32,13 @@ Modules\TrackedSpells.lua
 Components\DotIndicator.lua
 Components\FormRows.lua
 Components\Panel.lua
+Components\IconTile.lua
 Components\BuffTile.lua
 Components\WindowPosition.lua
 Components\CollapsibleSection.lua
 Components\DotPreview.lua
 Modules\Dots.lua
+Components\Toolbar.lua
 Components\Settings\SettingsComponentBuilder.lua
 Components\Settings\SettingsFlow.lua
 Components\Settings\SettingsRow.lua

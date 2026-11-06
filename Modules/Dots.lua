@@ -369,15 +369,116 @@ end
 
 -- Blizzard plays pandemic animations only while the aura is in its final stretch (the last 30% of its duration),
 -- so the remaining time is never read here and this works in combat.
+local flashLogged = 0
+
+-- When the dot flash debug lines print (debug logging must also be on): always, only in combat, or never.
+local LOG_MODES = { always = true, combat = true, never = true }
+
+function FF:GetDotLogMode()
+    local globals = addon.GlobalsDB
+    local profile = globals and globals.GetDBProfile and globals:GetDBProfile()
+    local mode = profile and profile.dotLogMode
+    return LOG_MODES[mode] and mode or "combat"
+end
+
+function FF:SetDotLogMode(mode)
+    local globals = addon.GlobalsDB
+    local profile = globals and globals.GetDBProfile and globals:GetDBProfile()
+    if profile and LOG_MODES[mode] then
+        profile.dotLogMode = mode
+        return true
+    end
+    return false
+end
+
+local function ShouldLogDots()
+    if not addon.Utils:IsDebugEnabled() then
+        return false
+    end
+    local mode = FF:GetDotLogMode()
+    return mode == "always" or (mode == "combat" and InCombatLockdown())
+end
+
+-- Debug mode only: every few seconds, logs which aura timing values are readable (not secret), and whether
+-- the player is in combat, to see if a self-driven pulse could work there.
+local function Describe(value)
+    if issecretvalue and issecretvalue(value) then
+        return "<secret>"
+    end
+    return tostring(value)
+end
+
+local function LogAuraTimings()
+    local C = C_UnitAuras
+    local combat = InCombatLockdown()
+    local okIDs, ids = pcall(C.GetUnitAuraInstanceIDs, "player", "HELPFUL")
+    if not okIDs or type(ids) ~= "table" then
+        addon.Utils:Log("Dot flash: timings", "combat", combat, "aura list unreadable", Describe(ids))
+        return
+    end
+    addon.Utils:Log("Dot flash: timings", "combat", combat, "auras", #ids)
+    for _, id in ipairs(ids) do
+        local okData, data = pcall(C.GetAuraDataByAuraInstanceID, "player", id)
+        if not okData or type(data) ~= "table" then
+            addon.Utils:Log("Dot flash: aura", "data unreadable", Describe(data))
+        else
+            local remaining = C.GetAuraDurationRemaining and select(2, pcall(C.GetAuraDurationRemaining, "player", id))
+            local percent = C.GetAuraDurationRemainingPercent
+                and select(2, pcall(C.GetAuraDurationRemainingPercent, "player", id))
+            addon.Utils:Log("Dot flash: aura", Describe(data.name), Describe(data.spellId),
+                "duration", Describe(data.duration), "expires", Describe(data.expirationTime),
+                "remaining", Describe(remaining), "percent", Describe(percent))
+        end
+    end
+end
+
+local timingTicker
+
 local function AddExpiryFlash(button)
-    local flash = button:CreateAnimationGroup()
-    flash:SetLooping("BOUNCE")
-    local fade = flash:CreateAnimation("Alpha")
-    fade:SetFromAlpha(1)
-    fade:SetToAlpha(0)
-    fade:SetDuration(0.5)
-    fade:SetSmoothing("IN_OUT")
-    button:AddPandemicActiveAnimation(flash)
+    local debug = ShouldLogDots() and flashLogged < 3
+    local steps = {}
+    local function Step(name, fn, ...)
+        local ok, result = pcall(fn, ...)
+        steps[#steps + 1] = name .. "=" .. (ok and "ok" or ("ERR " .. tostring(result)))
+        if not ok then
+            error(name .. ": " .. tostring(result), 0)
+        end
+        return result
+    end
+
+    local done, err = pcall(function()
+        local flash = Step("CreateAnimationGroup", button.CreateAnimationGroup, button)
+        flash:SetLooping("BOUNCE")
+        local fade = Step("CreateAnimation", flash.CreateAnimation, flash, "Alpha")
+        fade:SetFromAlpha(1)
+        fade:SetToAlpha(0)
+        fade:SetDuration(0.5)
+        fade:SetSmoothing("IN_OUT")
+        Step("AddPandemicActiveAnimation", button.AddPandemicActiveAnimation, button, flash)
+        if debug then
+            flash:SetScript("OnPlay", function() addon.Utils:Log("Dot flash: OnPlay") end)
+            flash:SetScript("OnStop", function() addon.Utils:Log("Dot flash: OnStop") end)
+        end
+    end)
+
+    if not timingTicker then
+        timingTicker = C_Timer.NewTicker(4, function()
+            if ShouldLogDots() then
+                pcall(LogAuraTimings)
+            end
+        end)
+    end
+    if debug then
+        flashLogged = flashLogged + 1
+        local version, build, _, interface = GetBuildInfo()
+        addon.Utils:Log("Dot flash: setup", done, tostring(err), table.concat(steps, ", "),
+            "client", version, build, interface, "project", WOW_PROJECT_ID,
+            "button", button:GetObjectType(), "methods",
+            type(button.AddPandemicActiveAnimation), type(button.AddPandemicRegion))
+    end
+    if not done then
+        error(err, 0)
+    end
 end
 
 local FLAT = "Interface\\Buttons\\WHITE8X8"
@@ -394,7 +495,11 @@ end
 local function StyleButton(button, size, isIcon, flashes, r, g, b)
     button:SetSize(size, size)
     if flashes then
-        pcall(AddExpiryFlash, button)
+        local ok, err = pcall(AddExpiryFlash, button)
+        if not ok and ShouldLogDots() then
+            local version, build, _, interface = GetBuildInfo()
+            addon.Utils:Log("Dot flash: setup FAILED", tostring(err), version, build, interface, WOW_PROJECT_ID)
+        end
     end
     if isIcon then
         local texture = AddLayer(button, "OVERLAY", 0, 1, 1, 1, 1)

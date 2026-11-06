@@ -204,6 +204,20 @@ function FF:SetupOptions()
         end,
     })
 
+    SettingsLib:CreateCheckbox(rootCategory, {
+        key = "ShowToolbar",
+        name = "Show Toolbar",
+        default = true,
+        get = function()
+            return FF:IsToolbarEnabled()
+        end,
+        set = function(value)
+            FF:SetToolbarEnabled(value)
+        end,
+        desc = "Show the icon toolbar with shortcuts to settings, the buff organizer and more. Move and size it in Edit Mode.",
+        prefix = SETTINGS_PREFIX,
+    })
+
     CreateFramesSettings(rootCategory, {
         prefix = SETTINGS_PREFIX,
     })

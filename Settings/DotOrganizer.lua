@@ -729,7 +729,7 @@ local function ClearActiveDrag()
 end
 
 function Organizer:CreateWindow()
-    local frame, toolbar = Panel:Create(UIParent, "Dot Buff Organizer", "Interface\\Icons\\Spell_Holy_Renew")
+    local frame, toolbar = Panel:Create(UIParent, "Dot Buff Organizer", addon.BUFF_ORGANIZER_ICON)
     frame:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
