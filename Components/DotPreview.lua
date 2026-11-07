@@ -5,7 +5,7 @@ local Blizzard = assert(addon.Blizzard, "FoxFrames: Blizzard missing (load order
 
 -- A mock raid frame that shows the dots with made-up buffs. It draws through the same FF:UpdateDots as the
 -- real frames, but hands it a container that stands in for Blizzard's AuraContainer: it implements only the
--- methods Dots.lua calls. Every configured buff counts as active, and the flash never plays.
+-- methods Dots.lua calls. Every configured buff counts as active; countdown and debug pulse are samples.
 local DotPreview = {}
 addon.DotPreview = DotPreview
 LibStub("AceEvent-3.0"):Embed(DotPreview)
@@ -57,6 +57,7 @@ function ButtonMethods:AddPandemicActiveAnimation() end
 
 local function CreateButton(container, group)
     local button = Mixin(CreateFrame("Frame", nil, container), ButtonMethods)
+    button._ffDotPreview = true
     button.spellID = group.spellID
     button:EnableMouse(true)
     button:SetPropagateMouseClicks(true)

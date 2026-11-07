@@ -20,6 +20,8 @@ globals = {
 read_globals = {
     "issecretvalue",
     "C_UnitAuras",
+    "C_CurveUtil",
+    "C_StringUtil",
     "C_Secrets",
     "C_SpellBook",
     "GetSpecialization",

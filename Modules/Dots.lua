@@ -3,6 +3,7 @@ local _, addon = ...
 local FF = assert(FoxFrames, "FoxFrames: global FoxFrames missing (load order issue)")
 local Blizzard = addon.Blizzard
 local DB = addon.DB
+local ClientFlavor = assert(addon.ClientFlavor, "FoxFrames: ClientFlavor missing (load order issue)")
 
 -- Dots: small markers on a party or raid frame while its unit has a chosen helpful buff. Buffs belong to one of
 -- three groups (primary, secondary, tertiary). Each group has its own placement, direction and spacing, and each
@@ -285,8 +286,31 @@ function FF:GetDotColor(name)
     return self:GetDefaultDotColor(name)
 end
 
+function FF:GetDotStyle(name)
+    local spec = GetSpecData()
+    local style = spec and type(spec.styles) == "table" and spec.styles[name]
+    return style == DB.DOT_STYLES.ICON and DB.DOT_STYLES.ICON or DB.DOT_STYLES.DOT
+end
+
+function FF:SetDotStyle(name, style)
+    assert(style == DB.DOT_STYLES.DOT or style == DB.DOT_STYLES.ICON, "invalid dot style")
+    local spec = GetSpecData(true)
+    if spec then
+        spec.styles = spec.styles or {}
+        spec.styles[name] = style == DB.DOT_STYLES.ICON and style or nil
+        self:RebuildDots()
+    end
+end
+
 -- Flashing is per buff and on by default; only buffs explicitly turned off are stored.
+function FF:IsDotFlashAvailable()
+    return not ClientFlavor.isForever
+end
+
 function FF:GetDotFlash(name)
+    if not self:IsDotFlashAvailable() then
+        return false
+    end
     local spec = GetSpecData()
     return not (spec and spec.noFlash and spec.noFlash[name])
 end
@@ -300,6 +324,50 @@ function FF:SetDotFlash(name, enabled)
     end
 end
 
+function FF:GetDotCountdownThreshold(name)
+    local spec = GetSpecData()
+    local value = spec and type(spec.countdownSeconds) == "table" and spec.countdownSeconds[name]
+    if type(value) == "number" and value >= 0 and value <= 60 and value == math.floor(value) then
+        return value
+    end
+    if spec and type(spec.countdowns) == "table" and spec.countdowns[name] == true then
+        local previous = type(spec.countdownThresholds) == "table" and spec.countdownThresholds[name]
+        if type(previous) == "number" and previous >= 1 and previous <= 60 and previous == math.floor(previous) then
+            return previous
+        end
+        return 5
+    end
+    return 0
+end
+
+function FF:SetDotCountdownThreshold(name, seconds)
+    assert(type(seconds) == "number" and seconds >= 0 and seconds <= 60 and seconds == math.floor(seconds),
+        "dot countdown threshold must be a whole number between 0 and 60 seconds")
+    local spec = GetSpecData(true)
+    if spec then
+        spec.countdownSeconds = spec.countdownSeconds or {}
+        spec.countdownSeconds[name] = seconds
+        self:RebuildDots()
+    end
+end
+
+local debugExpiryPulse = false
+
+function FF:GetDotDebugExpiryPulse()
+    return debugExpiryPulse and addon.Utils:IsDebugEnabled()
+end
+
+function FF:SetDotDebugExpiryPulse(enabled)
+    if enabled and not addon.Utils:IsDebugEnabled() then
+        return false
+    end
+    if debugExpiryPulse ~= enabled then
+        debugExpiryPulse = enabled
+        self:RebuildDots()
+    end
+    return true
+end
+
 function FF:SetDotColor(name, r, g, b)
     local spec = GetSpecData(true)
     if spec then
@@ -309,15 +377,19 @@ function FF:SetDotColor(name, r, g, b)
     end
 end
 
--- Clears the current specialization's buffs and colors, and restores every group's style, size and placement.
+-- Clears this specialization's buffs and colors, and resets shared dot display settings.
 function FF:ResetDots()
     local data = GetData()
     if data then
         if type(data.specs) == "table" then
             data.specs[GetSpecID()] = nil
         end
+        data.showCountdown = nil
         DB:ResetDotSettings()
         self:RebuildDots()
+        if addon.SettingsCommon then
+            addon.SettingsCommon:RefreshSettingsLayout()
+        end
     end
 end
 
@@ -367,121 +439,122 @@ local function ApplyPlacement(container, frame, group)
     end
 end
 
--- Blizzard plays pandemic animations only while the aura is in its final stretch (the last 30% of its duration),
--- so the remaining time is never read here and this works in combat.
-local flashLogged = 0
-
--- When the dot flash debug lines print (debug logging must also be on): always, only in combat, or never.
-local LOG_MODES = { always = true, combat = true, never = true }
-
-function FF:GetDotLogMode()
-    local globals = addon.GlobalsDB
-    local profile = globals and globals.GetDBProfile and globals:GetDBProfile()
-    local mode = profile and profile.dotLogMode
-    return LOG_MODES[mode] and mode or "combat"
-end
-
-function FF:SetDotLogMode(mode)
-    local globals = addon.GlobalsDB
-    local profile = globals and globals.GetDBProfile and globals:GetDBProfile()
-    if profile and LOG_MODES[mode] then
-        profile.dotLogMode = mode
-        return true
-    end
-    return false
-end
-
-local function ShouldLogDots()
-    if not addon.Utils:IsDebugEnabled() then
-        return false
-    end
-    local mode = FF:GetDotLogMode()
-    return mode == "always" or (mode == "combat" and InCombatLockdown())
-end
-
--- Debug mode only: every few seconds, logs which aura timing values are readable (not secret), and whether
--- the player is in combat, to see if a self-driven pulse could work there.
-local function Describe(value)
-    if issecretvalue and issecretvalue(value) then
-        return "<secret>"
-    end
-    return tostring(value)
-end
-
-local function LogAuraTimings()
-    local C = C_UnitAuras
-    local combat = InCombatLockdown()
-    local okIDs, ids = pcall(C.GetUnitAuraInstanceIDs, "player", "HELPFUL")
-    if not okIDs or type(ids) ~= "table" then
-        addon.Utils:Log("Dot flash: timings", "combat", combat, "aura list unreadable", Describe(ids))
-        return
-    end
-    addon.Utils:Log("Dot flash: timings", "combat", combat, "auras", #ids)
-    for _, id in ipairs(ids) do
-        local okData, data = pcall(C.GetAuraDataByAuraInstanceID, "player", id)
-        if not okData or type(data) ~= "table" then
-            addon.Utils:Log("Dot flash: aura", "data unreadable", Describe(data))
-        else
-            local remaining = C.GetAuraDurationRemaining and select(2, pcall(C.GetAuraDurationRemaining, "player", id))
-            local percent = C.GetAuraDurationRemainingPercent
-                and select(2, pcall(C.GetAuraDurationRemainingPercent, "player", id))
-            addon.Utils:Log("Dot flash: aura", Describe(data.name), Describe(data.spellId),
-                "duration", Describe(data.duration), "expires", Describe(data.expirationTime),
-                "remaining", Describe(remaining), "percent", Describe(percent))
-        end
-    end
-end
-
-local timingTicker
-
-local function AddExpiryFlash(button)
-    local debug = ShouldLogDots() and flashLogged < 3
-    local steps = {}
-    local function Step(name, fn, ...)
-        local ok, result = pcall(fn, ...)
-        steps[#steps + 1] = name .. "=" .. (ok and "ok" or ("ERR " .. tostring(result)))
-        if not ok then
-            error(name .. ": " .. tostring(result), 0)
-        end
-        return result
-    end
-
-    local done, err = pcall(function()
-        local flash = Step("CreateAnimationGroup", button.CreateAnimationGroup, button)
-        flash:SetLooping("BOUNCE")
-        local fade = Step("CreateAnimation", flash.CreateAnimation, flash, "Alpha")
-        fade:SetFromAlpha(1)
-        fade:SetToAlpha(0)
-        fade:SetDuration(0.5)
-        fade:SetSmoothing("IN_OUT")
-        Step("AddPandemicActiveAnimation", button.AddPandemicActiveAnimation, button, flash)
-        if debug then
-            flash:SetScript("OnPlay", function() addon.Utils:Log("Dot flash: OnPlay") end)
-            flash:SetScript("OnStop", function() addon.Utils:Log("Dot flash: OnStop") end)
-        end
-    end)
-
-    if not timingTicker then
-        timingTicker = C_Timer.NewTicker(4, function()
-            if ShouldLogDots() then
-                pcall(LogAuraTimings)
-            end
-        end)
-    end
-    if debug then
-        flashLogged = flashLogged + 1
-        local version, build, _, interface = GetBuildInfo()
-        addon.Utils:Log("Dot flash: setup", done, tostring(err), table.concat(steps, ", "),
-            "client", version, build, interface, "project", WOW_PROJECT_ID,
-            "button", button:GetObjectType(), "methods",
-            type(button.AddPandemicActiveAnimation), type(button.AddPandemicRegion))
-    end
-    if not done then
-        error(err, 0)
-    end
+-- Blizzard controls the pandemic window; the flash does not read or compare aura timing values.
+local function AddExpiryFlash(button, holder)
+    local flash = holder:CreateAnimationGroup()
+    flash:SetLooping("BOUNCE")
+    local fade = flash:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0)
+    fade:SetDuration(0.5)
+    fade:SetSmoothing("IN_OUT")
+    button:AddPandemicActiveAnimation(flash)
 end
 
 local FLAT = "Interface\\Buttons\\WHITE8X8"
+
+local countdownCurve
+local countdownFormatters = {}
+local countdownErrorLogged = false
+
+local function AddCountdown(button, size, threshold)
+    local textFrame = CreateFrame("Frame", nil, button)
+    textFrame:SetAllPoints(button)
+    textFrame:SetFrameLevel(button:GetFrameLevel() + 1)
+    local text = textFrame:CreateFontString(nil, "OVERLAY")
+    local fontSize = math.max(8, math.min(14, size * 0.8))
+    text:SetPoint("CENTER", textFrame, "CENTER")
+    text:SetSize(math.max(size, fontSize) * 2, math.max(size, fontSize) * 2)
+    text:SetFont(STANDARD_TEXT_FONT, fontSize, "OUTLINE")
+    text:SetJustifyH("CENTER")
+    text:SetJustifyV("MIDDLE")
+
+    if button._ffDotPreview then
+        text:SetText(tostring(math.min(2, threshold - 1)))
+        text:SetTextColor(1, 0.3, 0.2)
+        return
+    end
+
+    assert(type(button.SetDurationText) == "function", "duration text is not supported on this client")
+    assert(C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor
+        and Enum and Enum.LuaCurveType and Enum.LuaCurveType.Linear
+        and Enum.DurationTextBindingProperty and Enum.DurationTextBindingProperty.RemainingPercent,
+        "duration color curves are not supported on this client")
+    assert(C_StringUtil and C_StringUtil.CreateNumericRuleFormatter
+        and Enum.NumericRuleFormatRounding and Enum.NumericRuleFormatRounding.Down,
+        "duration formatters are not supported on this client")
+    if not countdownCurve then
+        local curve = C_CurveUtil.CreateColorCurve()
+        curve:SetType(Enum.LuaCurveType.Linear)
+        curve:AddPoint(0, CreateColor(1, 0.2, 0.2))
+        curve:AddPoint(50, CreateColor(1, 0.85, 0.2))
+        curve:AddPoint(100, CreateColor(1, 1, 1))
+        countdownCurve = curve
+    end
+    if not countdownFormatters[threshold] then
+        local formatter = C_StringUtil.CreateNumericRuleFormatter()
+        formatter:AddBreakpoint({
+            threshold = 0, step = 1, rounding = Enum.NumericRuleFormatRounding.Down, min = 0, format = "%d",
+        })
+        formatter:AddBreakpoint({
+            threshold = threshold, step = 1, rounding = Enum.NumericRuleFormatRounding.Down, format = "",
+        })
+        countdownFormatters[threshold] = formatter
+    end
+    button:SetDurationText(text, {
+        textFormatter = countdownFormatters[threshold],
+        textColor = { curve = countdownCurve, property = Enum.DurationTextBindingProperty.RemainingPercent },
+    })
+end
+
+local expiryFormatters = {}
+local expiryErrorLogged = false
+
+local function AddExpiryOverlay(button, size, isIcon)
+    local textFrame = CreateFrame("Frame", nil, button)
+    textFrame:SetAllPoints(button)
+    textFrame:SetFrameLevel(button:GetFrameLevel() + 1)
+    local text = textFrame:CreateFontString(nil, "OVERLAY")
+    text:SetPoint("CENTER")
+    text:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+    text:SetJustifyH("CENTER")
+
+    local texture = isIcon and FLAT or "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+    local pixels = math.floor(size + 0.5)
+    local tint = isIcon and "255:30:30" or "255:255:255"
+    local image = ("|T%s:%d:%d:0:0:1:1:0:1:0:1:%s|t"):format(texture, pixels, pixels, tint)
+    local pulse = textFrame:CreateAnimationGroup()
+    pulse:SetLooping("BOUNCE")
+    local fade = pulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0.8)
+    fade:SetToAlpha(0.2)
+    fade:SetDuration(0.5)
+    fade:SetSmoothing("IN_OUT")
+
+    if button._ffDotPreview then
+        text:SetText(image)
+        pulse:Play()
+        return
+    end
+
+    assert(type(button.SetDurationText) == "function", "duration text is not supported on this client")
+    assert(type(button.AddAuraShownAnimation) == "function", "aura animations are not supported on this client")
+    assert(C_StringUtil and C_StringUtil.CreateNumericRuleFormatter
+        and Enum and Enum.NumericRuleFormatRounding and Enum.NumericRuleFormatRounding.Down,
+        "duration formatters are not supported on this client")
+    local key = (isIcon and "icon:" or "dot:") .. pixels
+    if not expiryFormatters[key] then
+        local formatter = C_StringUtil.CreateNumericRuleFormatter()
+        local down = Enum.NumericRuleFormatRounding.Down
+        formatter:AddBreakpoint({ threshold = 0, step = 1, rounding = down, min = 1, format = image })
+        formatter:AddBreakpoint({ threshold = 5, step = 1, rounding = down, format = "" })
+        expiryFormatters[key] = formatter
+    end
+    button:AddAuraShownAnimation(pulse)
+    button:SetDurationText(text, {
+        textFormatter = expiryFormatters[key],
+    })
+end
 
 local function AddLayer(button, layer, grow, r, g, b, a)
     local texture = button:CreateTexture(nil, layer, nil, grow > 0 and 0 or 1)
@@ -492,26 +565,43 @@ local function AddLayer(button, layer, grow, r, g, b, a)
     return texture
 end
 
-local function StyleButton(button, size, isIcon, flashes, r, g, b)
+local function StyleButton(button, size, isIcon, flashes, r, g, b, threshold, showDebugPulse)
     button:SetSize(size, size)
+    local holder = CreateFrame("Frame", nil, button)
+    holder:SetAllPoints(button)
+    if isIcon then
+        local texture = AddLayer(holder, "OVERLAY", 0, 1, 1, 1, 1)
+        button:SetIcon(texture)
+    else
+        local indicator = addon.DotIndicator:Create(holder, size)
+        addon.DotIndicator:SetColor(indicator, r, g, b)
+        local icon = button:CreateTexture(nil, "ARTWORK")
+        icon:SetAllPoints()
+        icon:SetAlpha(0)
+        button:SetIcon(icon)
+    end
     if flashes then
-        local ok, err = pcall(AddExpiryFlash, button)
-        if not ok and ShouldLogDots() then
+        local ok, err = pcall(AddExpiryFlash, button, holder)
+        if not ok then
             local version, build, _, interface = GetBuildInfo()
-            addon.Utils:Log("Dot flash: setup FAILED", tostring(err), version, build, interface, WOW_PROJECT_ID)
+            addon.Utils:Log("ERROR: Dot flash setup failed", err, version, build, interface, WOW_PROJECT_ID)
         end
     end
-    if isIcon then
-        local texture = AddLayer(button, "OVERLAY", 0, 1, 1, 1, 1)
-        button:SetIcon(texture)
-        return
+    if showDebugPulse then
+        local ok, err = pcall(AddExpiryOverlay, button, size, isIcon)
+        if not ok and not expiryErrorLogged then
+            expiryErrorLogged = true
+            addon.Utils:Log("ERROR: Dot expiry overlay setup failed", err)
+            FF:Print("Dot expiry overlay could not be enabled on this client. Enable debug logging for details.")
+        end
+    elseif threshold > 0 then
+        local ok, err = pcall(AddCountdown, button, size, threshold)
+        if not ok and not countdownErrorLogged then
+            countdownErrorLogged = true
+            addon.Utils:Log("ERROR: Dot countdown setup failed", err)
+            FF:Print("Dot countdown could not be enabled on this client. Enable debug logging for details.")
+        end
     end
-    local indicator = addon.DotIndicator:Create(button, size)
-    addon.DotIndicator:SetColor(indicator, r, g, b)
-    local icon = button:CreateTexture(nil, "ARTWORK")
-    icon:SetAllPoints()
-    icon:SetAlpha(0)
-    button:SetIcon(icon)
 end
 
 -- A container factory is function(parent) returning an object with the AuraContainer methods used below.
@@ -525,7 +615,7 @@ local previewFactory
 
 local function CreateContainer(frame, unit, group, names, newContainer)
     local size = DB:GetDotSize(group)
-    local isIcon = DB:GetDotStyle(group) == DB.DOT_STYLES.ICON
+    local showDebugPulse = FF:GetDotDebugExpiryPulse()
 
     local ok, container = pcall(newContainer or previewFactory or CreateLiveContainer, frame)
     if not ok or not container then
@@ -539,12 +629,17 @@ local function CreateContainer(frame, unit, group, names, newContainer)
     for order, name in ipairs(names) do
         local spellID = FF:ResolveTrackedSpell(name)
         local r, g, b = FF:GetDotColor(name)
+        local isIcon = FF:GetDotStyle(name) == DB.DOT_STYLES.ICON
         local flashes = FF:GetDotFlash(name)
+        local threshold = FF:GetDotCountdownThreshold(name)
         local groupAdded = spellID and pcall(container.AddAuraGroup, container, "dot" .. order, "HELPFUL", {
             maxFrameCount = 1,
             candidateFilters = { includeSpellIDs = { [spellID] = true } },
             initializeFrame = function(button)
-                pcall(StyleButton, button, size, isIcon, flashes, r, g, b)
+                local styled, err = pcall(StyleButton, button, size, isIcon, flashes, r, g, b, threshold, showDebugPulse)
+                if not styled then
+                    addon.Utils:Log("ERROR: Dot styling failed", err)
+                end
             end,
             layout = {
                 elementSpacing = spacing,

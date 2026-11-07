@@ -15,6 +15,7 @@ embeds.xml
 Libs\LibStub\LibStub.lua
 
 # Core
+Modules\ClientFlavor.lua
 Modules\Constants.lua
 Modules\Utils.lua
 Modules\UtilsLog.lua

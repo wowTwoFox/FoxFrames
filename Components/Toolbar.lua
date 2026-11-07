@@ -13,20 +13,6 @@ local ICON_SIZE = 36
 local ICON_GAP = 6
 local DEFAULT_POSITION = { point = "TOP", x = 0, y = -80 }
 
-local LOG_MODE_ORDER = { "always", "combat", "never" }
-local LOG_MODE_TEXT = { always = "On", combat = "Com", never = "Off" }
-
-local function CycleLogMode()
-    local current = FF:GetDotLogMode()
-    for index, mode in ipairs(LOG_MODE_ORDER) do
-        if mode == current then
-            FF:SetDotLogMode(LOG_MODE_ORDER[index % #LOG_MODE_ORDER + 1])
-            break
-        end
-    end
-    FF:UpdateToolbar()
-end
-
 local ACTIONS = {
     settings = {
         name = "Settings",
@@ -133,18 +119,10 @@ local ACTIONS = {
         onClick = function() FF:RebuildDots() end,
         debugOnly = true,
     },
-    dotLogs = {
-        name = "Dot Logs",
-        description = "Cycle when dot debug lines print: always, in combat only, or never.",
-        icon = "Interface\\Icons\\INV_Misc_Note_02",
-        text = function() return LOG_MODE_TEXT[FF:GetDotLogMode()] or "" end,
-        onClick = CycleLogMode,
-        debugOnly = true,
-    },
 }
 
 local DEFAULT_ORDER = {
-    "settings", "dots", "cooldowns", "clickCasting", "macros", "editMode", "reload", "rebuildDots", "dotLogs",
+    "settings", "dots", "cooldowns", "clickCasting", "macros", "editMode", "reload", "rebuildDots",
 }
 
 local DEFAULT_SETTINGS = { direction = "RIGHT", scale = 100, spacing = 2 }

@@ -12,8 +12,8 @@ FoxFrames customizes Blizzard's party and raid frames in World of Warcraft Retai
 - Settings profiles that switch automatically with your Edit Mode layout.
 
 FoxFrames follows your Edit Mode settings for icon sizes and aura layout.
-Buff and debuff timers are not supported on Retail: Blizzard draws party and raid
-auras through private auras and always hides their countdown text.
+Blizzard's built-in party and raid aura countdown text remains hidden; the optional
+dot countdown below uses a separate aura container.
 
 ## Settings
 
@@ -34,9 +34,19 @@ Dots show markers on party or raid frames while a player has selected helpful bu
 Use `/ff dots` (or the button in the settings) to open the buff organizer, which matches
 the Cooldown Manager's settings window, and drag buffs into the Primary, Secondary, and
 Tertiary groups. Drop a buff on a group's header to add it to the end, or between icons
-to place it exactly. Select a buff to edit its color and flash behavior, or use a group's
-cog to configure its placement, direction, spacing, style, and size. Buff lists and
+to place it exactly. Select a buff to edit its dot or spell icon style, dot color and, on Retail,
+flash behavior, or use a group's cog to configure placement, direction, spacing and size. Buff lists and
 per-buff settings are saved per specialization, and the window remembers where you move it.
+Buffs default to colored dots; previous group-wide style settings are no longer used.
+On Retail, flashing uses Blizzard's pandemic refresh window where the aura supports it;
+it does not use a separately configured time or percentage. The per-buff pandemic flash
+is hidden and disabled on Forever. Saved flash preferences are preserved.
+Select a buff in the organizer and set **Countdown threshold** to 1–60 seconds to display a
+colored countdown below that remaining time; 0 means never (the default). It rounds down to 0
+during the final second. Thresholds are saved per buff and specialization.
+The former global countdown setting no longer controls them.
+It uses Blizzard's duration binding, not the pandemic window; the organizer preview shows
+a sample. The Retail per-buff pandemic flash remains separate.
 
 Available buffs are discovered as you play, and only buffs that Blizzard's raid frames
 show can be tracked. Use `/ff spells clear` to reset the discovered list.
@@ -48,6 +58,7 @@ show can be tracked. Use `/ff spells clear` to reset the discovered list.
 | `/ff` | Open the settings |
 | `/ff status` | Print client version, compatibility, group and frame diagnostics |
 | `/ff debug [on\|off]` | Toggle debug logging in chat (saved across reloads) |
+| `/ff debug dots pulse on\|off` | Test the experimental expiry pulse (debug logging must also be on) |
 | `/ff list [setting]` | List settings and their values; changed ones are marked. Example: `/ff list raidFrame.playerName` |
 | `/ff get <setting>` | Show one setting |
 | `/ff set <setting> <value>` | Change a setting. Example: `/ff set raidFrame.playerName.placementScale 70` |
@@ -63,6 +74,10 @@ Setting paths are the ones shown by `/ff list` (without the leading `profile.`).
 Booleans take `on` or `off`. Colors are set one channel at a time, for example
 `/ff set partyFrame.playerName.text.color.r 0.5`.
 Discovered available spells are saved per character and specialization, independently of shared profile settings.
+
+The debug expiry pulse uses the earlier white circular overlay on colored dots and a red
+overlay on icons. It replaces the countdown while enabled because each aura button has
+one duration-text binding. It is session-only and turns off when debug logging is disabled.
 
 ### Buffs
 
@@ -116,6 +131,10 @@ luacheck .
 ```
 
 The `.luacheckrc` lists the WoW globals the addon uses and skips `Libs/`.
+
+Run `lua tests/dot_secret_diagnostics.lua` to test dot animations, countdowns and debug pulse
+configuration with mocked APIs. Run `lua tests/dot_client_settings.lua` to check client-specific
+organizer visibility. In-game testing is still needed for Blizzard's actual APIs.
 
 Shared UI pieces live in `Components/` and are registered on the addon table, so any window can
 reuse them: `FormRows` (headers, label/control rows, sliders, dropdowns, color swatch, checkbox),

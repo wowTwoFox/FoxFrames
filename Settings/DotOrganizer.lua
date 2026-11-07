@@ -17,7 +17,8 @@ local WINDOW_HEIGHT = 609
 local DEFAULT_WINDOW_X = 16
 local DEFAULT_WINDOW_Y = -116
 local DETAIL_WIDTH = 360
-local DETAIL_SPELL_HEIGHT = 170
+local DETAIL_SPELL_HEIGHT = 238
+local DETAIL_SPELL_HEIGHT_NO_FLASH = 204
 local DETAIL_GROUP_HEIGHT = 500
 local DETAIL_GAP = 18
 local PREVIEW_TOP_OFFSET = 4
@@ -172,10 +173,11 @@ local GROUP_SETTING_CHOICES = {
         values = { "AUTO", "RIGHT", "LEFT", "DOWN", "UP" },
         labels = { AUTO = "Auto", RIGHT = "Right", LEFT = "Left", DOWN = "Down", UP = "Up" },
     },
-    style = {
-        values = { "DOT", "ICON" },
-        labels = { DOT = "Colored Dot", ICON = "Spell Icon" },
-    },
+}
+
+local DOT_STYLE_CHOICES = {
+    values = { "DOT", "ICON" },
+    labels = { DOT = "Colored Dot", ICON = "Spell Icon" },
 }
 
 local SETTING_DESCRIPTIONS = {
@@ -186,7 +188,6 @@ local SETTING_DESCRIPTIONS = {
     alignOffset = "Shifts the dots along the edge from their alignment point, in pixels.",
     direction = "The way additional dots grow from the first. Auto grows horizontally, away from the anchored side.",
     spacing = "The gap between dots, in pixels.",
-    style = "Draw each buff as a colored dot or as its spell icon.",
     size = "The width and height of each dot, in pixels.",
 }
 
@@ -534,9 +535,22 @@ function Organizer:CreateDetails()
         end
     end)
 
-    local _, colorColumn, flashColumn
-    detail.ColorRow, _, colorColumn = FormRows:CreateRow(detail.Inset, "Color", 36, 8, 150,
-        "The color of this buff's dot. Unavailable when the group uses the Spell Icon style.")
+    local _, styleColumn, colorColumn, thresholdColumn, flashColumn
+    detail.StyleRow, _, styleColumn = FormRows:CreateRow(detail.Inset, "Style", 36, 8, 150,
+        "Show this buff as a colored dot or its spell icon.")
+    detail.SetStyle = FormRows:CreateSingleSelectDropdown(styleColumn, DOT_STYLE_CHOICES, function(value)
+        local entry = self:GetSelectedEntry()
+        return entry and FF:GetDotStyle(entry.name) == value
+    end, function(value)
+        local entry = self:GetSelectedEntry()
+        if entry and FF:GetDotStyle(entry.name) ~= value then
+            FF:SetDotStyle(entry.name, value)
+            self:Refresh()
+        end
+    end)
+
+    detail.ColorRow, _, colorColumn = FormRows:CreateRow(detail.Inset, "Color", 70, 8, 150,
+        "The color of this buff's dot. Unavailable when this buff uses the Spell Icon style.")
     detail.SetColor = FormRows:CreateColorSwatch(colorColumn, function()
         local entry = self:GetSelectedEntry()
         if entry then
@@ -546,8 +560,18 @@ function Organizer:CreateDetails()
         end
     end)
 
-    detail.FlashRow, _, flashColumn = FormRows:CreateRow(detail.Inset, "Flash when expiring", 70, 8, 150,
-        "Make the dot flash during the last stretch of the buff's duration so you can refresh it in time.")
+    detail.ThresholdRow, _, thresholdColumn = FormRows:CreateRow(detail.Inset, "Countdown threshold", 104, 8, 150,
+        "Show the countdown below this many seconds remaining. Set to 0 to never show it.")
+    detail.SetThreshold = FormRows:CreateSlider(thresholdColumn, { min = 0, max = 60, step = 1, suffix = "s" },
+        function(value)
+            local entry = self:GetSelectedEntry()
+            if entry and value ~= FF:GetDotCountdownThreshold(entry.name) then
+                FF:SetDotCountdownThreshold(entry.name, value)
+            end
+        end)
+
+    detail.FlashRow, _, flashColumn = FormRows:CreateRow(detail.Inset, "Flash when expiring", 138, 8, 150,
+        "Flash when Blizzard marks the buff as being in its pandemic refresh window, if supported for that aura.")
     detail.SetFlash = FormRows:CreateCheckbox(flashColumn, function(checked)
         local entry = self:GetSelectedEntry()
         if entry then
@@ -581,7 +605,6 @@ function Organizer:CreateDetails()
             title = "Appearance",
             y = 310,
             rows = {
-                { "Style", "style" },
                 { "Size", "size" },
             },
         },
@@ -671,7 +694,9 @@ function Organizer:Refresh()
         detail.Subtitle:Show()
         detail.ResetGroupSettings:Show()
         detail.SpellSettingsHeader:Hide()
+        detail.StyleRow:Hide()
         detail.ColorRow:Hide()
+        detail.ThresholdRow:Hide()
         detail.FlashRow:Hide()
         for _, header in ipairs(detail.GroupSectionHeaders) do
             header:Show()
@@ -681,7 +706,7 @@ function Organizer:Refresh()
             row.Update()
         end
     elseif selected then
-        detail:SetSize(DETAIL_WIDTH, DETAIL_SPELL_HEIGHT)
+        detail:SetSize(DETAIL_WIDTH, FF:IsDotFlashAvailable() and DETAIL_SPELL_HEIGHT or DETAIL_SPELL_HEIGHT_NO_FLASH)
         self:UpdateDetailsPosition()
         local spellID = selected.id or FF:ResolveTrackedSpell(selected.name)
         local spellIcon = (spellID and C_Spell.GetSpellTexture(spellID)) or 134400
@@ -691,16 +716,21 @@ function Organizer:Refresh()
         detail.Subtitle:Show()
         detail.ResetGroupSettings:Hide()
         detail.SpellSettingsHeader:Show()
+        detail.StyleRow:Show()
         detail.ColorRow:Show()
-        detail.FlashRow:Show()
+        detail.ThresholdRow:Show()
+        detail.FlashRow:SetShown(FF:IsDotFlashAvailable())
         for _, header in ipairs(detail.GroupSectionHeaders) do
             header:Hide()
         end
         detail.SetColor(FF:GetDotColor(selected.name))
-        detail.SetFlash(FF:GetDotFlash(selected.name))
-        -- Spell icon style has no dot to color.
-        local isDot = addon.DB:GetDotStyle(selected.group) ~= addon.DB.DOT_STYLES.ICON
-        SetControlsEnabled(detail.ColorRow, isDot)
+        local style = FF:GetDotStyle(selected.name)
+        detail.SetStyle(style)
+        detail.SetThreshold(FF:GetDotCountdownThreshold(selected.name))
+        if FF:IsDotFlashAvailable() then
+            detail.SetFlash(FF:GetDotFlash(selected.name))
+        end
+        SetControlsEnabled(detail.ColorRow, style ~= addon.DB.DOT_STYLES.ICON)
         for _, row in ipairs(detail.GroupControls) do
             row:Hide()
         end
@@ -708,7 +738,9 @@ function Organizer:Refresh()
         detail.ResetGroupSettings:Hide()
         detail.Subtitle:Hide()
         detail.SpellSettingsHeader:Hide()
+        detail.StyleRow:Hide()
         detail.ColorRow:Hide()
+        detail.ThresholdRow:Hide()
         detail.FlashRow:Hide()
         for _, header in ipairs(detail.GroupSectionHeaders) do
             header:Hide()

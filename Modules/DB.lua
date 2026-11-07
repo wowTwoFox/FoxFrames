@@ -125,7 +125,6 @@ local function DotGroupDefaults(position, align)
         },
         direction = dotDirections.AUTO,
         spacing = 1,
-        style = dotStyles.DOT,
         size = 10,
     }
 end
@@ -439,10 +438,6 @@ function Object:GetDotSpacing(group)
     return self.storage:GetIntegerAtPath("profile.dots." .. group .. ".spacing", 0, 10) or 1
 end
 
-function Object:GetDotStyle(group)
-    return self.storage:GetOptionAtPath("profile.dots." .. group .. ".style", dotStyles) or dotStyles.DOT
-end
-
 function Object:GetDotSize(group)
     return self.storage:GetIntegerAtPath("profile.dots." .. group .. ".size", 4, 24) or 10
 end
@@ -457,7 +452,6 @@ function Object:ResetDotGroupSettings(group)
     end
     self.storage:SetValue("profile.dots." .. group .. ".direction", settings.direction)
     self.storage:SetValue("profile.dots." .. group .. ".spacing", settings.spacing)
-    self.storage:SetValue("profile.dots." .. group .. ".style", settings.style)
     self.storage:SetValue("profile.dots." .. group .. ".size", settings.size)
     return true
 end
