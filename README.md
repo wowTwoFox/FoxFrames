@@ -28,6 +28,15 @@ Player Status groups with three sections:
 
 Raid adds "Same as Party" to each dropdown, which is the default.
 
+## Toolbar
+
+Open the Toolbar Organizer from FoxFrames settings to drag actions between **Toolbar**
+and **Available**, or reorder toolbar actions. The Toolbar Organizer action can also
+be added to the toolbar for quick access. Reset restores the default actions. The
+arrangement is shared across characters and Edit Mode layouts; toolbar position remains
+layout-specific. Debug actions are shown only when debug logging is enabled, without
+losing their saved placement when it is disabled.
+
 ## Dots
 
 Dots show markers on party or raid frames while a player has selected helpful buffs.
@@ -135,7 +144,8 @@ The `.luacheckrc` lists the WoW globals the addon uses and skips `Libs/`.
 Run `lua tests/dot_secret_diagnostics.lua` to test dot animations, countdowns and debug pulse
 configuration with mocked APIs. Run `lua tests/dot_client_settings.lua` to check client-specific
 organizer visibility and `lua tests/dot_organizer_layout.lua` to check multi-row spacing and
-drag positioning. In-game testing is still needed for Blizzard's actual APIs.
+drag positioning. Run `lua tests/toolbar_organizer.lua` for toolbar ordering and organizer drag
+behavior. In-game testing is still needed for Blizzard's actual APIs.
 
 Shared UI pieces live in `Components/` and are registered on the addon table, so any window can
 reuse them: `FormRows` (headers, label/control rows, sliders, dropdowns, color swatch, checkbox),

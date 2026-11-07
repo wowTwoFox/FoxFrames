@@ -1,16 +1,13 @@
 local _, addon = ...
 
--- The user-facing icon toolbar, moved with Edit Mode. Its position is saved per Edit Mode layout. Which
--- actions it shows, and in what order, comes from DEFAULT_ORDER for now; the list is kept separate from the
--- action definitions so it can later be made configurable. An action's text is drawn over its icon to show
--- state, and debugOnly actions only show while debug logging is on.
+-- The user-facing icon toolbar, moved with Edit Mode. Its position is saved per Edit Mode layout,
+-- while selected actions and their order are shared. Debug-only actions require debug logging.
 local FF = assert(FoxFrames, "FoxFrames: global FoxFrames missing (load order issue)")
 local Utils = assert(addon.Utils, "FoxFrames: Utils missing (load order issue)")
 
 addon.BUFF_ORGANIZER_ICON = "Interface\\Icons\\Spell_Holy_Renew"
 
 local ICON_SIZE = 36
-local ICON_GAP = 6
 local DEFAULT_POSITION = { point = "TOP", x = 0, y = -80 }
 
 local ACTIONS = {
@@ -119,10 +116,29 @@ local ACTIONS = {
         onClick = function() FF:RebuildDots() end,
         debugOnly = true,
     },
+    toolbarOrganizer = {
+        name = "Toolbar Organizer",
+        description = "Open or close the toolbar organizer.",
+        icon = "Interface\\Icons\\INV_Misc_Gear_01",
+        onClick = function()
+            local organizer = addon.ToolbarOrganizer
+            if not organizer then
+                FF:Print("The toolbar organizer has not loaded. Check the addon files and reload the UI.")
+            elseif organizer.Frame and organizer.Frame:IsShown() then
+                organizer.Frame:Hide()
+            else
+                organizer:Open()
+            end
+        end,
+    },
 }
 
 local DEFAULT_ORDER = {
     "settings", "dots", "cooldowns", "clickCasting", "macros", "editMode", "reload", "rebuildDots",
+}
+local ACTION_ORDER = {
+    "settings", "dots", "cooldowns", "clickCasting", "macros", "editMode", "reload", "rebuildDots",
+    "toolbarOrganizer",
 }
 
 local DEFAULT_SETTINGS = { direction = "RIGHT", scale = 100, spacing = 2 }
@@ -143,6 +159,83 @@ local function GetStore()
     end
     store.userToolbar = store.userToolbar or {}
     return store.userToolbar
+end
+
+function FF:GetToolbarActions()
+    return ACTIONS, ACTION_ORDER
+end
+
+function FF:GetToolbarOrder()
+    local store = GetStore()
+    local saved = store and store.actions
+    local source = type(saved) == "table" and saved or DEFAULT_ORDER
+    local order, seen = {}, {}
+    for _, id in ipairs(source) do
+        if type(id) == "string" and not seen[id] then
+            order[#order + 1] = id
+            seen[id] = true
+        end
+    end
+    return order
+end
+
+function FF:MoveToolbarAction(id, destination, before)
+    local action = ACTIONS[id]
+    if not action or (action.debugOnly and not Utils:IsDebugEnabled())
+        or (destination ~= "toolbar" and destination ~= "available") then
+        self:Print("Could not move toolbar action: invalid action or destination.")
+        return false
+    end
+    local order = self:GetToolbarOrder()
+    local oldIndex
+    for index, existing in ipairs(order) do
+        if existing == id then oldIndex = index; break end
+    end
+    if before ~= nil then
+        local target = ACTIONS[before]
+        if destination ~= "toolbar" or before == id or not target
+            or (target.debugOnly and not Utils:IsDebugEnabled()) then
+            self:Print("Could not move toolbar action: invalid insertion target.")
+            return false
+        end
+        local found = false
+        for _, existing in ipairs(order) do
+            if existing == before then found = true; break end
+        end
+        if not found then
+            self:Print("Could not move toolbar action: insertion target is not on the toolbar.")
+            return false
+        end
+    end
+    local store = GetStore()
+    if not store then
+        self:Print("Could not save toolbar actions: global settings are unavailable.")
+        return false
+    end
+    if oldIndex then table.remove(order, oldIndex) end
+    if destination == "toolbar" then
+        local index = #order + 1
+        if before then
+            for i, existing in ipairs(order) do
+                if existing == before then index = i; break end
+            end
+        end
+        table.insert(order, index, id)
+    end
+    store.actions = order
+    self:UpdateUserToolbarLayout()
+    return true
+end
+
+function FF:ResetToolbarActions()
+    local store = GetStore()
+    if not store then
+        self:Print("Could not reset toolbar actions: global settings are unavailable.")
+        return false
+    end
+    store.actions = nil
+    self:UpdateUserToolbarLayout()
+    return true
 end
 
 function FF:IsToolbarEnabled()
@@ -211,7 +304,7 @@ local function PinToFirstIcon(centerX, centerY, layoutName)
     local direction = GetSetting("direction")
     local corner = START_CORNERS[direction] or START_CORNERS.RIGHT
     local half = ICON_SIZE * GetSetting("scale") / 200
-    local first = toolbar.buttons[1]
+    local first = toolbar.firstVisible
     local screenScale = first:GetEffectiveScale()
     local cornerX = (corner:find("LEFT") and centerX - half or centerX + half) * screenScale
     local cornerY = (corner:find("TOP") and centerY + half or centerY - half) * screenScale
@@ -274,7 +367,7 @@ local function SavePosition(_, layoutName, point, x, y)
     end
     anchorRetries = 0
     ApplyPosition(layoutName)
-    local first = toolbar.buttons and toolbar.buttons[1]
+    local first = toolbar.firstVisible
     local centerX, centerY
     if first then
         centerX, centerY = first:GetCenter()
@@ -315,6 +408,9 @@ end
 
 -- Places the visible buttons in a row or column, updates their state text and sizes the toolbar around them.
 function FF:UpdateUserToolbarLayout()
+    if addon.ToolbarOrganizer then
+        addon.ToolbarOrganizer:RefreshIfOpen()
+    end
     if not toolbar then
         return
     end
@@ -322,7 +418,7 @@ function FF:UpdateUserToolbarLayout()
     local spacing = GetSetting("spacing")
     local size = ICON_SIZE * GetSetting("scale") / 100
     local vertical = direction == "UP" or direction == "DOWN"
-    local first = toolbar.buttons[1]
+    local first = toolbar.firstVisible
     local centerX, centerY
     if first and first:IsShown() then
         centerX, centerY = first:GetCenter()
@@ -337,13 +433,15 @@ function FF:UpdateUserToolbarLayout()
     local debug = Utils:IsDebugEnabled()
     local count = 0
     local previous
-    for _, button in ipairs(toolbar.buttons) do
-        local action = button.action
-        if action.debugOnly and not debug then
-            button:Hide()
-        else
+    for _, button in pairs(toolbar.buttons) do
+        button:Hide()
+    end
+    local firstVisible
+    for _, id in ipairs(self:GetToolbarOrder()) do
+        local button = toolbar.buttons[id]
+        if button and (not button.action.debugOnly or debug) then
             addon.IconTile:SetSize(button, size)
-            local text = action.text
+            local text = button.action.text
             button.Text:SetText(type(text) == "function" and text() or "")
             button:ClearAllPoints()
             if previous then
@@ -352,13 +450,15 @@ function FF:UpdateUserToolbarLayout()
                 button:SetPoint(START_CORNERS[direction] or "TOPLEFT", toolbar, START_CORNERS[direction] or "TOPLEFT", 0, 0)
             end
             button:Show()
+            firstVisible = firstVisible or button
             previous = button
             count = count + 1
         end
     end
+    toolbar.firstVisible = firstVisible
     local length = count * size + math.max(count - 1, 0) * spacing
-    toolbar:SetSize(vertical and size or length, vertical and length or size)
-    if centerX and centerY then
+    toolbar:SetSize(vertical and size or math.max(1, length), vertical and math.max(1, length) or size)
+    if centerX and centerY and firstVisible then
         PinToFirstIcon(centerX, centerY, GetActiveLayoutName())
     end
 end
@@ -380,10 +480,10 @@ local function CreateToolbar()
     toolbar:SetClampedToScreen(true)
 
     toolbar.buttons = {}
-    for _, id in ipairs(DEFAULT_ORDER) do
+    for _, id in ipairs(ACTION_ORDER) do
         local action = ACTIONS[id]
         if action then
-            toolbar.buttons[#toolbar.buttons + 1] = CreateButton(toolbar, action)
+            toolbar.buttons[id] = CreateButton(toolbar, action)
         end
     end
     FF:UpdateUserToolbarLayout()

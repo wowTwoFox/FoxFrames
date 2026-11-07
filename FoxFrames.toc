@@ -50,5 +50,6 @@ Settings\ProfileSettings.lua
 Settings\FrameSettings.lua
 Settings\BuffSettings.lua
 Settings\DotOrganizer.lua
+Settings\ToolbarOrganizer.lua
 Settings\Settings.lua
 Core.lua

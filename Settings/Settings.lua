@@ -204,6 +204,22 @@ function FF:SetupOptions()
         end,
     })
 
+    SettingsLib:CreateButton(rootCategory, {
+        text = "Open Toolbar Organizer",
+        label = "Manage toolbar actions",
+        desc = "Choose and reorder the actions shown on the toolbar.",
+        click = function()
+            if addon.ToolbarOrganizer then
+                addon.ToolbarOrganizer:Open()
+                if SettingsPanel and SettingsPanel:IsShown() then
+                    HideUIPanel(SettingsPanel)
+                end
+            else
+                FF:Print("The toolbar organizer has not loaded. Check the addon files and reload the UI.")
+            end
+        end,
+    })
+
     SettingsLib:CreateCheckbox(rootCategory, {
         key = "ShowToolbar",
         name = "Show Toolbar",
