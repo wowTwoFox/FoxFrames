@@ -60,6 +60,8 @@ local organizer = addon.DotOrganizer
 organizer.sections = {}
 organizer.Child = widget()
 organizer.Scroll = widget()
+local noteWidth
+organizer.Note = { SetWidth = function(_, width) noteWidth = width end, GetStringHeight = function() return 12 end }
 organizer.UpdateDetailsPosition = function() end
 organizer.GetSelectedEntry = function() return selected end
 local flashUpdates = 0
@@ -106,6 +108,16 @@ organizer:Refresh()
 assert(not detail.FlashRow.shown, "no selection must not show the flash option")
 assert(not detail.ThresholdRow.shown)
 assert(not detail.StyleRow.shown)
+
+local offsets = {}
+organizer.sections = { { groupKey = "primary" }, { groupKey = "available" } }
+organizer.LayoutSection = function(_, section, topOffset)
+    offsets[section.groupKey] = topOffset
+    return 40
+end
+organizer:Refresh()
+assert(noteWidth == 160 and offsets.primary == 24 and offsets.available == 64,
+    "note must occupy the top of the scroll content before all sections")
 
 local callbacks = {}
 addon.Panel.Create = function()

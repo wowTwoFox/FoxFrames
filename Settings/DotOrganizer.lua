@@ -26,7 +26,11 @@ local ICON_SIZE = BuffTile.SIZE
 local ICON_GAP = 8
 local DOT_SIZE = BuffTile.DOT_SIZE
 local DOT_GAP = BuffTile.DOT_GAP
-local AVAILABLE_NOTE_GAP = 6
+local COLUMN_STEP = ICON_SIZE + ICON_GAP
+local ROW_STEP = ICON_SIZE + DOT_GAP + DOT_SIZE + ICON_GAP
+local NOTE_INSET = 20
+local NOTE_TOP = 6
+local NOTE_GAP = 6
 local activeDrag
 
 local function StyleSpellDot(tile, name)
@@ -88,15 +92,13 @@ local function GetDropIndex(section, cursorX, cursorY, count)
         return count + 1
     end
 
-    local step = ICON_SIZE + ICON_GAP
-    local columns = math.max(1, math.floor((content:GetWidth() + ICON_GAP) / step))
+    local columns = math.max(1, math.floor((content:GetWidth() + ICON_GAP) / COLUMN_STEP))
     local relativeX = math.max(0, cursorX - left)
-    local noteOffset = section.NoteOffset or 0
-    local relativeY = math.max(0, top - cursorY - noteOffset)
-    local row = math.floor(relativeY / step)
-    local column = math.floor(relativeX / step)
+    local relativeY = math.max(0, top - cursorY)
+    local row = math.floor(relativeY / ROW_STEP)
+    local column = math.floor(relativeX / COLUMN_STEP)
     local index = row * columns + column + 1
-    if relativeX % step >= ICON_SIZE / 2 then
+    if relativeX % COLUMN_STEP >= ICON_SIZE / 2 then
         index = index + 1
     end
     return math.max(1, math.min(index, count + 1))
@@ -130,13 +132,13 @@ function Organizer:UpdateDropMarker()
         if target and target.groupKey ~= "available" and target.expanded then
             local count = #FF:GetDotList(target.groupKey)
             local index = GetDropIndex(target, cursorX, cursorY, count)
-            local step = ICON_SIZE + ICON_GAP
-            local columns = math.max(1, math.floor((target.Content:GetWidth() + ICON_GAP) / step))
+            local columns = math.max(1, math.floor((target.Content:GetWidth() + ICON_GAP) / COLUMN_STEP))
             local column = (index - 1) % columns
             local row = math.floor((index - 1) / columns)
             marker:ClearAllPoints()
             marker:SetPoint("CENTER", target.Content, "TOPLEFT",
-                column * step - ICON_GAP / 2, -row * step - ICON_SIZE / 2)
+                column * COLUMN_STEP - ICON_GAP / 2,
+                -row * ROW_STEP - ICON_SIZE / 2)
             marker:Show()
             return
         end
@@ -432,32 +434,18 @@ function Organizer:CreateSection(title, groupKey)
             GameTooltip:Hide()
         end)
     end
-    if groupKey == "available" then
-        section.Note = section.Content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        section.Note:SetPoint("TOPLEFT", section.Content, "TOPLEFT", 0, 0)
-        section.Note:SetJustifyH("LEFT")
-        section.Note:SetText("Drag a buff into a group to track it. Buffs appear here once they've been seen in game, and only buffs Blizzard's raid frames show can be tracked.")
-    end
     self.sections[#self.sections + 1] = section
     return section
 end
 
 function Organizer:LayoutSection(section, topOffset, width, items)
     local columns = math.max(1, math.floor(
-        (CollapsibleSection.GetContentWidth(width) + ICON_GAP) / (ICON_SIZE + ICON_GAP)))
+        (CollapsibleSection.GetContentWidth(width) + ICON_GAP) / COLUMN_STEP))
     local rows = math.ceil(#items / columns)
-    local noteOffset = 0
-    if section.Note then
-        section.Note:SetWidth(CollapsibleSection.GetContentWidth(width))
-        noteOffset = math.ceil(section.Note:GetStringHeight()) + AVAILABLE_NOTE_GAP
-    end
-    section.NoteOffset = noteOffset
     local contentHeight = 0
     if section.expanded then
-        contentHeight = noteOffset
         if rows > 0 then
-            contentHeight = contentHeight + rows * ICON_SIZE
-                + (rows - 1) * ICON_GAP + DOT_SIZE + DOT_GAP
+            contentHeight = contentHeight + ICON_SIZE + DOT_SIZE + DOT_GAP + (rows - 1) * ROW_STEP
         end
     end
     local height = section:Layout(self.Child, topOffset, width, contentHeight)
@@ -481,8 +469,8 @@ function Organizer:LayoutSection(section, topOffset, width, items)
             local row = math.floor((index - 1) / columns)
             button:ClearAllPoints()
             button:SetPoint("TOPLEFT", section.Content, "TOPLEFT",
-                column * (ICON_SIZE + ICON_GAP),
-                -noteOffset - row * (ICON_SIZE + ICON_GAP))
+                column * COLUMN_STEP,
+                -row * ROW_STEP)
             button.spell = spell
             button.Icon:SetTexture(C_Spell.GetSpellTexture(spell.id) or 134400)
             button.Icon:SetDesaturated(activeDrag ~= nil and spell.name == activeDrag.name)
@@ -673,7 +661,8 @@ function Organizer:Refresh()
     sectionItems.available = available
 
     local width = self.Child:GetWidth()
-    local topOffset = 0
+    self.Note:SetWidth(math.max(1, width - NOTE_INSET * 2))
+    local topOffset = NOTE_TOP + math.ceil(self.Note:GetStringHeight()) + NOTE_GAP
     for _, section in ipairs(self.sections) do
         local height = self:LayoutSection(section, topOffset, width, sectionItems[section.groupKey])
         topOffset = topOffset + height
@@ -802,6 +791,11 @@ function Organizer:CreateWindow()
     self.Child = CreateFrame("Frame", nil, self.Scroll)
     self.Child:SetSize(math.max(1, self.Scroll:GetWidth()), math.max(1, self.Scroll:GetHeight()))
     self.Scroll:SetScrollChild(self.Child)
+
+    self.Note = self.Child:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    self.Note:SetPoint("TOPLEFT", self.Child, "TOPLEFT", NOTE_INSET, -NOTE_TOP)
+    self.Note:SetJustifyH("LEFT")
+    self.Note:SetText("Drag a buff into a group to track it. Buffs appear in Available Buffs once they've been seen in game, and only buffs Blizzard's raid frames show can be tracked.")
 
     -- Same marker Blizzard's Cooldown Manager shows between icons while reordering.
     self.DropMarker = CreateFrame("Frame", nil, self.Child)

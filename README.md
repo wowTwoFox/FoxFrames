@@ -134,7 +134,8 @@ The `.luacheckrc` lists the WoW globals the addon uses and skips `Libs/`.
 
 Run `lua tests/dot_secret_diagnostics.lua` to test dot animations, countdowns and debug pulse
 configuration with mocked APIs. Run `lua tests/dot_client_settings.lua` to check client-specific
-organizer visibility. In-game testing is still needed for Blizzard's actual APIs.
+organizer visibility and `lua tests/dot_organizer_layout.lua` to check multi-row spacing and
+drag positioning. In-game testing is still needed for Blizzard's actual APIs.
 
 Shared UI pieces live in `Components/` and are registered on the addon table, so any window can
 reuse them: `FormRows` (headers, label/control rows, sliders, dropdowns, color swatch, checkbox),
