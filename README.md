@@ -12,8 +12,7 @@ FoxFrames customizes Blizzard's party and raid frames in World of Warcraft Retai
 - Settings profiles that switch automatically with your Edit Mode layout.
 
 FoxFrames follows your Edit Mode settings for icon sizes and aura layout.
-Blizzard's built-in party and raid aura countdown text remains hidden; the optional
-dot countdown below uses a separate aura container.
+Blizzard's built-in party and raid aura countdown text remains hidden.
 
 ## Settings
 
@@ -28,19 +27,23 @@ Player Status groups with three sections:
 
 Raid adds "Same as Party" to each dropdown, which is the default.
 
-## Toolbar
+## Quickbar
 
-Open the Toolbar Organizer from FoxFrames settings to drag actions between **Toolbar**
-and **Available**, or reorder toolbar actions. The Toolbar Organizer action can also
-be added to the toolbar for quick access. Reset restores the default actions. The
-arrangement is shared across characters and Edit Mode layouts; toolbar position remains
-layout-specific. Debug actions are shown only when debug logging is enabled, without
-losing their saved placement when it is disabled.
+The built-in FoxFrames toolbar has been removed. Install FoxFrames Quickbar for a
+separate customizable toolbar; its arrangement is not migrated from FoxFrames.
 
-## Dots
+If the optional FoxFrames Quickbar addon is enabled, FoxFrames contributes a
+standalone Settings action and FoxFrames Dots contributes a standalone Buff
+Organizer action. Add either action to the toolbar using the Quickbar organizer
+(`/quickbar`); neither is added automatically. The Settings shortcut is unavailable
+during combat.
+Quickbar marks each shortcut active while its window is visible. Settings uses
+Blizzard's shared Settings window, so it is active whenever that window is open.
+
+## Dots (FoxFrames Dots addon)
 
 Dots show markers on party or raid frames while a player has selected helpful buffs.
-Use `/ff dots` (or the button in the settings) to open the buff organizer, which matches
+Use `/ffdots` to open the buff organizer, which matches
 the Cooldown Manager's settings window, and drag buffs into the Primary, Secondary, and
 Tertiary groups. Drop a buff on a group's header to add it to the end, or between icons
 to place it exactly. Select a buff to edit its dot or spell icon style, dot color and, on Retail,
@@ -57,8 +60,21 @@ The former global countdown setting no longer controls them.
 It uses Blizzard's duration binding, not the pandemic window; the organizer preview shows
 a sample. The Retail per-buff pandemic flash remains separate.
 
-Available buffs are discovered as you play, and only buffs that Blizzard's raid frames
-show can be tracked. Use `/ff spells clear` to reset the discovered list.
+Available buffs include a curated set of familiar buffs whose names match non-passive
+spells in your current spellbook, plus eligible auras observed on you or your group.
+Seed IDs are provisional: spellbook spells may apply a different aura ID. Different
+IDs with the same name share one entry, and an observed name change for an existing ID
+updates its entry and dot settings. Passive abilities are not seeded, but their
+eligible auras can still be discovered. Aura data can be restricted, so new buffs and
+ranks must first be seen when their names and IDs are readable. Use `/ffdots spells clear`
+to reset discovered entries for the current character and specialization; seeds remain
+and current auras are scanned again. Unavailable assigned dots are hidden until they
+are seeded or rediscovered. Clearing discoveries and the organizer's Reset button
+both preserve saved per-buff colors and category layout settings. Reset clears
+assignments and other per-buff settings. Each category has its own settings reset.
+Some familiar buff names have fixed default colors; other names receive a stable
+default color. These color hints do not add buffs or spell IDs to discovery, and
+your chosen colors take precedence.
 
 ## Commands
 
@@ -67,31 +83,29 @@ show can be tracked. Use `/ff spells clear` to reset the discovered list.
 | `/ff` | Open the settings |
 | `/ff status` | Print client version, compatibility, group and frame diagnostics |
 | `/ff debug [on\|off]` | Toggle debug logging in chat (saved across reloads) |
-| `/ff debug dots pulse on\|off` | Test the experimental expiry pulse (debug logging must also be on) |
 | `/ff list [setting]` | List settings and their values; changed ones are marked. Example: `/ff list raidFrame.playerName` |
 | `/ff get <setting>` | Show one setting |
 | `/ff set <setting> <value>` | Change a setting. Example: `/ff set raidFrame.playerName.placementScale 70` |
 | `/ff reset <setting>` | Restore a setting to its default |
-| `/ff spells [filter]` | List built-in spell names and IDs, optionally filtered by name or class |
-| `/ff spells clear` | Clear this character's discovered spell list; discovery saves spells again as they are seen |
-| `/ff dots [show]` | Open the buff organizer |
-| `/ff dots list` | Print the configured dots |
 | `/ff export` | Show all settings in a copyable window |
 | `/ff export diff` | Show only the settings that differ from their defaults |
 
 Setting paths are the ones shown by `/ff list` (without the leading `profile.`).
 Booleans take `on` or `off`. Colors are set one channel at a time, for example
 `/ff set partyFrame.playerName.text.color.r 0.5`.
-Discovered available spells are saved per character and specialization, independently of shared profile settings.
-
-The debug expiry pulse uses the earlier white circular overlay on colored dots and a red
-overlay on icons. It replaces the countdown while enabled because each aura button has
-one duration-text binding. It is session-only and turns off when debug logging is disabled.
-
 ### Buffs
 
 The experimental buffs feature is normally configured on the Buffs settings page.
 Without an argument, `/ff buffs` prints the current status.
+In custom Enabled mode, the default filter is `HELPFUL|RAID` on Forever and
+`HELPFUL|RAID_IN_COMBAT` on Retail. Forever's `RAID_IN_COMBAT` filter can exclude
+buffs such as Rejuvenation even when Blizzard displays them. When both addons are installed,
+FoxFrames Dots discovery uses the
+custom filter, or the combat filter in Cover Blizzard Buffs mode; already selected
+dots retain their existing display logic. An explicitly configured filter still takes
+precedence in custom Enabled mode.
+Cover Blizzard Buffs mode uses Blizzard's default aura ordering rather than the
+custom-mode sort setting, so the covered icons and their underlying tooltips align.
 
 | Command | Description |
 |---|---|
@@ -129,7 +143,19 @@ Retail 12.0.1, 12.0.5 and 12.1.5 (Interface `120001`, `120005`, `120105`).
 
 ## Development
 
-Run `python3 scripts/check_release.py` before releasing. It checks that every file in
+After moving the local FoxFrames, FoxFrames Quickbar, and FoxFrames Dots projects into
+`~/Developer/wow_addons`, update their Retail and Forever AddOns symlinks with:
+
+```
+python3 ~/Developer/wow_addons/scripts/link_addons.py
+```
+
+The script does not move projects. It checks for missing projects and unexpected
+links before changing anything and can be rerun safely. It expects WoW under
+`/Applications/World of Warcraft`; use `--developer-dir` or `--wow-dir` to override
+those locations. Reload the game UI after updating the links.
+
+Run `python3 scripts/check_release.py` before releasing FoxFrames. It checks that every file in
 `FoxFrames.toc` exists, that no source file is missing from the TOC, and that
 `CHANGELOG.md` has an entry for the TOC version.
 
@@ -141,18 +167,10 @@ luacheck .
 
 The `.luacheckrc` lists the WoW globals the addon uses and skips `Libs/`.
 
-Run `lua tests/dot_secret_diagnostics.lua` to test dot animations, countdowns and debug pulse
-configuration with mocked APIs. Run `lua tests/dot_client_settings.lua` to check client-specific
-organizer visibility and `lua tests/dot_organizer_layout.lua` to check multi-row spacing and
-drag positioning. Run `lua tests/toolbar_organizer.lua` for toolbar ordering and organizer drag
-behavior. In-game testing is still needed for Blizzard's actual APIs.
-
-Shared UI pieces live in `Components/` and are registered on the addon table, so any window can
-reuse them: `FormRows` (headers, label/control rows, sliders, dropdowns, color swatch, checkbox),
-`Panel` (Cooldown Manager style window), `CollapsibleSection`, `BuffTile`, `DotIndicator`,
-`DotPreview` (a mock frame showing the dots, drawn through `FF:UpdateDots` with a stand-in container) and
-`WindowPosition` (draggable window that remembers where it was left). Each is loaded from
-`FoxFrames.toc` before the file that uses it.
+Run `lua tests/quickbar_integration.lua` for optional Quickbar registration and shortcuts.
+Run `lua tests/settings_main.lua` for the main settings controls. FoxFrames Dots has its own
+tests and release checks in `../FoxFramesDots`. In-game testing is still needed for Blizzard's
+actual APIs.
 
 To test a dev build alongside a release, link the repository into the AddOns folder as
 `FoxFramesDev`; the game loads `FoxFramesDev.toc` (gitignored) for it. Enable only one

@@ -13,6 +13,7 @@ local partyLayoutScheduled = false
 local partyLayoutDirty = false
 local partyLayoutInProgress = false
 local lastPartyLayoutReason = nil
+local partyFrameVisibilityScheduled = false
 
 local function IsEditModeActive()
     return EditModeManagerFrame and EditModeManagerFrame.editModeActive
@@ -93,8 +94,20 @@ local function ReassertPlayerFrameVisibility(_, unit)
     end
 end
 
+local function SchedulePartyFrameVisibility()
+    if partyFrameVisibilityScheduled then
+        return
+    end
+    partyFrameVisibilityScheduled = true
+    C_Timer.After(0.1, function()
+        partyFrameVisibilityScheduled = false
+        FF:ShowPartyFrameIfNeeded()
+    end)
+end
+
 -- Update role icons on all frames
 local function GroupChangeEvent(event, ...)
+    SchedulePartyFrameVisibility()
     ReassertPlayerFrameVisibility()
 
     if not FF:InAllowedGroup() then
@@ -204,6 +217,7 @@ function FF:OnInitialize()
 
     -- Setup options
     self:SetupOptions()
+    addon:SetupQuickbar()
 end
 
 function FF:OnEnable()
@@ -234,7 +248,6 @@ function FF:OnEnable()
     -- before we registered for it.
     self:EDIT_MODE_LAYOUTS_UPDATED()
     self:RequestFrameRefresh("PLAYER_LOGIN", true)
-    self:SetupUserToolbar()
 end
 
 function FF:EDIT_MODE_LAYOUTS_UPDATED()

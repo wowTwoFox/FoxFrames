@@ -5,7 +5,7 @@
 ## Version: 1.2.0
 ## IconTexture: Interface\AddOns\FoxFrames\icon.png
 ## SavedVariables: FoxFramesDB, FoxFramesGlobalsDB
-## OptionalDeps: Ace3, LibEQOL, LibSharedMedia-3.0, Blizzard_CooldownViewer
+## OptionalDeps: Ace3, LibEQOL, LibSharedMedia-3.0, Blizzard_CooldownViewer, FoxFramesQuickbar
 ## X-Embeds: Ace3, LibEQOL, LibSharedMedia-3.0
 ## X-Curse-Project-ID: 1482279
 ## Category: Raid Frames
@@ -29,17 +29,7 @@ Modules\GlobalsDB.lua
 Modules\FoxFrames.lua
 Modules\RaidFrames.lua
 Modules\AuraContainerPrototype.lua
-Modules\TrackedSpells.lua
-Components\DotIndicator.lua
-Components\FormRows.lua
-Components\Panel.lua
-Components\IconTile.lua
-Components\BuffTile.lua
-Components\WindowPosition.lua
-Components\CollapsibleSection.lua
-Components\DotPreview.lua
-Modules\Dots.lua
-Components\Toolbar.lua
+Modules\Quickbar.lua
 Components\Settings\SettingsComponentBuilder.lua
 Components\Settings\SettingsFlow.lua
 Components\Settings\SettingsRow.lua
@@ -49,7 +39,5 @@ Settings\SettingsControls.lua
 Settings\ProfileSettings.lua
 Settings\FrameSettings.lua
 Settings\BuffSettings.lua
-Settings\DotOrganizer.lua
-Settings\ToolbarOrganizer.lua
 Settings\Settings.lua
 Core.lua

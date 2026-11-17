@@ -175,7 +175,7 @@ function BuffSettings:CreateBuffSettings(category, options)
 
     local sortSection = Section("Sort")
     Dropdown("sort", "Order", "EXPIRATION", SORT_LABELS, SORT_ORDER,
-        "Which buffs come first. Time Remaining shows the soonest to expire first. Fixed while covering Blizzard buffs so tooltips match.", Custom(sortSection))
+        "Which buffs come first. Time Remaining shows the soonest to expire first. Cover mode uses Blizzard's default order so tooltips match.", Custom(sortSection))
     Checkbox("sortReverse", "Reverse Order", false, "Flip the sort order.", Custom(sortSection))
 
     local glowSection = Section("Expiring Glow")

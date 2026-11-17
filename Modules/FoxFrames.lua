@@ -336,47 +336,13 @@ function FF:SlashCommand(input)
         self:PrintStatus()
     elseif command == "get" or command == "set" or command == "reset" or command == "list" then
         self:HandleSettingCommand(command, argument)
-    elseif command == "spells" then
-        if argument:lower() == "clear" then
-            if self:ClearSeenSpells() then
-                self:Print("Discovered spell list cleared for this character. Spells will be saved again as they are discovered.")
-            else
-                self:Print("Could not clear the discovered spell list.")
-            end
-        else
-            self:PrintTrackedSpells(argument)
-        end
-    elseif command == "dots" then
-        local dotsArgument = argument:lower()
-        if dotsArgument == "" or dotsArgument == "show" or dotsArgument == "organizer" then
-            if addon.DotOrganizer then
-                addon.DotOrganizer:Open()
-            else
-                self:Print("The dot organizer has not loaded. Check the addon files and reload the UI.")
-            end
-        elseif dotsArgument == "list" then
-            self:PrintDots()
-        else
-            self:Print("Usage: /ff dots [show|list]")
-        end
     elseif command == "export" then
         self:ExportSettings(argument:lower() == "diff")
     elseif command == "debug" then
         local enable
         argument = argument:lower()
-        if argument:match("^dots%s+pulse") then
-            local pulse = argument:match("^dots%s+pulse%s+(%a+)$")
-            if pulse ~= "on" and pulse ~= "off" then
-                self:Print("Usage: /ff debug dots pulse on|off")
-            elseif not self:SetDotDebugExpiryPulse(pulse == "on") then
-                self:Print("Enable debug logging with /ff debug on first.")
-            else
-                self:Print("Dot debug expiry pulse " .. pulse)
-            end
-            return
-        end
         if argument ~= "" and argument ~= "on" and argument ~= "off" then
-            self:Print("Usage: /ff debug [on|off] or /ff debug dots pulse on|off")
+            self:Print("Usage: /ff debug [on|off]")
             return
         end
         if argument == "on" then
@@ -387,23 +353,9 @@ function FF:SlashCommand(input)
             enable = not Utils:IsDebugEnabled()
         end
         Utils:SetDebugEnabled(enable)
-        if not enable then
-            self:SetDotDebugExpiryPulse(false)
-        end
         self:Print("Debug logging " .. (enable and "on" or "off"))
-        self:UpdateToolbar()
     elseif command == "toolbar" then
-        local arg = argument:lower()
-        local enable
-        if arg == "on" then
-            enable = true
-        elseif arg == "off" then
-            enable = false
-        else
-            enable = not self:IsToolbarEnabled()
-        end
-        self:SetToolbarEnabled(enable)
-        self:Print("Toolbar " .. (enable and "shown" or "hidden"))
+        self:Print("The FoxFrames toolbar has been removed. Install FoxFrames Quickbar to use a toolbar.")
     elseif command == "buffs" then
         local filter = argument:match("^[Ff][Ii][Ll][Tt][Ee][Rr]%s*(.*)$")
         if filter then
@@ -445,17 +397,12 @@ function FF:SlashCommand(input)
         self:Print(
             Utils:C("ffd100", "Usage: \n") ..
             Utils:C("80c0ff", "/ff") .. " open config\n" ..
-            Utils:C("80c0ff", "/ff toolbar [on|off]") .. " show or hide the icon toolbar (move it in Edit Mode)\n" ..
             Utils:C("80c0ff", "/ff status") .. " show client and frame diagnostics\n" ..
             Utils:C("80c0ff", "/ff debug [on|off]") .. " toggle debug logging\n" ..
-            Utils:C("80c0ff", "/ff debug dots pulse on|off") .. " test the experimental dot expiry pulse\n" ..
             Utils:C("80c0ff", "/ff list [setting]") .. " list settings and values, e.g. /ff list partyFrame.playerName\n" ..
             Utils:C("80c0ff", "/ff get <setting>") .. " show one setting\n" ..
             Utils:C("80c0ff", "/ff set <setting> <value>") .. " change a setting, e.g. /ff set raidFrame.playerName.placementScale 70\n" ..
             Utils:C("80c0ff", "/ff reset <setting>") .. " restore a setting to its default\n" ..
-            Utils:C("80c0ff", "/ff dots [show]") .. " open the buff organizer\n" ..
-            Utils:C("80c0ff", "/ff dots list") .. " print the configured dots\n" ..
-            Utils:C("80c0ff", "/ff spells [filter|clear]") .. " list known spells, or clear this character's discovered spell list\n" ..
             Utils:C("80c0ff", "/ff export [diff]") .. " show all settings (add \"diff\" for only those that differ from defaults)\n" ..
             Utils:C("80c0ff", "/ff buffs [on|off|reset|max <n>|filter <filter>|iconsize <px>|match on|off|spacing <px>|scale <50-200>|timer on|off|glow ...|swipe ...|sizes|enums]") .. " experimental buffs drawn by Blizzard's AuraContainer"
         )
@@ -518,7 +465,6 @@ function FF:UpdateFrame(frame)
     self:ApplyPlayerNameSettingsForFrame(frame)
     self:UpdateTextures(frame)
     self:UpdateAuraContainer(frame)
-    self:UpdateDots(frame)
 end
 
 function FF:UpdateFrames(reason)

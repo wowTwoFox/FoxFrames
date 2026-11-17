@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Removed the built-in toolbar and its organizer. FoxFrames Quickbar can provide
+  optional Settings and FoxFrames Dots Organizer shortcuts; toolbar arrangements are not migrated.
+- Moved buff markers, discovery, and their organizer into the independent FoxFrames Dots addon.
+- Moved Dots command handling to FoxFrames Dots; `/ffdots` and `/ffdot` work independently of FoxFrames.
+- Register FoxFrames Settings as a standalone Quickbar action without creating a group.
+
 ## 1.2.0
 
 - Support WoW 12.1.5 (Interface 120105).

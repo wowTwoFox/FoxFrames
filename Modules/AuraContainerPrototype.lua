@@ -5,6 +5,7 @@ local FF = assert(FoxFrames, "FoxFrames: global FoxFrames missing (load order is
 local Utils = addon.Utils
 local Blizzard = addon.Blizzard
 local DB = addon.DB
+local ClientFlavor = assert(addon.ClientFlavor, "FoxFrames: ClientFlavor missing (load order issue)")
 
 -- Experimental, off by default (/ff buffs on). Shows buffs with Blizzard's AuraContainer widget
 -- (CustomAuraContainerTemplate): we only declare a group (filter, count, layout) and style each button
@@ -12,6 +13,7 @@ local DB = addon.DB
 -- secret in combat. We never read aura data. Each call is pcall'd and counted (see /ff buffs).
 local GROUP_KEY = "buffs"
 local DEFAULT_FILTER = "HELPFUL|RAID_IN_COMBAT"
+local FOREVER_FILTER = "HELPFUL|RAID"
 local DEFAULT_MAX = 6
 local MAX_LIMIT = 12
 -- Final icon size is the base icon size times the scale, like Edit Mode's Buff Icon Size (11 px at 200% is 22 px).
@@ -63,7 +65,11 @@ local function GetFilter(inCombat)
         return inCombat and DEFAULT_FILTER or "HELPFUL|PLAYER|RAID_PLAYER_DISPELLABLE"
     end
     local filter = profile and profile.auraContainerFilter
-    return type(filter) == "string" and filter ~= "" and filter or DEFAULT_FILTER
+    if type(filter) == "string" and filter ~= "" then
+        return filter
+    end
+    -- Forever's RAID_IN_COMBAT excludes raid buffs such as Rejuvenation.
+    return ClientFlavor.isForever and FOREVER_FILTER or DEFAULT_FILTER
 end
 
 function FF:GetAuraContainerFilter(inCombat)
@@ -172,9 +178,10 @@ end
 local function GetSort()
     local profile = GetProfile()
     -- Covering Blizzard's buffs only works if ours sit in the same order, because hovering passes through to
-    -- Blizzard's icon underneath and its tooltip must describe the aura that is visible.
+    -- Blizzard's icon underneath and its tooltip must describe the aura that is visible. Compact frames
+    -- use AuraUtil.DefaultAuraCompare, not the expiration comparator used by our custom-mode default.
     if profile and profile.auraContainerMatchEditMode == true then
-        return SORT_METHODS[DEFAULT_SORT], 0
+        return SORT_METHODS.DEFAULT, 0
     end
     local key = profile and profile.auraContainerSort
     local method = SORT_METHODS[key] or SORT_METHODS[DEFAULT_SORT]

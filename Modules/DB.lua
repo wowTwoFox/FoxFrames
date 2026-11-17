@@ -100,41 +100,6 @@ local defaultBuffFrameSettings = {
     alignOffset = 2,
 }
 
--- Dot groups: where the markers sit, which way they grow (AUTO grows away from the anchored edge) and the gap.
-local dotDirections = {
-    AUTO = "AUTO",
-    RIGHT = "RIGHT",
-    LEFT = "LEFT",
-    DOWN = "DOWN",
-    UP = "UP",
-}
-
-local dotStyles = {
-    DOT = "DOT",
-    ICON = "ICON",
-}
-
-local function DotGroupDefaults(position, align)
-    return {
-        frame = {
-            anchorTarget = frameAnchorTargets.HEALTHBAR,
-            position = position,
-            align = align,
-            positionOffset = 2,
-            alignOffset = 2,
-        },
-        direction = dotDirections.AUTO,
-        spacing = 1,
-        size = 10,
-    }
-end
-
-local defaultDotSettings = {
-    primary = DotGroupDefaults(positions.INSIDE_TOP, alignments.START),
-    secondary = DotGroupDefaults(positions.INSIDE_TOP, alignments.END),
-    tertiary = DotGroupDefaults(positions.INSIDE_BOTTOM, alignments.START),
-}
-
 local defaultPlayerNameTextSettings = {
     fontSize = 8,
     opacity = 1,
@@ -206,7 +171,6 @@ local defaultSettings = {
     buffs = {
         frame = defaultBuffFrameSettings,
     },
-    dots = defaultDotSettings,
     raidFrame = {
         playerStatus = defaultRaidPlayerStatusSettings,
         playerName = defaultRaidPlayerNameSettings,
@@ -419,49 +383,6 @@ function Object:GetBuffAnchors(isRaid)
     return point, relativePoint, target, offsetX, offsetY
 end
 
--- Same as GetBuffAnchors, for a dot group ("primary", "secondary" or "tertiary").
-function Object:GetDotAnchors(group, isRaid)
-    local profile, defaults = self.storage:GetValueAndDefaultAtPath("profile.dots." .. group .. ".frame")
-    defaults = type(defaults) == "table" and defaults or {}
-    local target = Utils:SanitizeOption(profile and profile.anchorTarget, frameAnchorTargets)
-        or defaults.anchorTarget
-        or frameAnchorTargets.FRAME
-    local point, relativePoint, offsetX, offsetY = GetPlacementAnchorsAndOffsets(profile, defaults, -40, 40, isRaid)
-    return point, relativePoint, target, offsetX, offsetY
-end
-
-function Object:GetDotDirection(group)
-    return self.storage:GetOptionAtPath("profile.dots." .. group .. ".direction", dotDirections) or dotDirections.AUTO
-end
-
-function Object:GetDotSpacing(group)
-    return self.storage:GetIntegerAtPath("profile.dots." .. group .. ".spacing", 0, 10) or 1
-end
-
-function Object:GetDotSize(group)
-    return self.storage:GetIntegerAtPath("profile.dots." .. group .. ".size", 4, 24) or 10
-end
-
-function Object:ResetDotGroupSettings(group)
-    local settings = defaultDotSettings[group]
-    if not settings then
-        return false
-    end
-    for key, value in pairs(settings.frame) do
-        self.storage:SetValue("profile.dots." .. group .. ".frame." .. key, value)
-    end
-    self.storage:SetValue("profile.dots." .. group .. ".direction", settings.direction)
-    self.storage:SetValue("profile.dots." .. group .. ".spacing", settings.spacing)
-    self.storage:SetValue("profile.dots." .. group .. ".size", settings.size)
-    return true
-end
-
-function Object:ResetDotSettings()
-    for group in pairs(defaultDotSettings) do
-        self:ResetDotGroupSettings(group)
-    end
-end
-
 function Object:ResetBuffFrameSettings()
     for key, value in pairs(defaultBuffFrameSettings) do
         self.storage:SetValue("profile.buffs.frame." .. key, value)
@@ -600,8 +521,6 @@ db.RAID_COLOR_MODES = raidColorModes
 db.ELEMENTS = { NAME = "playerName", STATUS = "playerStatus" }
 db.POSITIONS = positions
 db.ALIGNMENTS = alignments
-db.DOT_DIRECTIONS = dotDirections
-db.DOT_STYLES = dotStyles
 
 if addon then
     addon.DB = db

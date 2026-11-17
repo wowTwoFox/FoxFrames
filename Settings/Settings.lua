@@ -190,50 +190,6 @@ function FF:SetupOptions()
     SettingsLib:CreateHeader(rootCategory, {
         name = "Main",
     })
-    SettingsLib:CreateButton(rootCategory, {
-        text = "Open Dot Buff Organizer",
-        label = "Manage dot buffs",
-        desc = "Assign buffs to groups and configure buff and group display settings.",
-        click = function()
-            if addon.DotOrganizer then
-                addon.DotOrganizer:Open()
-                if SettingsPanel and SettingsPanel:IsShown() then
-                    HideUIPanel(SettingsPanel)
-                end
-            end
-        end,
-    })
-
-    SettingsLib:CreateButton(rootCategory, {
-        text = "Open Toolbar Organizer",
-        label = "Manage toolbar actions",
-        desc = "Choose and reorder the actions shown on the toolbar.",
-        click = function()
-            if addon.ToolbarOrganizer then
-                addon.ToolbarOrganizer:Open()
-                if SettingsPanel and SettingsPanel:IsShown() then
-                    HideUIPanel(SettingsPanel)
-                end
-            else
-                FF:Print("The toolbar organizer has not loaded. Check the addon files and reload the UI.")
-            end
-        end,
-    })
-
-    SettingsLib:CreateCheckbox(rootCategory, {
-        key = "ShowToolbar",
-        name = "Show Toolbar",
-        default = true,
-        get = function()
-            return FF:IsToolbarEnabled()
-        end,
-        set = function(value)
-            FF:SetToolbarEnabled(value)
-        end,
-        desc = "Show the icon toolbar with shortcuts to settings, the buff organizer and more. Move and size it in Edit Mode.",
-        prefix = SETTINGS_PREFIX,
-    })
-
     CreateFramesSettings(rootCategory, {
         prefix = SETTINGS_PREFIX,
     })
@@ -245,7 +201,6 @@ function FF:SetupOptions()
     ProfileSettings:CreateProfilesSettings(rootCategory, {
         onProfileActivated = function()
             self:SetupFrames()
-            addon.DotOrganizer:RefreshIfOpen()
         end,
         prefix = SETTINGS_PREFIX,
     })
