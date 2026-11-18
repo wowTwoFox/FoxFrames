@@ -45,6 +45,14 @@ rawset(_G, "CompactPartyFrame", {
 })
 
 assert(loadfile("Modules/FoxFrames.lua"))("FoxFrames", addon)
+string.trim = function(text) return text:match("^%s*(.-)%s*$") end
+local hideRequested
+FoxFrames.SetHideBlizzardBuffs = function(_, hidden) hideRequested = hidden end
+FoxFrames.GetHideBlizzardBuffs = function() return hideRequested end
+FoxFrames:SlashCommand("buffs blizzard hide")
+assert(hideRequested == true, "hide command must invoke the Blizzard buff experiment")
+FoxFrames:SlashCommand("buffs blizzard show")
+assert(hideRequested == false, "show command must restore Blizzard buff counts")
 assert(loadfile("Core.lua"))("FoxFrames", addon)
 FoxFrames.EDIT_MODE_LAYOUTS_UPDATED = function() end
 FoxFrames.InAllowedGroup = function() return false end

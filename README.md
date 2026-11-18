@@ -97,15 +97,29 @@ Booleans take `on` or `off`. Colors are set one channel at a time, for example
 
 The experimental buffs feature is normally configured on the Buffs settings page.
 Without an argument, `/ff buffs` prints the current status.
+Enable **Hide Blizzard Buffs** to hide built-in party and raid buffs independently
+of the experimental buff display. The setting persists across reloads and does
+not hide debuffs. Changes made in combat apply after combat. You can also use
+`/ff buffs blizzard hide` or `/ff buffs blizzard show`. When FoxFrames Dots is
+installed, its organizer controls the same native `raidFramesDisplayBuffs` CVar.
+This is Blizzard's global preference, not an addon-profile setting. Old saved
+hide settings are ignored; the addon no longer modifies Blizzard frame buff counts.
 In custom Enabled mode, the default filter is `HELPFUL|RAID` on Forever and
 `HELPFUL|RAID_IN_COMBAT` on Retail. Forever's `RAID_IN_COMBAT` filter can exclude
 buffs such as Rejuvenation even when Blizzard displays them. When both addons are installed,
 FoxFrames Dots discovery uses the
-custom filter, or the combat filter in Cover Blizzard Buffs mode; already selected
+custom filter, or the cover-mode combat filter; already selected
 dots retain their existing display logic. An explicitly configured filter still takes
 precedence in custom Enabled mode.
+On Forever, Cover Blizzard Buffs uses `HELPFUL|RAID` both in and out of combat,
+matching the default filter in custom Enabled mode. The filter approximates
+Blizzard's buff selection and may not cover every icon.
 Cover Blizzard Buffs mode uses Blizzard's default aura ordering rather than the
-custom-mode sort setting, so the covered icons and their underlying tooltips align.
+custom-mode sort setting to help align covered icons with their underlying tooltips.
+It matches the frame's buff size, position, and grid arrangement. Blizzard can
+also display private buffs or shift its icons for a dispel overlay; the experimental
+container cannot always reproduce those private changes, so some icons may still
+remain visible or differ from the underlying tooltip.
 
 | Command | Description |
 |---|---|

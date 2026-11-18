@@ -56,9 +56,12 @@ end
 
 local function GetFilter(inCombat)
     local profile = GetProfile()
-    -- Blizzard's frames show buffs you cast (never other players' group buffs). Out of combat that also includes
-    -- Mark of the Wild, which the in-combat flag leaves out.
     if profile and profile.auraContainerMatchEditMode == true then
+        -- Forever's regular raid-buff filter includes buffs excluded by RAID_IN_COMBAT and
+        -- RAID_PLAYER_DISPELLABLE, which is intended for dispellable auras rather than friendly buffs.
+        if ClientFlavor.isForever then
+            return FOREVER_FILTER
+        end
         if inCombat == nil then
             inCombat = InCombatLockdown()
         end
@@ -74,6 +77,45 @@ end
 
 function FF:GetAuraContainerFilter(inCombat)
     return GetFilter(inCombat)
+end
+
+local BUFF_VISIBILITY_CVAR = "raidFramesDisplayBuffs"
+local pendingBuffVisibility, visibilityError
+
+function FF:GetHideBlizzardBuffs()
+    return C_CVar and C_CVar.GetCVar(BUFF_VISIBILITY_CVAR) == "0" or false
+end
+
+local function ReportVisibilityError(message)
+    Utils:Log("ERROR: Blizzard buff visibility:", message)
+    if not visibilityError then
+        visibilityError = true
+        FF:Print("Could not update Blizzard buff visibility. Disable Hide Blizzard Buffs or reload the UI; see the error log for details.")
+    end
+end
+
+function FF:SetHideBlizzardBuffs(hidden)
+    if InCombatLockdown() then
+        pendingBuffVisibility = hidden == true
+        self:Print("Blizzard buff visibility will update after combat.")
+        return
+    end
+    pendingBuffVisibility = nil
+    if not (C_CVar and C_CVar.GetCVar and C_CVar.SetCVar)
+        or C_CVar.GetCVar(BUFF_VISIBILITY_CVAR) == nil then
+        ReportVisibilityError("raidFramesDisplayBuffs is unavailable on this client")
+        return
+    end
+    local value = hidden and "0" or "1"
+    local ok, err = pcall(C_CVar.SetCVar, BUFF_VISIBILITY_CVAR, value)
+    if not ok or C_CVar.GetCVar(BUFF_VISIBILITY_CVAR) ~= value then
+        ReportVisibilityError(ok and "raidFramesDisplayBuffs did not change" or tostring(err))
+        return
+    end
+    local dots = _G.FoxFramesDots
+    if dots and dots.OnBlizzardBuffVisibilityChanged then
+        dots:OnBlizzardBuffVisibilityChanged()
+    end
 end
 
 -- Blizzard draws 11px at 100%; ours is 1px larger.
@@ -104,9 +146,15 @@ function FF:GetAuraContainerMatchEditMode()
     return profile ~= nil and profile.auraContainerMatchEditMode == true
 end
 
-local function GetIconSize()
+local function GetIconSize(frame)
     local profile = GetProfile()
     if profile and profile.auraContainerMatchEditMode == true then
+        if frame and frame.GetBuffAuraSize then
+            local size = frame:GetBuffAuraSize()
+            if type(size) == "number" and not (issecretvalue and issecretvalue(size)) and size > 0 then
+                return size
+            end
+        end
         local size = GetEditModeIconSize()
         if size then
             return size
@@ -123,7 +171,10 @@ end
 -- Mirrors Blizzard's private aura layout templates: buffs sit bottom-right (Legacy, Buffs Right) or
 -- top-right (Buffs Top). Offsets are relative to the health bar, which Blizzard insets 1 px from the frame
 -- (and lifts above the power bar), so they equal Blizzard's frame offsets (-3, 2 + power height) minus that inset.
-local function GetEditModeAnchor(frame)
+local function GetEditModeOrganization(frame)
+    if frame.GetAuraOrganizationType then
+        return frame:GetAuraOrganizationType()
+    end
     local indices = Enum and Enum.EditModeUnitFrameSystemIndices
     local setting = Enum and Enum.EditModeUnitFrameSetting and Enum.EditModeUnitFrameSetting.AuraOrganizationType
     local organizations = Enum and Enum.RaidAuraOrganizationType
@@ -136,20 +187,23 @@ local function GetEditModeAnchor(frame)
     if not ok then
         return nil
     end
-    if organization == organizations.BuffsTopDebuffsBottom then
-        return "TOPRIGHT", -2, -2
-    end
-    return "BOTTOMRIGHT", -2, 1
+    return organization
 end
 
 -- Returns the container point, the frame point, the frame to attach to and the offsets.
 local function GetAnchor(frame)
     local profile = GetProfile()
     if profile and profile.auraContainerMatchEditMode == true then
-        local point, x, y = GetEditModeAnchor(frame)
-        if point then
-            return point, point, frame.healthBar or frame, x, y
+        local organization = GetEditModeOrganization(frame)
+        local organizations = Enum and Enum.RaidAuraOrganizationType
+        if organization and organizations then
+            if organization == organizations.BuffsTopDebuffsBottom then
+                return "TOPRIGHT", "TOPRIGHT", frame, -3, -3
+            end
+            local powerHeight = frame.GetPowerBarUsedHeight and frame:GetPowerBarUsedHeight() or 0
+            return "BOTTOMRIGHT", "BOTTOMRIGHT", frame, -3, 2 + powerHeight
         end
+        error("Cover Blizzard Buffs cannot determine the aura organization")
     end
     local point, relativePoint, target, x, y = DB:GetBuffAnchors(Blizzard:InRaidGroup())
     local anchorTo = frame
@@ -163,6 +217,19 @@ local function ApplyContainerPlacement(container, frame)
     local point, relativePoint, anchorTo, x, y = GetAnchor(frame)
     container:ClearAllPoints()
     container:SetPoint(point, anchorTo, relativePoint, x, y)
+    if FF:GetAuraContainerMatchEditMode() then
+        local top = point == "TOPRIGHT"
+        local flow = AnchorUtil and AnchorUtil.FlowLayoutAxis
+        if container.SetFlowLayoutAxis and container.SetFlowLayoutAnchorPoint
+            and container.SetFlowLayoutGrowthDirection and container.SetFlowLayoutMaximumLineSize and flow then
+            container:SetFlowLayoutAxis(flow.Horizontal)
+            container:SetFlowLayoutAnchorPoint(top and "TOPRIGHT" or "BOTTOMRIGHT")
+            container:SetFlowLayoutGrowthDirection(-1, top and -1 or 1)
+            container:SetFlowLayoutMaximumLineSize(GetIconSize(frame) * (top and 6 or 3))
+        else
+            error("Cover Blizzard Buffs requires AuraContainer flow layout controls")
+        end
+    end
 end
 
 -- Blizzard's own buff grid has no gaps between icons, so matching Edit Mode forces 0.
@@ -213,12 +280,12 @@ function FF:GetAuraContainerCandidateFilters()
     return GetCandidateFilters()
 end
 
-local function GetLayoutOptions()
+local function GetLayoutOptions(frame)
     return {
         elementSpacing = GetSpacing(),
         lineSpacing = GetSpacing(),
-        elementWidth = GetIconSize(),
-        elementHeight = GetIconSize(),
+        elementWidth = GetIconSize(frame),
+        elementHeight = GetIconSize(frame),
     }
 end
 
@@ -491,8 +558,8 @@ end
 
 -- Runs once per button, inside Blizzard's secure call. Regions must be created fresh here, as children
 -- of the button, and handed to Blizzard through the setters so it can bind them to the real aura.
-local function InitializeButton(button)
-    button:SetSize(GetIconSize(), GetIconSize())
+local function InitializeButton(button, frame)
+    button:SetSize(GetIconSize(frame), GetIconSize(frame))
 
     -- When covering Blizzard's buffs, let the mouse fall through so only Blizzard's tooltip shows.
     if FF:GetAuraContainerMatchEditMode() then
@@ -527,7 +594,11 @@ local function CreateContainer(frame)
         return nil
     end
 
-    ApplyContainerPlacement(container, frame)
+    if not Run("place", ApplyContainerPlacement, container, frame) then
+        container:Hide()
+        Utils:Log("ERROR: aura container placement failed:", results.place.lastError)
+        return nil
+    end
     container:SetFrameLevel(AURA_FRAME_LEVEL)
 
     local unit = frame.displayedUnit or frame.unit
@@ -542,15 +613,16 @@ local function CreateContainer(frame)
         sortMethod = (GetSort()),
         sortDirection = select(2, GetSort()),
         initializeFrame = function(button)
-            Run("button", InitializeButton, button)
+            Run("button", InitializeButton, button, frame)
         end,
-        layout = GetLayoutOptions(),
+        layout = GetLayoutOptions(frame),
     })
     if not added then
         return nil
     end
 
     Run("enable", container.SetEnabled, container, true)
+    container._ffIconSize = GetIconSize(frame)
     return container
 end
 
@@ -578,6 +650,16 @@ function FF:UpdateAuraContainer(frame)
         if not container then
             return
         end
+
+    end
+    if self:GetAuraContainerMatchEditMode() and container._ffIconSize ~= GetIconSize(frame) then
+        Run("enable", container.SetEnabled, container, false)
+        container:Hide()
+        container = CreateContainer(frame)
+        frame._ffAuraContainerWidget = container
+        if not container then
+            return
+        end
     end
 
     if container._ffUnit ~= unit then
@@ -586,7 +668,11 @@ function FF:UpdateAuraContainer(frame)
         end
     end
     if self:GetAuraContainerMatchEditMode() then
-        Run("place", ApplyContainerPlacement, container, frame)
+        if not Run("place", ApplyContainerPlacement, container, frame) then
+            container:Hide()
+            Utils:Log("ERROR: aura container placement failed:", results.place.lastError)
+            return
+        end
     end
     container:Show()
 end
@@ -678,7 +764,7 @@ function FF:SetAuraContainerMatchEditMode(enabled)
     end
     ForEachContainer(function(container, frame)
         Run("place", ApplyContainerPlacement, container, frame)
-        Run("place", container.SetAuraGroupLayout, container, GROUP_KEY, GetLayoutOptions())
+        Run("place", container.SetAuraGroupLayout, container, GROUP_KEY, GetLayoutOptions(frame))
         Run("group", container.SetAuraGroupMaxFrameCount, container, GROUP_KEY, GetMax())
     end)
     self:RebuildAuraContainers()
@@ -695,8 +781,8 @@ function FF:SetAuraContainerSpacing(value)
     if profile then
         profile.auraContainerSpacing = tonumber(value)
     end
-    ForEachContainer(function(container)
-        Run("place", container.SetAuraGroupLayout, container, GROUP_KEY, GetLayoutOptions())
+    ForEachContainer(function(container, frame)
+        Run("place", container.SetAuraGroupLayout, container, GROUP_KEY, GetLayoutOptions(frame))
     end)
 end
 
@@ -706,6 +792,7 @@ function FF:ResetAuraContainer()
     if not profile then
         return
     end
+    self:SetHideBlizzardBuffs(false)
     self:SetAuraContainerEnabled(false)
     profile.auraContainerFilter = nil
     profile.auraContainerMax = nil
@@ -896,7 +983,9 @@ end
 
 function FF:GetAuraContainerSetting(name)
     local glow, swipe = GetGlowConfig(), GetSwipeConfig()
-    if name == "mode" then
+    if name == "hideBlizzardBuffs" then
+        return self:GetHideBlizzardBuffs()
+    elseif name == "mode" then
         if not self:IsAuraContainerEnabled() then
             return "OFF"
         end
@@ -947,7 +1036,7 @@ function FF:GetAuraContainerSetting(name)
 end
 
 local EXPORT_SETTINGS = {
-    "mode", "max", "spacing", "iconSize", "scale", "timer", "source", "important", "maxDuration", "sort", "sortReverse",
+    "mode", "hideBlizzardBuffs", "max", "spacing", "iconSize", "scale", "timer", "source", "important", "maxDuration", "sort", "sortReverse",
     "glowStyle", "glowPulse", "glowFadeIn", "glowAlpha", "glowSize",
     "swipeShow", "swipeEdge", "swipeReverse", "swipeAlpha",
 }
@@ -967,7 +1056,9 @@ function FF:GetAuraContainerExportLines()
 end
 
 function FF:SetAuraContainerSetting(name, value)
-    if name == "mode" then
+    if name == "hideBlizzardBuffs" then
+        self:SetHideBlizzardBuffs(value == true)
+    elseif name == "mode" then
         self:SetAuraContainerMatchEditMode(value == "MATCH")
         self:SetAuraContainerEnabled(value ~= "OFF")
     elseif name == "max" then
@@ -1009,11 +1100,18 @@ end
 
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("GROUP_ROSTER_UPDATE")
+eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+eventFrame:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
+eventFrame:RegisterEvent("ADDON_LOADED")
 eventFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 eventFrame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_ENABLED" and pendingBuffVisibility ~= nil then
+        FF:SetHideBlizzardBuffs(pendingBuffVisibility)
+    end
     if event ~= "GROUP_ROSTER_UPDATE" then
-        if FF:IsAuraContainerEnabled() and FF:GetAuraContainerMatchEditMode() then
+        if (event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED")
+            and FF:IsAuraContainerEnabled() and FF:GetAuraContainerMatchEditMode() then
             ForEachContainer(function(container)
                 Run("group", container.SetAuraGroupFilterString, container, GROUP_KEY, GetFilter())
             end)

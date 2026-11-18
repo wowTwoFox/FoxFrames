@@ -96,7 +96,7 @@ function BuffSettings:CreateBuffSettings(category, options)
 
     SettingsLib:CreateHeader(category, { name = "Buffs (Experimental)" })
 
-    SettingsLib:CreateText(category, "Blizzard's buffs can't be hidden, only covered. Covering disables most options but still offers extras like cooldowns and glows.")
+    SettingsLib:CreateText(category, "Cover Blizzard Buffs places icons over Blizzard's buffs. Covering disables most options but still offers extras like cooldowns and glows.")
 
     local modeElement = SettingsLib:CreateDropdown(category, {
         key = "Buffs_mode",
@@ -113,6 +113,9 @@ function BuffSettings:CreateBuffSettings(category, options)
         desc = "Enabled draws buffs with your own size and placement. Cover Blizzard Buffs uses Blizzard's buff icon size, spacing and position from Edit Mode so our icons sit over Blizzard's, and disables those settings below.",
         prefix = prefix,
     })
+
+    Checkbox("hideBlizzardBuffs", "Hide Blizzard Buffs", false,
+        "Change Blizzard's global buff visibility preference (raidFramesDisplayBuffs), independently of the experimental buff display. Changes during combat apply afterward.")
 
     SettingsLib:CreateButton(category, {
         text = "Reset",
