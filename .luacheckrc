@@ -9,15 +9,18 @@ ignore = { "212/self", "211/addonName" }
 globals = {
     "FoxFrames",
     "BlizzardSettings",
+    "StaticPopupDialogs",
     "FoxFramesDB",
     "FoxFramesGlobalsDB",
     "PartyFrame",
     "CompactRaidFrameContainer",
     "FoxFrames_SettingsFlowMixin",
     "FoxFrames_SettingsRowMixin",
+    "FoxFrames_SettingsWarningMixin",
 }
 
 read_globals = {
+    "FoxAuras",
     "issecretvalue",
     "C_UnitAuras",
     "C_CurveUtil",
@@ -42,8 +45,9 @@ read_globals = {
     "LibStub",
     "C_AddOns", "C_ClassColor", "C_EditMode", "C_PvP", "C_Timer", "C_UnitAuras",
     "CompactPartyFrame", "CompactRaidFrameManager", "CompactRaidFrameManager_SetSetting",
-    "DEFAULT_CHAT_FRAME", "EditModeManagerFrame", "Enum", "PlayerFrame", "RAID_CLASS_COLORS",
-    "Settings", "SettingsInbound", "SettingsPanel", "HideUIPanel",
+    "DEFAULT_CHAT_FRAME", "EditModeManagerFrame", "Enum", "EventRegistry", "PlayerFrame", "RAID_CLASS_COLORS",
+    "Settings", "SettingsInbound", "SettingsPanel", "HideUIPanel", "ShowUIPanel",
+    "StaticPopup_Show",
     "CreateMinimalSliderFormatter", "MinimalSliderWithSteppersMixin",
     "GetAddOnMetadata", "GetBuildInfo", "GetCVar", "GetTime", "SetCVar",
     "InCombatLockdown", "IsInGroup", "IsInRaid",

@@ -7,8 +7,24 @@ function Object:New()
 end
 
 function Object:GetUseRaidStylePartyFrames()
-    if not EditModeManagerFrame then return false end
-    return EditModeManagerFrame:UseRaidStylePartyFrames() or false
+    if not (EditModeManagerFrame and type(EditModeManagerFrame.UseRaidStylePartyFrames) == "function") then
+        return false
+    end
+    return EditModeManagerFrame:UseRaidStylePartyFrames() == true
+end
+
+function Object:IsEditModeActive()
+    return EditModeManagerFrame and EditModeManagerFrame.editModeActive == true
+end
+
+function Object:OpenRaidStylePartyFramesSetup()
+    if InCombatLockdown and InCombatLockdown() then
+        FoxFrames:Print("Leave combat before opening Edit Mode to enable raid-style party frames.")
+    elseif not EditModeManagerFrame then
+        FoxFrames:Print("Edit Mode is unavailable.")
+    else
+        ShowUIPanel(EditModeManagerFrame)
+    end
 end
 
 function Object:GetClassColorSetting()

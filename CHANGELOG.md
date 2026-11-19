@@ -7,6 +7,9 @@
 - Moved buff markers, discovery, and their organizer into the independent FoxFrames Dots addon.
 - Moved Dots command handling to FoxFrames Dots; `/ffdots` and `/ffdot` work independently of FoxFrames.
 - Register FoxFrames Settings as a standalone Quickbar action without creating a group.
+- Show the standard party-frame warning above the first Party settings section with a larger gold heading and wrapped text aligned with the section title.
+- Removed the empty Main heading from the FoxFrames settings page.
+- Grouped shared raid and raid-style party appearance settings under Raid Frames.
 
 ## 1.2.0
 

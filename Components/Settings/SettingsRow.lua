@@ -248,3 +248,39 @@ function addon:CreateSettingsRow(category, data)
 	Settings.RegisterInitializer(category, initializer)
 	return initializer
 end
+
+FoxFrames_SettingsWarningMixin = {}
+
+local WARNING_TITLE_INSET = 7 -- Matches Blizzard's SettingsListSectionHeaderTemplate.
+
+function FoxFrames_SettingsWarningMixin:UpdateTextWidth()
+	local rowWidth = self:GetWidth()
+	-- The scroll box replaces the template's placeholder width during layout.
+	if rowWidth <= WARNING_TITLE_INSET then
+		return
+	end
+	local width = rowWidth - WARNING_TITLE_INSET
+	self.Title:SetWidth(width)
+	self.Body:SetWidth(width)
+end
+
+function FoxFrames_SettingsWarningMixin:Init(initializer)
+	self.Title:SetPoint("TOPLEFT", self, "TOPLEFT", WARNING_TITLE_INSET, -8)
+	self:UpdateTextWidth()
+	self.Title:SetText(initializer.data.name)
+	self.Body:SetWordWrap(true)
+	self.Body:SetText(initializer.data.message)
+end
+
+function FoxFrames_SettingsWarningMixin:NarrationGetName()
+	return self.Title:GetText() .. ". " .. self.Body:GetText()
+end
+
+function addon:CreateSettingsWarning(category, title, message, isShown)
+	local initializer = Settings.CreateElementInitializer("FoxFrames_SettingsWarningTemplate", {
+		name = title,
+		message = message,
+	})
+	initializer:AddShownPredicate(isShown)
+	Settings.RegisterInitializer(category, initializer)
+end

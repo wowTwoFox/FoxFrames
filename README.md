@@ -1,6 +1,17 @@
 # FoxFrames
 
 FoxFrames customizes Blizzard's party and raid frames in World of Warcraft Retail.
+In a party, FoxFrames customizes only Blizzard's raid-style party frames.
+Enable **Use Raid-Style Party Frames** in Edit Mode for the active layout to
+use those customizations. Party settings remain editable even when it is off.
+**Show In Solo** displays the compact party frame regardless of that setting.
+Blizzard controls the party-frame preview in Edit Mode; the solo preference
+resumes when you exit.
+
+FoxFrames shows a startup reminder when raid-style party frames are off. When
+FoxAuras is also enabled, it shows one reminder for both addons instead.
+**Don't Ask Again** dismisses the startup reminder for both when they are
+enabled together; it does not hide the warning at the top of the Party settings page.
 
 ## Features
 
@@ -16,8 +27,13 @@ Blizzard's built-in party and raid aura countdown text remains hidden.
 
 ## Settings
 
-Open the settings with `/ff`. The Party and Raid pages each have Player Name and
-Player Status groups with three sections:
+Open the settings with `/ff`. On the main page, **Player Frame** controls the
+standalone player frame. **Raid Frames** groups class colors, the custom health
+bar texture, and role icons. Those settings apply to both raid frames and
+raid-style party frames, not standard party frames.
+
+The Party and Raid pages each have Player Name and Player Status groups with
+three sections:
 
 - **Text Style**: Custom or Blizzard Default. Custom unlocks Size and Opacity.
 - **Color**: Blizzard Default, Class Color or Custom. Custom unlocks the color picker.

@@ -8,4 +8,22 @@
 			<OnLoad method="OnLoad"/>
 		</Scripts>
 	</Frame>
+	<Frame name="FoxFrames_SettingsWarningTemplate"
+		mixin="FoxFrames_SettingsWarningMixin"
+		virtual="true">
+		<Size x="1" y="58"/>
+		<Layers>
+			<Layer level="ARTWORK">
+				<FontString parentKey="Title" inherits="GameFontNormalLarge" justifyH="LEFT"/>
+				<FontString parentKey="Body" inherits="GameFontHighlight" justifyH="LEFT" justifyV="TOP">
+					<Anchors>
+						<Anchor point="TOPLEFT" relativeKey="$parent.Title" relativePoint="BOTTOMLEFT" y="-4"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+		<Scripts>
+			<OnSizeChanged method="UpdateTextWidth"/>
+		</Scripts>
+	</Frame>
 </Ui>

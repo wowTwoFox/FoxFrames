@@ -34,16 +34,9 @@ function FF:OpenSettings()
     Settings.OpenToCategory(self._rootCategory:GetID())
 end
 
-local function CreateFramesSettings(rootCategory, options)
-    local opts = type(options) == "table" and options or {}
-    local prefix = (type(opts.prefix) == "string" and opts.prefix ~= "" and opts.prefix) or nil
-
-    if not (rootCategory and prefix) then
-        return
-    end
-
+local function CreatePlayerFrameSettings(rootCategory, prefix)
     SettingsLib:CreateHeader(rootCategory, {
-        name = "Frames",
+        name = "Player Frame",
     })
 
     SettingsCommon:CreateDropdown(rootCategory, {
@@ -59,6 +52,12 @@ local function CreateFramesSettings(rootCategory, options)
         desc = "Control the visibility of the player frame. 'Always' will show the player frame regardless of group status. 'Solo' will only show the player frame when not in a party or raid. 'Never' will hide the player frame regardless of group status.",
         prefix = prefix,
     })
+end
+
+local function CreateRaidFrameAppearanceSettings(rootCategory, prefix)
+    SettingsLib:CreateHeader(rootCategory, {
+        name = "Raid Frames",
+    })
 
     SettingsLib:CreateCheckbox(rootCategory, {
         key = "UseClassColors",
@@ -70,7 +69,7 @@ local function CreateFramesSettings(rootCategory, options)
         set = function(value)
             BlizzardSettings:SetClassColorSetting(value)
         end,
-        desc = "Toggle class colors on Blizzard raid frames.",
+        desc = "Use class colors on health bars in raids and raid-style parties.",
         prefix = prefix,
     })
 
@@ -96,7 +95,7 @@ local function CreateFramesSettings(rootCategory, options)
             end
             FF:UpdateFrames()
         end,
-        desc = "Enable to use a custom health bar texture instead of the default.",
+        desc = "Use a custom health bar texture in raids and raid-style parties.",
         prefix = prefix,
     })
 
@@ -135,27 +134,13 @@ local function CreateFramesSettings(rootCategory, options)
         end,
     })
 
-end
-
-local function CreateRoleIconsSettings(rootCategory, options)
-    local opts = type(options) == "table" and options or {}
-    local prefix = (type(opts.prefix) == "string" and opts.prefix ~= "" and opts.prefix) or nil
-
-    if not (rootCategory and prefix) then
-        return
-    end
-
-    SettingsLib:CreateHeader(rootCategory, {
-        name = "Role Icons",
-    })
-
     SettingsCommon:CreateCheckbox(rootCategory, {
         path = "profile.partyFrame.roleIcons.showTankRoleIcon",
         name = "Show Tank Role Icon",
         onChanged = function(_)
             FF:UpdateFrames()
         end,
-        desc = "Toggle the Tank role icon visibility on the frame.",
+        desc = "Show the Tank role icon in raids and raid-style parties.",
         prefix = prefix,
     })
 
@@ -165,7 +150,7 @@ local function CreateRoleIconsSettings(rootCategory, options)
         onChanged = function(_)
             FF:UpdateFrames()
         end,
-        desc = "Toggle the Healer role icon visibility on the frame.",
+        desc = "Show the Healer role icon in raids and raid-style parties.",
         prefix = prefix,
     })
 
@@ -175,7 +160,7 @@ local function CreateRoleIconsSettings(rootCategory, options)
         onChanged = function(_)
             FF:UpdateFrames()
         end,
-        desc = "Toggle the DPS role icon visibility on the frame.",
+        desc = "Show the DPS role icon in raids and raid-style parties.",
         prefix = prefix,
     })
 end
@@ -187,16 +172,8 @@ function FF:SetupOptions()
     local rootCategory = SettingsLib:CreateRootCategory("Fox Frames")
     self._rootCategory = rootCategory
 
-    SettingsLib:CreateHeader(rootCategory, {
-        name = "Main",
-    })
-    CreateFramesSettings(rootCategory, {
-        prefix = SETTINGS_PREFIX,
-    })
-
-    CreateRoleIconsSettings(rootCategory, {
-        prefix = SETTINGS_PREFIX,
-    })
+    CreatePlayerFrameSettings(rootCategory, SETTINGS_PREFIX)
+    CreateRaidFrameAppearanceSettings(rootCategory, SETTINGS_PREFIX)
 
     ProfileSettings:CreateProfilesSettings(rootCategory, {
         onProfileActivated = function()

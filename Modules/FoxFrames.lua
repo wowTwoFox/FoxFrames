@@ -37,6 +37,7 @@ end
 function FF:ShowPartyFrameIfNeeded()
     if not Blizzard:InSoloMode() then return end
     if not CompactPartyFrame then return end
+    if BlizzardSettings:IsEditModeActive() then return end
 
     if InCombatLockdown and InCombatLockdown() then
         return

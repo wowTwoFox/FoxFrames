@@ -5,6 +5,55 @@ local Utils = addon.Utils
 local DB = addon.DB
 local GlobalsDB = addon.GlobalsDB
 local Blizzard = addon.Blizzard
+local RAID_STYLE_PARTY_FRAMES_DIALOG = "FOX_RAID_STYLE_PARTY_FRAMES"
+
+function FF:GetRaidStylePartyFramesPromptSettings()
+    if self:IsEnabled() and GlobalsDB.db then
+        return GlobalsDB.db.global
+    end
+end
+
+local function MaybePromptForRaidStylePartyFrames()
+    if FF._raidStylePartyFramesPromptChecked then return end
+    -- If both addons are enabled, FoxAuras owns the dialog and syncs the saved dismissal.
+    if FoxAuras and FoxAuras.MaybePromptForRaidStylePartyFrames and FoxAuras:IsEnabled() then return end
+
+    local settings = FF:GetRaidStylePartyFramesPromptSettings()
+    if not settings then return end
+    FF._raidStylePartyFramesPromptChecked = true
+    if settings.skipRaidStylePartyFramesPrompt
+        or not (EditModeManagerFrame and type(EditModeManagerFrame.UseRaidStylePartyFrames) == "function")
+        or EditModeManagerFrame:UseRaidStylePartyFrames() ~= false
+        or _G.FoxRaidStylePartyFramesPromptShown then
+        return
+    end
+
+    if type(StaticPopupDialogs) ~= "table" or type(StaticPopup_Show) ~= "function" then
+        FF:Print("Enable Use Raid-Style Party Frames in Edit Mode for FoxFrames party customizations.")
+        return
+    end
+
+    StaticPopupDialogs[RAID_STYLE_PARTY_FRAMES_DIALOG] = {
+        text = "FoxFrames needs raid-style party frames to customize frames in a party.\n\n"
+            .. "In Edit Mode, select Party Frames, check \"Use Raid-Style Party Frames\", and save the layout.",
+        button1 = "Open Edit Mode",
+        button2 = "Not Now",
+        button3 = "Don't Ask Again",
+        OnAccept = function() BlizzardSettings:OpenRaidStylePartyFramesSetup() end,
+        OnAlt = function() settings.skipRaidStylePartyFramesPrompt = true end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+    }
+
+    if StaticPopup_Show(RAID_STYLE_PARTY_FRAMES_DIALOG) then
+        _G.FoxRaidStylePartyFramesPromptShown = true
+    else
+        FF._raidStylePartyFramesPromptChecked = false
+        FF:Print("The raid-frame setup prompt could not be shown. Enable Use Raid-Style Party Frames in Edit Mode for party customizations.")
+    end
+end
 
 -- PartyFrame layout updates can end up triggering Blizzard's GridLayout/Layouts while
 -- some values are "secret" (e.g. during combat / edit mode) which then throws inside
@@ -14,10 +63,6 @@ local partyLayoutDirty = false
 local partyLayoutInProgress = false
 local lastPartyLayoutReason = nil
 local partyFrameVisibilityScheduled = false
-
-local function IsEditModeActive()
-    return EditModeManagerFrame and EditModeManagerFrame.editModeActive
-end
 
 local function SafeUpdatePartyFrameLayout()
     partyLayoutScheduled = false
@@ -36,7 +81,7 @@ local function SafeUpdatePartyFrameLayout()
     end
 
     -- Don't try to force layout in restricted states.
-    if (InCombatLockdown and InCombatLockdown()) or IsEditModeActive() then
+    if (InCombatLockdown and InCombatLockdown()) or BlizzardSettings:IsEditModeActive() then
         return
     end
 
@@ -58,7 +103,7 @@ local function SafeUpdatePartyFrameLayout()
             reason = lastPartyLayoutReason,
             error = err,
             inCombat = InCombatLockdown and InCombatLockdown() or nil,
-            editMode = IsEditModeActive() or nil,
+            editMode = BlizzardSettings:IsEditModeActive() or nil,
         })
     end
 end
@@ -103,6 +148,16 @@ local function SchedulePartyFrameVisibility()
         partyFrameVisibilityScheduled = false
         FF:ShowPartyFrameIfNeeded()
     end)
+end
+
+local function RestorePartyFramePreview()
+    if not Blizzard:InSoloMode() or (InCombatLockdown and InCombatLockdown()) then
+        return
+    end
+    if CompactPartyFrame and CompactPartyFrame.UpdateVisibility then
+        -- Recompute Blizzard's preview even if Show In Solo already showed the compact frame.
+        CompactPartyFrame:UpdateVisibility()
+    end
 end
 
 -- Update role icons on all frames
@@ -226,7 +281,12 @@ function FF:OnEnable()
     self:RegisterEvent("PARTY_LEADER_CHANGED", GroupChangeEvent)
     self:RegisterEvent("PLAYER_ROLES_ASSIGNED", GroupChangeEvent)
     self:RegisterEvent("COMPACT_UNIT_FRAME_PROFILES_LOADED", GroupChangeEvent)
-    self:RegisterEvent("PLAYER_ENTERING_WORLD", GroupChangeEvent)
+    self:RegisterEvent("PLAYER_ENTERING_WORLD", function(...)
+        GroupChangeEvent(...)
+        if not self._raidStylePartyFramesPromptChecked then
+            C_Timer.After(1, MaybePromptForRaidStylePartyFrames)
+        end
+    end)
     self:RegisterEvent("UNIT_MODEL_CHANGED")
     self:RegisterEvent("PLAYER_REGEN_ENABLED")
     -- PLAYER_REGEN_DISABLED previously used by Targetted Spells / Incoming Casts.
@@ -237,6 +297,10 @@ function FF:OnEnable()
 
     -- Switch DB profiles based on the active Edit Mode layout.
     self:RegisterEvent("EDIT_MODE_LAYOUTS_UPDATED")
+    if EventRegistry then
+        EventRegistry:RegisterCallback("EditMode.Enter", RestorePartyFramePreview, self)
+        EventRegistry:RegisterCallback("EditMode.Exit", SchedulePartyFrameVisibility, self)
+    end
 
     SafeHook("CompactUnitFrame_UpdateRoleIcon", nil, function(frame)
         self:UpdateRoleIcon(frame)
@@ -251,6 +315,10 @@ function FF:OnEnable()
 end
 
 function FF:EDIT_MODE_LAYOUTS_UPDATED()
+    if SettingsPanel and SettingsPanel:IsShown() then
+        addon.SettingsCommon:RefreshSettingsLayout()
+    end
+
     local layout = Blizzard:GetCurrentEditModeLayout()
     local profileName = GetProfileNameFromLayout(layout)
     if not profileName then
@@ -283,5 +351,9 @@ end
 function FF:OnDisable()
     self:Print("Disabled.")
 
+    if EventRegistry then
+        EventRegistry:UnregisterCallback("EditMode.Enter", self)
+        EventRegistry:UnregisterCallback("EditMode.Exit", self)
+    end
     self:UnregisterAllEvents()
 end

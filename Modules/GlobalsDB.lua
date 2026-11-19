@@ -24,6 +24,7 @@ end
 function Object:InitializeDB()
     local defaults = {
         profile = defaultSettings,
+        global = { skipRaidStylePartyFramesPrompt = false },
     }
 
     self.db = LibStub("AceDB-3.0"):New("FoxFramesGlobalsDB", defaults, true)

@@ -214,14 +214,18 @@ function FrameSettings:CreatePartySettings(rootCategory, options)
 
     local category = SettingsLib:CreateCategory(rootCategory, "Party")
 
+    addon:CreateSettingsWarning(
+        category,
+        "Warning: Standard party frames",
+        "Enable Use Raid-Style Party Frames in Edit Mode to apply FoxFrames settings in a party. Show In Solo still works.",
+        function()
+            return not BlizzardSettings:GetUseRaidStylePartyFrames()
+        end
+    )
+
     SettingsLib:CreateHeader(category, {
         name = "Frame Settings",
     })
-
-    SettingsLib:CreateText(
-        category,
-        "You need to enable 'Raid Style Party Frames' in 'Edit Mode' to benefit from these settings."
-    )
 
     SettingsCommon:CreateCheckbox(category, {
         path = "profile.partyFrame.showInSolo",
@@ -229,7 +233,7 @@ function FrameSettings:CreatePartySettings(rootCategory, options)
         onChanged = function(_)
             FF:ShowPartyFrameIfNeeded()
         end,
-        desc = "Toggle the frame visibility when solo.",
+        desc = "Show the compact party frame while solo, regardless of party-frame style. Blizzard controls the preview in Edit Mode.",
         prefix = prefix,
     })
 
