@@ -40,17 +40,17 @@ local function newAPI(withGroups)
 end
 
 local addon, events, messages = newAddon("FoxFrames")
-rawset(_G, "FoxFramesQuickbarAPI", newAPI(true))
+rawset(_G, "FoxBarAPI", newAPI(true))
 addon:SetupQuickbar()
 addon:SetupQuickbar()
 assert(not events.ADDON_LOADED and #messages == 0)
-local actions = _G.FoxFramesQuickbarAPI.actions
+local actions = _G.FoxBarAPI.actions
 assert(actions["FoxFrames:settings"])
 assert(not actions["FoxFrames:toolbarOrganizer"])
 local count = 0
 for _ in pairs(actions) do count = count + 1 end
 assert(count == 1, "FoxFrames should register only its settings action")
-assert(not next(_G.FoxFramesQuickbarAPI.groups), "FoxFrames should not register a Quickbar group")
+assert(not next(_G.FoxBarAPI.groups), "FoxFrames should not register a Quickbar group")
 assert(not actions["FoxFrames:settings"].isActive())
 
 local settingsVisible = false
@@ -79,35 +79,35 @@ assert(settingsOpened == 1 and settingsClosed == 1 and #messages == 1,
 combat = false
 rawset(_G, "SettingsPanel", nil)
 
-rawset(_G, "FoxFramesQuickbarAPI", nil)
+rawset(_G, "FoxBarAPI", nil)
 addon, events, messages = newAddon("FoxFramesDev")
 addon:SetupQuickbar()
 assert(events.ADDON_LOADED and #messages == 0, "Quickbar is optional")
 events.ADDON_LOADED("ADDON_LOADED", "AnotherAddon")
 assert(events.ADDON_LOADED, "unrelated addons must not trigger registration")
-rawset(_G, "FoxFramesQuickbarAPI", newAPI(true))
-events.ADDON_LOADED("ADDON_LOADED", "FoxFramesQuickbar")
+rawset(_G, "FoxBarAPI", newAPI(true))
+events.ADDON_LOADED("ADDON_LOADED", "FoxBar")
 assert(not events.ADDON_LOADED)
-assert(_G.FoxFramesQuickbarAPI.actions["FoxFramesDev:settings"])
-assert(not _G.FoxFramesQuickbarAPI.actions["FoxFramesDev:toolbarOrganizer"])
-assert(not next(_G.FoxFramesQuickbarAPI.groups), "late registration should remain standalone")
+assert(_G.FoxBarAPI.actions["FoxFramesDev:settings"])
+assert(not _G.FoxBarAPI.actions["FoxFramesDev:toolbarOrganizer"])
+assert(not next(_G.FoxBarAPI.groups), "late registration should remain standalone")
 
-rawset(_G, "FoxFramesQuickbarAPI", newAPI(false))
+rawset(_G, "FoxBarAPI", newAPI(false))
 addon, events, messages = newAddon("FoxFrames")
 addon:SetupQuickbar()
-assert(_G.FoxFramesQuickbarAPI.actions["FoxFrames:settings"])
-assert(not next(_G.FoxFramesQuickbarAPI.groups))
+assert(_G.FoxBarAPI.actions["FoxFrames:settings"])
+assert(not next(_G.FoxBarAPI.groups))
 assert(#messages == 0 and not events.ADDON_LOADED, "older Quickbar versions must remain supported")
 
-rawset(_G, "FoxFramesQuickbarAPI", { version = 2 })
+rawset(_G, "FoxBarAPI", { version = 2 })
 addon, events, messages = newAddon("FoxFrames")
 addon:SetupQuickbar()
 assert(#messages == 1 and not events.ADDON_LOADED, "unsupported APIs must be reported")
 
-rawset(_G, "FoxFramesQuickbarAPI", nil)
+rawset(_G, "FoxBarAPI", nil)
 addon, events, messages = newAddon("FoxFrames")
 addon:SetupQuickbar()
-events.ADDON_LOADED("ADDON_LOADED", "FoxFramesQuickbar")
+events.ADDON_LOADED("ADDON_LOADED", "FoxBar")
 assert(#messages == 1 and not events.ADDON_LOADED, "a missing API after load must be reported")
 
 print("Quickbar integration tests passed")

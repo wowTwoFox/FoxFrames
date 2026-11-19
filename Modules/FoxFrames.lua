@@ -356,10 +356,16 @@ function FF:SlashCommand(input)
         Utils:SetDebugEnabled(enable)
         self:Print("Debug logging " .. (enable and "on" or "off"))
     elseif command == "toolbar" then
-        self:Print("The FoxFrames toolbar has been removed. Install FoxFrames Quickbar to use a toolbar.")
+        self:Print("The FoxFrames toolbar has been removed. Install FoxBar to use a toolbar.")
     elseif command == "buffs" then
         local filter = argument:match("^[Ff][Ii][Ll][Tt][Ee][Rr]%s*(.*)$")
-        if argument:lower() == "blizzard hide" or argument:lower() == "blizzard show" then
+        if argument:lower() == "settings show" or argument:lower() == "settings hide" then
+            self:SetExperimentalBuffSettingsShown(argument:lower() == "settings show")
+            return
+        elseif argument:lower():match("^settings") then
+            self:Print("Usage: /ff buffs settings show|hide")
+            return
+        elseif argument:lower() == "blizzard hide" or argument:lower() == "blizzard show" then
             self:SetHideBlizzardBuffs(argument:lower() == "blizzard hide")
             self:Print("Hide Blizzard Buffs " .. (self:GetHideBlizzardBuffs() and "enabled" or "disabled") .. ".")
             return
@@ -412,7 +418,7 @@ function FF:SlashCommand(input)
             Utils:C("80c0ff", "/ff set <setting> <value>") .. " change a setting, e.g. /ff set raidFrame.playerName.placementScale 70\n" ..
             Utils:C("80c0ff", "/ff reset <setting>") .. " restore a setting to its default\n" ..
             Utils:C("80c0ff", "/ff export [diff]") .. " show all settings (add \"diff\" for only those that differ from defaults)\n" ..
-            Utils:C("80c0ff", "/ff buffs [on|off|reset|blizzard hide|show|max <n>|filter <filter>|iconsize <px>|match on|off|spacing <px>|scale <50-200>|timer on|off|glow ...|swipe ...|sizes|enums]") .. " experimental buffs drawn by Blizzard's AuraContainer"
+            Utils:C("80c0ff", "/ff buffs [settings show|hide|on|off|reset|blizzard hide|show|max <n>|filter <filter>|iconsize <px>|match on|off|spacing <px>|scale <50-200>|timer on|off|glow ...|swipe ...|sizes|enums]") .. " experimental buffs drawn by Blizzard's AuraContainer"
         )
     end
 end

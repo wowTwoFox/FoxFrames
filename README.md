@@ -45,21 +45,21 @@ Raid adds "Same as Party" to each dropdown, which is the default.
 
 ## Quickbar
 
-The built-in FoxFrames toolbar has been removed. Install FoxFrames Quickbar for a
+The built-in FoxFrames toolbar has been removed. Install FoxBar for a
 separate customizable toolbar; its arrangement is not migrated from FoxFrames.
 
-If the optional FoxFrames Quickbar addon is enabled, FoxFrames contributes a
-standalone Settings action and FoxFrames Dots contributes a standalone Buff
+If the optional FoxBar addon is enabled, FoxFrames contributes a
+standalone Settings action and FoxAuras contributes a standalone Buff
 Organizer action. Add either action to the toolbar using the Quickbar organizer
-(`/quickbar`); neither is added automatically. The Settings shortcut is unavailable
+(`/foxbar`); neither is added automatically. The Settings shortcut is unavailable
 during combat.
 Quickbar marks each shortcut active while its window is visible. Settings uses
 Blizzard's shared Settings window, so it is active whenever that window is open.
 
-## Dots (FoxFrames Dots addon)
+## Dots (FoxAuras addon)
 
 Dots show markers on party or raid frames while a player has selected helpful buffs.
-Use `/ffdots` to open the buff organizer, which matches
+Use `/foxauras` to open the buff organizer, which matches
 the Cooldown Manager's settings window, and drag buffs into the Primary, Secondary, and
 Tertiary groups. Drop a buff on a group's header to add it to the end, or between icons
 to place it exactly. Select a buff to edit its dot or spell icon style, dot color and, on Retail,
@@ -82,7 +82,7 @@ Seed IDs are provisional: spellbook spells may apply a different aura ID. Differ
 IDs with the same name share one entry, and an observed name change for an existing ID
 updates its entry and dot settings. Passive abilities are not seeded, but their
 eligible auras can still be discovered. Aura data can be restricted, so new buffs and
-ranks must first be seen when their names and IDs are readable. Use `/ffdots spells clear`
+ranks must first be seen when their names and IDs are readable. Use `/foxauras spells clear`
 to reset discovered entries for the current character and specialization; seeds remain
 and current auras are scanned again. Unavailable assigned dots are hidden until they
 are seeded or rediscovered. Clearing discoveries and the organizer's Reset button
@@ -111,21 +111,27 @@ Booleans take `on` or `off`. Colors are set one channel at a time, for example
 `/ff set partyFrame.playerName.text.color.r 0.5`.
 ### Buffs
 
-The experimental buffs feature is normally configured on the Buffs settings page.
+Experimental buffs and their settings are hidden by default.
+Use `/ff buffs settings show` followed by `/reload` to reveal them.
+Use `/ff buffs settings hide` to disable the experimental renderer without
+clearing its configuration, then `/reload` to hide its settings.
+While hidden, `/ff buffs on` cannot activate the renderer.
+This does not affect Dots or Blizzard's native buff visibility.
+When shown, the experimental buffs feature has its own **Buffs (Experimental)**
+settings category alongside Party and Raid, rather than appearing inside Party.
 Without an argument, `/ff buffs` prints the current status.
 Enable **Hide Blizzard Buffs** to hide built-in party and raid buffs independently
 of the experimental buff display. The setting persists across reloads and does
 not hide debuffs. Changes made in combat apply after combat. You can also use
-`/ff buffs blizzard hide` or `/ff buffs blizzard show`. When FoxFrames Dots is
+`/ff buffs blizzard hide` or `/ff buffs blizzard show`. When FoxAuras is
 installed, its organizer controls the same native `raidFramesDisplayBuffs` CVar.
 This is Blizzard's global preference, not an addon-profile setting. Old saved
 hide settings are ignored; the addon no longer modifies Blizzard frame buff counts.
 In custom Enabled mode, the default filter is `HELPFUL|RAID` on Forever and
 `HELPFUL|RAID_IN_COMBAT` on Retail. Forever's `RAID_IN_COMBAT` filter can exclude
-buffs such as Rejuvenation even when Blizzard displays them. When both addons are installed,
-FoxFrames Dots discovery uses the
-custom filter, or the cover-mode combat filter; already selected
-dots retain their existing display logic. An explicitly configured filter still takes
+buffs such as Rejuvenation even when Blizzard displays them. FoxAuras
+uses its own discovery filters, unaffected by these settings.
+An explicitly configured filter still takes
 precedence in custom Enabled mode.
 On Forever, Cover Blizzard Buffs uses `HELPFUL|RAID` both in and out of combat,
 matching the default filter in custom Enabled mode. The filter approximates
@@ -173,7 +179,7 @@ Retail 12.0.1, 12.0.5 and 12.1.5 (Interface `120001`, `120005`, `120105`).
 
 ## Development
 
-After moving the local FoxFrames, FoxFrames Quickbar, and FoxFrames Dots projects into
+After moving the local FoxFrames, FoxBar, and FoxAuras projects into
 `~/Developer/wow_addons`, update their Retail and Forever AddOns symlinks with:
 
 ```
@@ -197,11 +203,12 @@ luacheck .
 
 The `.luacheckrc` lists the WoW globals the addon uses and skips `Libs/`.
 
-Run `lua tests/quickbar_integration.lua` for optional Quickbar registration and shortcuts.
-Run `lua tests/settings_main.lua` for the main settings controls. FoxFrames Dots has its own
-tests and release checks in `../FoxFramesDots`. In-game testing is still needed for Blizzard's
+Run `lua tests/quickbar_integration.lua` for optional FoxBar registration and shortcuts.
+Run `lua tests/settings_main.lua` for the main settings controls. FoxAuras has its own
+tests and release checks in `../FoxAuras`. In-game testing is still needed for Blizzard's
 actual APIs.
 
-To test a dev build alongside a release, link the repository into the AddOns folder as
-`FoxFramesDev`; the game loads `FoxFramesDev.toc` (gitignored) for it. Enable only one
-copy at a time, since both use the same saved variables.
+The source folder is named `FoxFrames`. The linker uses `FoxFramesDev` as the Retail
+AddOns symlink name to distinguish it from an installed release; Forever uses
+`FoxFrames`. The Retail alias loads `FoxFramesDev.toc` (gitignored).
+Enable only one copy at a time, since both use the same saved variables.

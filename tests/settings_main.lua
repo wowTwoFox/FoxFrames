@@ -1,5 +1,6 @@
 local buttons, checkboxes = {}, {}
-local rows = {}
+local categories, buffSettings, rows = {}, {}, {}
+local showBuffs = false
 local warnings = {}
 local function AddRow(category, key)
     rows[category] = rows[category] or {}
@@ -15,6 +16,7 @@ local settingsLib = {
     end,
     CreateCategory = function(_, parent, name)
         local category = { parent = parent, name = name }
+        categories[#categories + 1] = category
         return category
     end,
     CreateHeader = function(_, category, info) AddRow(category, info.name) end,
@@ -31,7 +33,7 @@ local settingsLib = {
     end,
 }
 rawset(_G, "LibStub", function() return settingsLib end)
-FoxFrames = {}
+FoxFrames = { AreExperimentalBuffSettingsShown = function() return showBuffs end }
 local addon = {
     Utils = {},
     DB = {
@@ -60,7 +62,9 @@ local addon = {
     },
     ProfileSettings = { CreateProfilesSettings = function() end },
     FrameSettings = { CreatePartySettings = function() end, CreateRaidSettings = function() end },
-    BuffSettings = { CreateBuffSettings = function() end },
+    BuffSettings = { CreateBuffSettings = function(_, category, options)
+        buffSettings[#buffSettings + 1] = { category = category, prefix = options.prefix }
+    end },
 }
 assert(loadfile("Settings/Settings.lua"))("FoxFrames", addon)
 FoxFrames:SetupOptions()
@@ -85,6 +89,14 @@ customTextureEnabled = true
 assert(textureDropdown.parentCheck(), "the texture picker should require the custom texture toggle")
 assert(not buttons["Open Dot Buff Organizer"])
 assert(not buttons["Open Toolbar Organizer"] and not checkboxes.ShowToolbar)
+assert(#categories == 0 and #buffSettings == 0, "hidden buffs must not create an empty settings category")
+showBuffs = true
+FoxFrames:SetupOptions()
+assert(#categories == 1 and categories[1].name == "Buffs (Experimental)")
+assert(categories[1].parent == FoxFrames._rootCategory)
+assert(#buffSettings == 1 and buffSettings[1].category == categories[1]
+    and buffSettings[1].prefix == "FoxFrames_ExperimentalBuffs_",
+    "buff controls must be registered under their own category")
 
 local usesRaidStyle = false
 BlizzardSettings = { GetUseRaidStylePartyFrames = function() return usesRaidStyle end }

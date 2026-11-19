@@ -69,6 +69,12 @@ FoxFrames:SlashCommand("buffs blizzard hide")
 assert(hideRequested == true, "hide command must invoke the Blizzard buff experiment")
 FoxFrames:SlashCommand("buffs blizzard show")
 assert(hideRequested == false, "show command must restore Blizzard buff counts")
+local settingsShown
+FoxFrames.SetExperimentalBuffSettingsShown = function(_, value) settingsShown = value end
+FoxFrames:SlashCommand("buffs settings show")
+assert(settingsShown == true)
+FoxFrames:SlashCommand("buffs settings hide")
+assert(settingsShown == false)
 assert(loadfile("Core.lua"))("FoxFrames", addon)
 FoxFrames.EDIT_MODE_LAYOUTS_UPDATED = function() end
 FoxFrames.InAllowedGroup = function() return false end

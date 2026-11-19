@@ -49,9 +49,29 @@ local function GetProfile()
     return globals and globals.GetDBProfile and globals:GetDBProfile()
 end
 
+function FF:AreExperimentalBuffSettingsShown()
+    local profile = GetProfile()
+    return profile ~= nil and profile.showExperimentalBuffSettings == true
+end
+
+function FF:SetExperimentalBuffSettingsShown(shown)
+    local profile = GetProfile()
+    if not profile then
+        self:Print("Experimental buff settings are unavailable.")
+        return
+    end
+    profile.showExperimentalBuffSettings = shown and true or nil
+    for _, frame in ipairs(Blizzard:GetFrames()) do
+        self:UpdateAuraContainer(frame)
+    end
+    self:RebuildAuraContainers()
+    self:Print("Experimental buff settings " .. (shown and "shown" or "hidden")
+        .. ". Reload the UI (/reload) to update the settings page.")
+end
+
 function FF:IsAuraContainerEnabled()
     local profile = GetProfile()
-    return profile ~= nil and profile.auraContainer == true
+    return self:AreExperimentalBuffSettingsShown() and profile.auraContainer == true
 end
 
 local function GetFilter(inCombat)
@@ -112,7 +132,7 @@ function FF:SetHideBlizzardBuffs(hidden)
         ReportVisibilityError(ok and "raidFramesDisplayBuffs did not change" or tostring(err))
         return
     end
-    local dots = _G.FoxFramesDots
+    local dots = _G.FoxAuras
     if dots and dots.OnBlizzardBuffVisibilityChanged then
         dots:OnBlizzardBuffVisibilityChanged()
     end
@@ -634,6 +654,7 @@ function FF:UpdateAuraContainer(frame)
     local container = frame._ffAuraContainerWidget
     if not self:IsAuraContainerEnabled() then
         if container then
+            Run("enable", container.SetEnabled, container, false)
             container:Hide()
         end
         return
@@ -720,7 +741,7 @@ function FF:SetAuraContainerEnabled(enabled)
         self:UpdateAuraContainer(frame)
     end
     ForEachContainer(function(container)
-        Run("enable", container.SetEnabled, container, enabled and true or false)
+        Run("enable", container.SetEnabled, container, self:IsAuraContainerEnabled())
     end)
     return true
 end

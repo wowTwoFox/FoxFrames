@@ -189,4 +189,11 @@ function FF:SetupOptions()
     FrameSettings:CreateRaidSettings(rootCategory, {
         prefix = RAID_FRAME_PREFIX,
     })
+
+    if self:AreExperimentalBuffSettingsShown() then
+        local category = SettingsLib:CreateCategory(rootCategory, "Buffs (Experimental)")
+        addon.BuffSettings:CreateBuffSettings(category, {
+            prefix = SETTINGS_PREFIX .. "ExperimentalBuffs_",
+        })
+    end
 end

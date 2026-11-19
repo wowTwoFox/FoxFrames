@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- Removed the built-in toolbar and its organizer. FoxFrames Quickbar can provide
-  optional Settings and FoxFrames Dots Organizer shortcuts; toolbar arrangements are not migrated.
-- Moved buff markers, discovery, and their organizer into the independent FoxFrames Dots addon.
-- Moved Dots command handling to FoxFrames Dots; `/ffdots` and `/ffdot` work independently of FoxFrames.
+- Removed the built-in toolbar and its organizer. FoxBar can provide
+  optional Settings and FoxAuras Organizer shortcuts; toolbar arrangements are not migrated.
+- Moved buff markers, discovery, and their organizer into the independent FoxAuras addon.
+- Moved Dots command handling to FoxAuras; `/foxauras` and `/foxaura` work independently of FoxFrames.
 - Register FoxFrames Settings as a standalone Quickbar action without creating a group.
 - Show the standard party-frame warning above the first Party settings section with a larger gold heading and wrapped text aligned with the section title.
 - Removed the empty Main heading from the FoxFrames settings page.

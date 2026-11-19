@@ -24,10 +24,10 @@ local actionNames = {
 local function RegisterActions()
     if registered then return true end
 
-    local api = _G.FoxFramesQuickbarAPI
+    local api = _G.FoxBarAPI
     if not api then return false end
     if api.version ~= 1 or type(api.RegisterAction) ~= "function" then
-        FF:Print("FoxFrames Quickbar has an unsupported API version; shortcuts were not registered.")
+        FF:Print("FoxBar has an unsupported API version; shortcuts were not registered.")
         return true
     end
 
@@ -47,10 +47,10 @@ end
 function addon:SetupQuickbar()
     if RegisterActions() then return end
     FF:RegisterEvent("ADDON_LOADED", function(_, loadedAddon)
-        if loadedAddon == "FoxFramesQuickbar" then
+        if loadedAddon == "FoxBar" then
             FF:UnregisterEvent("ADDON_LOADED")
             if not RegisterActions() then
-                FF:Print("FoxFrames Quickbar loaded without its API; shortcuts were not registered.")
+                FF:Print("FoxBar loaded without its API; shortcuts were not registered.")
             end
         end
     end)

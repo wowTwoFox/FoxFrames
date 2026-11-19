@@ -58,6 +58,9 @@ LibStub = function() return settings end
 addon.SettingsCommon = { AddFrameSettings = function() end }
 assert(loadfile("Settings/BuffSettings.lua"))("FoxFrames", addon)
 addon.BuffSettings:CreateBuffSettings({}, { prefix = "test" })
+assert(next(checkboxes) == nil, "experimental settings must be hidden by default")
+profile.showExperimentalBuffSettings = true
+addon.BuffSettings:CreateBuffSettings({}, { prefix = "test" })
 local checkbox = assert(checkboxes.Buffs_hideBlizzardBuffs)
 value = "0"
 assert(checkbox.get() and not checkbox.parent)

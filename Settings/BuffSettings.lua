@@ -20,6 +20,9 @@ local SORT_ORDER = { "EXPIRATION", "DEFAULT", "IMPORTANT", "NAME_ONLY", "NAME", 
 local GLOW_ORDER = { "ring", "proc", "alert", "border", "tint", "none" }
 
 function BuffSettings:CreateBuffSettings(category, options)
+    if not FF:AreExperimentalBuffSettingsShown() then
+        return
+    end
     local opts = type(options) == "table" and options or {}
     local prefix = (type(opts.prefix) == "string" and opts.prefix ~= "" and opts.prefix) or nil
     if not (category and prefix) then

@@ -282,9 +282,6 @@ function FrameSettings:CreatePartySettings(rootCategory, options)
         end,
     })
 
-    addon.BuffSettings:CreateBuffSettings(category, {
-        prefix = prefix,
-    })
 end
 
 function FrameSettings:CreateRaidSettings(rootCategory, options)
