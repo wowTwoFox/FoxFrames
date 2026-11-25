@@ -21,7 +21,6 @@ assert(type(SettingsCommon.CreateSlider) == "function", "FoxFrames: SettingsComm
 
 assert(FrameSettings, "FoxFrames: FrameSettings module missing (load order issue)")
 assert(type(FrameSettings.CreatePartySettings) == "function", "FoxFrames: FrameSettings missing CreatePartySettings")
-assert(type(FrameSettings.CreateRaidSettings) == "function", "FoxFrames: FrameSettings missing CreateRaidSettings")
 
 local PLAYER_FRAME_SHOW_TYPE_LABELS = {
     [DB.PLAYER_FRAME_SHOW_TYPES.ALWAYS] = "Always",
@@ -168,11 +167,13 @@ end
 function FF:SetupOptions()
     -- Build the options using LibEQOL
     local PARTY_FRAME_PREFIX = SETTINGS_PREFIX .. "PartyFrame_"
-    local RAID_FRAME_PREFIX = SETTINGS_PREFIX .. "RaidFrame_"
     local rootCategory = SettingsLib:CreateRootCategory("Fox Frames")
     self._rootCategory = rootCategory
 
     CreatePlayerFrameSettings(rootCategory, SETTINGS_PREFIX)
+    FrameSettings:CreatePartySettings(rootCategory, {
+        prefix = PARTY_FRAME_PREFIX,
+    })
     CreateRaidFrameAppearanceSettings(rootCategory, SETTINGS_PREFIX)
 
     ProfileSettings:CreateProfilesSettings(rootCategory, {
@@ -182,18 +183,4 @@ function FF:SetupOptions()
         prefix = SETTINGS_PREFIX,
     })
 
-    FrameSettings:CreatePartySettings(rootCategory, {
-        prefix = PARTY_FRAME_PREFIX,
-    })
-
-    FrameSettings:CreateRaidSettings(rootCategory, {
-        prefix = RAID_FRAME_PREFIX,
-    })
-
-    if self:AreExperimentalBuffSettingsShown() then
-        local category = SettingsLib:CreateCategory(rootCategory, "Buffs (Experimental)")
-        addon.BuffSettings:CreateBuffSettings(category, {
-            prefix = SETTINGS_PREFIX .. "ExperimentalBuffs_",
-        })
-    end
 end

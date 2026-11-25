@@ -4,22 +4,21 @@ FoxFrames customizes Blizzard's party and raid frames in World of Warcraft Retai
 In a party, FoxFrames customizes only Blizzard's raid-style party frames.
 Enable **Use Raid-Style Party Frames** in Edit Mode for the active layout to
 use those customizations. Party settings remain editable even when it is off.
-**Show In Solo** displays the compact party frame regardless of that setting.
+The **Party Frames** section on the main settings page includes **Show In Solo**,
+which displays the compact party frame regardless of that setting.
 Blizzard controls the party-frame preview in Edit Mode; the solo preference
 resumes when you exit.
 
 FoxFrames shows a startup reminder when raid-style party frames are off. When
 FoxAuras is also enabled, it shows one reminder for both addons instead.
 **Don't Ask Again** dismisses the startup reminder for both when they are
-enabled together; it does not hide the warning at the top of the Party settings page.
+enabled together; it does not hide the warning in the Party Frames settings section.
 
 ## Features
 
 - Always show the party frames, even when solo.
 - Re-center the party frames and choose their anchor point.
-- Custom health bar texture, role icons, player name and status text.
-- Separate Party and Raid settings pages. Player Name and Player Status each have
-  collapsible Text Style, Color and Placement sections.
+- Custom health bar texture and role icons.
 - Settings profiles that switch automatically with your Edit Mode layout.
 
 FoxFrames follows your Edit Mode settings for icon sizes and aura layout.
@@ -28,20 +27,13 @@ Blizzard's built-in party and raid aura countdown text remains hidden.
 ## Settings
 
 Open the settings with `/ff`. On the main page, **Player Frame** controls the
-standalone player frame. **Raid Frames** groups class colors, the custom health
-bar texture, and role icons. Those settings apply to both raid frames and
+standalone player frame. **Party Frames** contains solo visibility, the party
+title, and anchoring controls. **Raid Frames** groups class colors, the custom
+health bar texture, and role icons. Those settings apply to both raid frames and
 raid-style party frames, not standard party frames.
 
-The Party and Raid pages each have Player Name and Player Status groups with
-three sections:
-
-- **Text Style**: Custom or Blizzard Default. Custom unlocks Size and Opacity.
-- **Color**: Blizzard Default, Class Color or Custom. Custom unlocks the color picker.
-- **Placement**: Custom or Blizzard Default. Custom unlocks Anchor To (unit frame or
-  health bar), Position (inside or outside the frame), Position Offset, Align and
-  Alignment Offset.
-
-Raid adds "Same as Party" to each dropdown, which is the default.
+Player name and status appearance and placement follow Blizzard's settings.
+FoxFrames no longer applies its saved name or status settings.
 
 ## Quickbar
 
@@ -99,77 +91,19 @@ your chosen colors take precedence.
 | `/ff` | Open the settings |
 | `/ff status` | Print client version, compatibility, group and frame diagnostics |
 | `/ff debug [on\|off]` | Toggle debug logging in chat (saved across reloads) |
-| `/ff list [setting]` | List settings and their values; changed ones are marked. Example: `/ff list raidFrame.playerName` |
+| `/ff list [setting]` | List settings and their values; changed ones are marked. Example: `/ff list partyFrame` |
 | `/ff get <setting>` | Show one setting |
-| `/ff set <setting> <value>` | Change a setting. Example: `/ff set raidFrame.playerName.placementScale 70` |
+| `/ff set <setting> <value>` | Change a setting. Example: `/ff set partyFrame.showTitle on` |
 | `/ff reset <setting>` | Restore a setting to its default |
 | `/ff export` | Show all settings in a copyable window |
 | `/ff export diff` | Show only the settings that differ from their defaults |
 
 Setting paths are the ones shown by `/ff list` (without the leading `profile.`).
-Booleans take `on` or `off`. Colors are set one channel at a time, for example
-`/ff set partyFrame.playerName.text.color.r 0.5`.
-### Buffs
-
-Experimental buffs and their settings are hidden by default.
-Use `/ff buffs settings show` followed by `/reload` to reveal them.
-Use `/ff buffs settings hide` to disable the experimental renderer without
-clearing its configuration, then `/reload` to hide its settings.
-While hidden, `/ff buffs on` cannot activate the renderer.
-This does not affect Dots or Blizzard's native buff visibility.
-When shown, the experimental buffs feature has its own **Buffs (Experimental)**
-settings category alongside Party and Raid, rather than appearing inside Party.
-Without an argument, `/ff buffs` prints the current status.
-Enable **Hide Blizzard Buffs** to hide built-in party and raid buffs independently
-of the experimental buff display. The setting persists across reloads and does
-not hide debuffs. Changes made in combat apply after combat. You can also use
-`/ff buffs blizzard hide` or `/ff buffs blizzard show`. When FoxAuras is
-installed, its organizer controls the same native `raidFramesDisplayBuffs` CVar.
-This is Blizzard's global preference, not an addon-profile setting. Old saved
-hide settings are ignored; the addon no longer modifies Blizzard frame buff counts.
-In custom Enabled mode, the default filter is `HELPFUL|RAID` on Forever and
-`HELPFUL|RAID_IN_COMBAT` on Retail. Forever's `RAID_IN_COMBAT` filter can exclude
-buffs such as Rejuvenation even when Blizzard displays them. FoxAuras
-uses its own discovery filters, unaffected by these settings.
-An explicitly configured filter still takes
-precedence in custom Enabled mode.
-On Forever, Cover Blizzard Buffs uses `HELPFUL|RAID` both in and out of combat,
-matching the default filter in custom Enabled mode. The filter approximates
-Blizzard's buff selection and may not cover every icon.
-Cover Blizzard Buffs mode uses Blizzard's default aura ordering rather than the
-custom-mode sort setting to help align covered icons with their underlying tooltips.
-It matches the frame's buff size, position, and grid arrangement. Blizzard can
-also display private buffs or shift its icons for a dispel overlay; the experimental
-container cannot always reproduce those private changes, so some icons may still
-remain visible or differ from the underlying tooltip.
-
-| Command | Description |
-|---|---|
-| `/ff buffs on\|off` | Enable or disable the buffs |
-| `/ff buffs reset` | Reset all buff settings |
-| `/ff buffs max <n>` | Maximum number of buffs |
-| `/ff buffs filter <filter>` | Aura filter string |
-| `/ff buffs iconsize <px>` | Base icon size |
-| `/ff buffs scale <50-200>` | Icon scale in percent |
-| `/ff buffs spacing <px>` | Spacing between icons |
-| `/ff buffs match on\|off` | Cover Blizzard's buffs |
-| `/ff buffs timer on\|off` | Show or hide the cooldown timer text |
-| `/ff buffs swipe on\|off` | Show or hide the cooldown swipe |
-| `/ff buffs swipe edge on\|off` | Swipe edge line |
-| `/ff buffs swipe reverse on\|off` | Reverse the swipe direction |
-| `/ff buffs swipe alpha <0-1>` | Swipe opacity |
-| `/ff buffs swipe color <RRGGBB>` | Swipe color |
-| `/ff buffs swipe reset` | Reset the swipe look |
-| `/ff buffs glow style ring\|proc\|alert\|border\|tint\|none` | Expiring glow style |
-| `/ff buffs glow color <RRGGBB>` | Glow color (or `r g b` from 0 to 1) |
-| `/ff buffs glow alpha <0-1>` | Glow opacity |
-| `/ff buffs glow pulse <seconds>` | Pulse length (0 is steady) |
-| `/ff buffs glow min <0-1>` | Lowest opacity of the pulse |
-| `/ff buffs glow fadein <0-2>` | Fade-in seconds (0 is off) |
-| `/ff buffs glow size <n>` | Glow scale, or border pixels for the border style |
-| `/ff buffs glow reset` | Reset the glow look |
-| `/ff buffs sizes` | Print the icon sizes in use (debugging) |
-| `/ff buffs enums` | Dump Blizzard's aura related enums (debugging) |
+Booleans take `on` or `off`.
+FoxFrames' experimental buffs have been removed. Use FoxAuras for buff
+customization and its settings to control Blizzard buff visibility. Saved
+experimental settings are no longer used, and existing Blizzard buff visibility
+preferences are not changed.
 
 `/foxframes` works as an alias for `/ff`.
 

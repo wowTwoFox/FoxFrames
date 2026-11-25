@@ -21,7 +21,17 @@ function FF:InAllowedGroup()
 end
 
 function FF:SetAllowAnyAnchoring()
-    local alwaysUseTopLeftAnchor = not DB:GetAllowAnyAnchoring()
+    local allowAnyAnchoring = DB:GetAllowAnyAnchoring()
+    local unitAffectingCombat = _G.UnitAffectingCombat
+    local inCombat = unitAffectingCombat and unitAffectingCombat("player") or false
+    local alwaysUseTopLeftAnchor = not allowAnyAnchoring
+
+    Utils:Log("Setting PartyFrame anchoring policy", {
+        alwaysUseTopLeftAnchor = alwaysUseTopLeftAnchor,
+        requestedAllowAnyAnchoring = allowAnyAnchoring,
+        inCombatLockdown = InCombatLockdown and InCombatLockdown() or false,
+        unitAffectingCombat = inCombat,
+    })
 
     if PartyFrame then
         PartyFrame.alwaysUseTopLeftAnchor = alwaysUseTopLeftAnchor
@@ -182,13 +192,6 @@ function FF:ExportSettings(diffOnly)
     end
     Add("FoxFramesDB (profile " .. tostring(DB.storage and DB.storage:GetCurrentProfile()) .. ")", DB.db)
     Add("FoxFramesGlobalsDB", addon.GlobalsDB and addon.GlobalsDB.db)
-
-    if full and self.GetAuraContainerExportLines then
-        lines[#lines + 1] = "-- Buffs (effective values)"
-        for _, l in ipairs(self:GetAuraContainerExportLines()) do
-            lines[#lines + 1] = "  " .. l
-        end
-    end
 
     if not exportFrame then
         local frame = CreateFrame("Frame", "FoxFramesExportFrame", UIParent, "BasicFrameTemplateWithInset")
@@ -358,67 +361,18 @@ function FF:SlashCommand(input)
     elseif command == "toolbar" then
         self:Print("The FoxFrames toolbar has been removed. Install FoxBar to use a toolbar.")
     elseif command == "buffs" then
-        local filter = argument:match("^[Ff][Ii][Ll][Tt][Ee][Rr]%s*(.*)$")
-        if argument:lower() == "settings show" or argument:lower() == "settings hide" then
-            self:SetExperimentalBuffSettingsShown(argument:lower() == "settings show")
-            return
-        elseif argument:lower():match("^settings") then
-            self:Print("Usage: /ff buffs settings show|hide")
-            return
-        elseif argument:lower() == "blizzard hide" or argument:lower() == "blizzard show" then
-            self:SetHideBlizzardBuffs(argument:lower() == "blizzard hide")
-            self:Print("Hide Blizzard Buffs " .. (self:GetHideBlizzardBuffs() and "enabled" or "disabled") .. ".")
-            return
-        elseif argument:lower():match("^blizzard") then
-            self:Print("Usage: /ff buffs blizzard hide|show")
-            return
-        elseif filter then
-            self:SetAuraContainerFilter(filter:upper())
-        elseif argument:lower():match("^max%s") then
-            self:SetAuraContainerMax(argument:match("^%S+%s+(%d+)"))
-        elseif argument:lower():match("^spacing%s") then
-            self:SetAuraContainerSpacing(argument:match("^%S+%s+(%d+)"))
-        elseif argument:lower():match("^iconsize%s") then
-            self:SetAuraContainerIconSize(argument:match("^%S+%s+(%d+)"))
-        elseif argument:lower():match("^match%s") then
-            self:SetAuraContainerMatchEditMode(argument:lower():match("^match%s+(%S+)") == "on")
-        elseif argument:lower() == "reset" then
-            self:ResetAuraContainer()
-        elseif argument:lower():match("^scale%s") then
-            self:SetAuraContainerIconScale(argument:match("^%S+%s+(%S+)"))
-        elseif argument:lower():match("^swipe") then
-            self:HandleAuraContainerSwipeCommand(argument:match("^%S+%s*(.*)$"))
-            return
-        elseif argument:lower():match("^glow") then
-            self:HandleAuraContainerGlowCommand(argument:match("^%S+%s*(.*)$"))
-            return
-        elseif argument:lower():match("^timer%s") then
-            self:SetAuraContainerShowTimer(argument:lower():match("^timer%s+(%S+)") == "on")
-        elseif argument:lower() == "dump" then
-            self:DumpAuraContainer()
-            return
-        elseif argument:lower() == "sizes" then
-            self:PrintAuraContainerSizes()
-            return
-        elseif argument:lower() == "enums" then
-            self:DumpAuraContainerEnums()
-            return
-        elseif argument:lower() == "on" or argument:lower() == "off" then
-            self:SetAuraContainerEnabled(argument:lower() == "on")
-        end
-        self:PrintAuraContainerStatus()
+        self:Print("FoxFrames experimental buffs have been removed. Use FoxAuras for buff customization.")
     else
         self:Print(
             Utils:C("ffd100", "Usage: \n") ..
             Utils:C("80c0ff", "/ff") .. " open config\n" ..
             Utils:C("80c0ff", "/ff status") .. " show client and frame diagnostics\n" ..
             Utils:C("80c0ff", "/ff debug [on|off]") .. " toggle debug logging\n" ..
-            Utils:C("80c0ff", "/ff list [setting]") .. " list settings and values, e.g. /ff list partyFrame.playerName\n" ..
+            Utils:C("80c0ff", "/ff list [setting]") .. " list settings and values, e.g. /ff list partyFrame\n" ..
             Utils:C("80c0ff", "/ff get <setting>") .. " show one setting\n" ..
-            Utils:C("80c0ff", "/ff set <setting> <value>") .. " change a setting, e.g. /ff set raidFrame.playerName.placementScale 70\n" ..
+            Utils:C("80c0ff", "/ff set <setting> <value>") .. " change a setting, e.g. /ff set partyFrame.showTitle on\n" ..
             Utils:C("80c0ff", "/ff reset <setting>") .. " restore a setting to its default\n" ..
-            Utils:C("80c0ff", "/ff export [diff]") .. " show all settings (add \"diff\" for only those that differ from defaults)\n" ..
-            Utils:C("80c0ff", "/ff buffs [settings show|hide|on|off|reset|blizzard hide|show|max <n>|filter <filter>|iconsize <px>|match on|off|spacing <px>|scale <50-200>|timer on|off|glow ...|swipe ...|sizes|enums]") .. " experimental buffs drawn by Blizzard's AuraContainer"
+            Utils:C("80c0ff", "/ff export [diff]") .. " show all settings (add \"diff\" for only those that differ from defaults)"
         )
     end
 end
@@ -475,10 +429,7 @@ function FF:UpdateFrame(frame)
         end
     end
 
-    self:ApplyPlayerStatusSettingsForFrame(frame)
-    self:ApplyPlayerNameSettingsForFrame(frame)
     self:UpdateTextures(frame)
-    self:UpdateAuraContainer(frame)
 end
 
 function FF:UpdateFrames(reason)
@@ -497,8 +448,6 @@ end
 function FF:SetupFrames(reason)
     Utils:Log("Setting up frames (" .. tostring(reason or "direct call") .. ")")
     self:SetAllowAnyAnchoring()
-    self:ApplyPlayerStatusSettings()
-    self:ApplyPlayerNameSettings()
     self:ShowPartyFrameTitleIfNeeded()
     self:ShowPlayerFrameIfNeeded()
     self:UpdateFrames(reason)

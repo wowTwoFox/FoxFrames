@@ -1,7 +1,7 @@
 local buttons, checkboxes = {}, {}
-local categories, buffSettings, rows = {}, {}, {}
-local showBuffs = false
+local categories, rows = {}, {}
 local warnings = {}
+local partyControls = {}
 local function AddRow(category, key)
     rows[category] = rows[category] or {}
     table.insert(rows[category], key)
@@ -33,7 +33,7 @@ local settingsLib = {
     end,
 }
 rawset(_G, "LibStub", function() return settingsLib end)
-FoxFrames = { AreExperimentalBuffSettingsShown = function() return showBuffs end }
+FoxFrames = {}
 local addon = {
     Utils = {},
     DB = {
@@ -48,10 +48,11 @@ local addon = {
     },
     SettingsCommon = {
         GetTextures = function() return { { path = "texture" } } end,
-        AddFrameSettings = function() end,
-        AddTextSettings = function() end,
+        AddFrameSettings = function() error("name and status placement controls must not be registered") end,
+        AddTextSettings = function() error("name and status text controls must not be registered") end,
         CreateCheckbox = function(_, category, info)
             AddRow(category, info.path)
+            if info.path:match("^profile%.partyFrame%.") then partyControls[info.path] = info end
             if info.path == "profile.partyFrame.healthBar.useCustomTexture" then
                 textureToggle = {}
                 return textureToggle
@@ -61,53 +62,9 @@ local addon = {
         CreateSlider = function() end,
     },
     ProfileSettings = { CreateProfilesSettings = function() end },
-    FrameSettings = { CreatePartySettings = function() end, CreateRaidSettings = function() end },
-    BuffSettings = { CreateBuffSettings = function(_, category, options)
-        buffSettings[#buffSettings + 1] = { category = category, prefix = options.prefix }
-    end },
 }
-assert(loadfile("Settings/Settings.lua"))("FoxFrames", addon)
-FoxFrames:SetupOptions()
-local expectedRows = {
-    "Player Frame",
-    "profile.playerFrame.showType",
-    "Raid Frames",
-    "UseClassColors",
-    "profile.partyFrame.healthBar.useCustomTexture",
-    "HealthBarTexture",
-    "profile.partyFrame.roleIcons.showTankRoleIcon",
-    "profile.partyFrame.roleIcons.showHealerRoleIcon",
-    "profile.partyFrame.roleIcons.showDPSRoleIcon",
-}
-local rootRows = rows[FoxFrames._rootCategory]
-assert(#rootRows == #expectedRows, "only show Player Frame and Raid Frames settings on the root page")
-for index, expected in ipairs(expectedRows) do
-    assert(rootRows[index] == expected, "expected " .. expected .. " at root row " .. index)
-end
-assert(textureToggle and textureDropdown.parent == textureToggle and not textureDropdown.parentCheck())
-customTextureEnabled = true
-assert(textureDropdown.parentCheck(), "the texture picker should require the custom texture toggle")
-assert(not buttons["Open Dot Buff Organizer"])
-assert(not buttons["Open Toolbar Organizer"] and not checkboxes.ShowToolbar)
-assert(#categories == 0 and #buffSettings == 0, "hidden buffs must not create an empty settings category")
-showBuffs = true
-FoxFrames:SetupOptions()
-assert(#categories == 1 and categories[1].name == "Buffs (Experimental)")
-assert(categories[1].parent == FoxFrames._rootCategory)
-assert(#buffSettings == 1 and buffSettings[1].category == categories[1]
-    and buffSettings[1].prefix == "FoxFrames_ExperimentalBuffs_",
-    "buff controls must be registered under their own category")
-
 local usesRaidStyle = false
 BlizzardSettings = { GetUseRaidStylePartyFrames = function() return usesRaidStyle end }
-addon.DB.storage = {
-    ValidatePathExists = function() end,
-    GetDefaultAtPath = function() return false end,
-}
-addon.SettingsCommon.GROWTH_DIRECTION_LABELS = {}
-addon.SettingsCommon.AddColorSettings = function() end
-local partyControls = {}
-addon.SettingsCommon.CreateCheckbox = function(_, _, info) partyControls[info.path] = info end
 rawset(_G, "CreateFromMixins", function() return {} end)
 rawset(_G, "Settings", {
     CreateElementInitializer = function(template, data)
@@ -124,14 +81,38 @@ rawset(_G, "Settings", {
 })
 assert(loadfile("Components/Settings/SettingsRow.lua"))("FoxFrames", addon)
 assert(loadfile("Settings/FrameSettings.lua"))("FoxFrames", addon)
-addon.FrameSettings:CreatePartySettings(FoxFrames._rootCategory, { prefix = "FoxFrames_PartyFrame_" })
-
-assert(#warnings == 1 and warnings[1].category.name == "Party")
+assert(loadfile("Settings/Settings.lua"))("FoxFrames", addon)
+FoxFrames:SetupOptions()
+local expectedRows = {
+    "Player Frame",
+    "profile.playerFrame.showType",
+    "Party Frames",
+    "FoxFrames_SettingsWarningTemplate",
+    "profile.partyFrame.showInSolo",
+    "profile.partyFrame.showTitle",
+    "profile.partyFrame.allowAnyAnchoring",
+    "Raid Frames",
+    "UseClassColors",
+    "profile.partyFrame.healthBar.useCustomTexture",
+    "HealthBarTexture",
+    "profile.partyFrame.roleIcons.showTankRoleIcon",
+    "profile.partyFrame.roleIcons.showHealerRoleIcon",
+    "profile.partyFrame.roleIcons.showDPSRoleIcon",
+}
+local rootRows = rows[FoxFrames._rootCategory]
+assert(#rootRows == #expectedRows, "party controls must appear on the main settings page")
+for index, expected in ipairs(expectedRows) do
+    assert(rootRows[index] == expected, "expected " .. expected .. " at root row " .. index)
+end
+assert(textureToggle and textureDropdown.parent == textureToggle and not textureDropdown.parentCheck())
+customTextureEnabled = true
+assert(textureDropdown.parentCheck(), "the texture picker should require the custom texture toggle")
+assert(not buttons["Open Dot Buff Organizer"])
+assert(not buttons["Open Toolbar Organizer"] and not checkboxes.ShowToolbar)
+assert(#categories == 0, "party and experimental buffs must not create separate categories")
+assert(#warnings == 1 and warnings[1].category == FoxFrames._rootCategory)
 local warning = warnings[1].initializer
 assert(warning.template == "FoxFrames_SettingsWarningTemplate")
-local partyRows = rows[warnings[1].category]
-assert(partyRows[1] == warning.template and partyRows[2] == "Frame Settings",
-    "show the warning above the first Party section")
 local function FontString()
     return {
         SetText = function(self, text) self.text = text end,
@@ -163,8 +144,15 @@ assert(row:NarrationGetName():find("Show In Solo still works", 1, true))
 assert(warning.isShown(), "warn when the active layout uses standard party frames")
 usesRaidStyle = true
 assert(not warning.isShown(), "hide the warning when the active layout uses raid-style party frames")
+local invoked = {}
+FoxFrames.ShowPartyFrameIfNeeded = function() invoked.showInSolo = true end
+FoxFrames.ShowPartyFrameTitleIfNeeded = function() invoked.showTitle = true end
+FoxFrames.SetAllowAnyAnchoring = function() invoked.allowAnyAnchoring = true end
 for _, key in ipairs({ "showInSolo", "showTitle", "allowAnyAnchoring" }) do
     local control = assert(partyControls["profile.partyFrame." .. key])
     assert(not control.isEnabled and not control.parentCheck, "do not gate Party controls on the layout")
+    assert(control.prefix == "FoxFrames_PartyFrame_", "moving the controls must preserve their setting identifiers")
+    control.onChanged()
+    assert(invoked[key], "the moved control must retain its update callback")
 end
 print("Main settings tests passed")

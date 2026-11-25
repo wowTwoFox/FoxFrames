@@ -4,15 +4,24 @@ local showInSolo = true
 local previewShown = false
 local shown = true
 local setShownCalls = 0
+local allowAnyAnchoring = true
+local combat = false
+local unitAffectingCombat = false
+local layoutUpdates = 0
+local messages = {}
 
 FoxFrames = {
-    Print = function() end,
+    Print = function(_, message) messages[#messages + 1] = message end,
     IsEnabled = function() return true end,
     RegisterEvent = function(_, event, handler) events[event] = handler end,
+    RegisterChatCommand = function() end,
     RequestFrameRefresh = function() end,
     InAllowedGroup = function() return false end,
     EDIT_MODE_LAYOUTS_UPDATED = function() end,
     ShowPlayerFrameIfNeeded = function() end,
+    ApplyPlayerStatusSettingsForFrame = function() end,
+    ApplyPlayerNameSettingsForFrame = function() end,
+    SetupOptions = function() end,
 }
 
 local addon = {
@@ -22,11 +31,18 @@ local addon = {
     },
     Blizzard = {
         InSoloMode = function() return solo end,
+        GetFrames = function() return {} end,
     },
     DB = {
+        InitializeDB = function() end,
         GetShowInSolo = function() return showInSolo end,
+        GetAllowAnyAnchoring = function() return allowAnyAnchoring end,
     },
-    GlobalsDB = { db = { global = {} } },
+    GlobalsDB = {
+        db = { global = {} },
+        InitializeDB = function() end,
+    },
+    SetupQuickbar = function() end,
 }
 
 rawset(_G, "LibStub", function(library)
@@ -40,6 +56,28 @@ rawset(_G, "C_Timer", {
         timers[#timers + 1] = { delay = delay, callback = callback }
     end,
 })
+rawset(_G, "InCombatLockdown", function() return combat end)
+rawset(_G, "UnitAffectingCombat", function() return unitAffectingCombat end)
+rawset(_G, "hooksecurefunc", function(target, method, handler)
+    if type(target) == "string" then
+        if type(method) == "function" and handler == nil then
+            handler = method
+        end
+        local original = _G[target]
+        if type(original) == "function" then
+            _G[target] = function(...)
+                original(...)
+                handler(...)
+            end
+        end
+        return
+    end
+    local original = target[method]
+    target[method] = function(...)
+        original(...)
+        handler(...)
+    end
+end)
 local editModeManager = { editModeActive = false }
 rawset(_G, "EditModeManagerFrame", editModeManager)
 rawset(_G, "EventRegistry", {
@@ -48,6 +86,7 @@ rawset(_G, "EventRegistry", {
         editModeCallbacks[event] = callback
     end,
 })
+local firstMember = {}
 rawset(_G, "CompactPartyFrame", {
     SetShown = function(_, value)
         shown = value
@@ -57,6 +96,27 @@ rawset(_G, "CompactPartyFrame", {
         shown = previewShown
         FoxFrames:ShowPartyFrameIfNeeded() -- Simulate the post-hook on Blizzard's visibility update.
     end,
+    SetSize = function() end,
+    ClearAllPoints = function() end,
+    SetPoint = function() end,
+    RefreshMembers = function() end,
+    memberUnitFrames = { firstMember },
+})
+rawset(_G, "PartyFrame", {
+    alwaysUseTopLeftAnchor = true,
+    SetPoint = function() end,
+    SetSize = function() end,
+    SetShown = function() end,
+    Hide = function() end,
+    Show = function() end,
+    UpdatePaddingAndLayout = function() end,
+    UpdateSpacingAndLayout = function()
+        layoutUpdates = layoutUpdates + 1
+    end,
+})
+rawset(_G, "CompactUnitFrame_UpdateAll", function() end)
+rawset(_G, "CompactRaidFrameContainer", {
+    alwaysUseTopLeftAnchor = true,
 })
 
 assert(loadfile("Modules/BlizzardSettings.lua"))("FoxFrames", addon)
@@ -64,21 +124,28 @@ assert(loadfile("Modules/FoxFrames.lua"))("FoxFrames", addon)
 rawset(string, "trim", function(text) return text:match("^%s*(.-)%s*$") end)
 local hideRequested
 FoxFrames.SetHideBlizzardBuffs = function(_, hidden) hideRequested = hidden end
-FoxFrames.GetHideBlizzardBuffs = function() return hideRequested end
 FoxFrames:SlashCommand("buffs blizzard hide")
-assert(hideRequested == true, "hide command must invoke the Blizzard buff experiment")
-FoxFrames:SlashCommand("buffs blizzard show")
-assert(hideRequested == false, "show command must restore Blizzard buff counts")
-local settingsShown
-FoxFrames.SetExperimentalBuffSettingsShown = function(_, value) settingsShown = value end
+assert(hideRequested == nil and messages[#messages]:find("removed", 1, true),
+    "the removed command must not alter Blizzard buff visibility")
 FoxFrames:SlashCommand("buffs settings show")
-assert(settingsShown == true)
-FoxFrames:SlashCommand("buffs settings hide")
-assert(settingsShown == false)
+assert(messages[#messages]:find("removed", 1, true), "experimental settings cannot be re-enabled")
+addon.DB.GetHealthBarTexture = function() return nil end
+FoxFrames:UpdateFrame({ IsShown = function() return false end, healthBar = {} })
+FoxFrames:SetAllowAnyAnchoring()
+assert(PartyFrame.alwaysUseTopLeftAnchor == false
+    and CompactRaidFrameContainer.alwaysUseTopLeftAnchor == false,
+    "anchoring flags change without changing frame points")
 assert(loadfile("Core.lua"))("FoxFrames", addon)
 FoxFrames.EDIT_MODE_LAYOUTS_UPDATED = function() end
 FoxFrames.InAllowedGroup = function() return false end
 FoxFrames.RequestFrameRefresh = function() end
+FoxFrames:OnInitialize()
+PartyFrame:UpdatePaddingAndLayout()
+assert(layoutUpdates == 1, "completing Blizzard padding layout must trigger an immediate full layout")
+timers[#timers].callback()
+assert(layoutUpdates == 1, "the leftover timer must not repeat the completed layout")
+table.remove(timers)
+layoutUpdates = 0
 FoxFrames:OnEnable()
 
 events.GROUP_ROSTER_UPDATE(FoxFrames, "GROUP_ROSTER_UPDATE")
@@ -147,5 +214,15 @@ FoxFrames._raidStylePartyFramesPromptChecked = nil
 _G.FoxRaidStylePartyFramesPromptShown = nil
 CheckStartupPrompt()
 assert(not popup, "persisted dismissal suppresses the standalone prompt on a new login")
+
+combat = true
+FoxFrames:UNIT_MODEL_CHANGED("UNIT_MODEL_CHANGED", "player")
+assert(layoutUpdates == 0, "combat model changes must not call protected layout functions")
+timers[#timers].callback()
+assert(layoutUpdates == 0, "the scheduled layout must remain deferred throughout combat")
+combat = false
+FoxFrames:PLAYER_REGEN_ENABLED()
+timers[#timers].callback()
+assert(layoutUpdates == 1, "the deferred layout must retry after combat")
 
 print("Party frame visibility tests passed")
