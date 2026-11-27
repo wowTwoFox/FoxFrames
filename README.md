@@ -109,7 +109,9 @@ preferences are not changed.
 
 ## Supported clients
 
-Retail 12.0.1, 12.0.5 and 12.1.5 (Interface `120001`, `120005`, `120105`).
+The TOC targets Retail 12.0.1, 12.0.5 and 12.1.5 (Interface `120001`,
+`120005`, `120105`), and Forever (Interface `16001`). These clients and their
+Blizzard UI APIs have not yet been verified in game.
 
 ## Development
 
