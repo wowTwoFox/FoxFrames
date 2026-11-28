@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Removed the automatic PartyFrame layout reapplication workaround for the anchoring issue.
+- Update the party container layout after solo visibility changes so its size matches the displayed frame.
 - Removed the built-in toolbar and its organizer. FoxBar can provide
   optional Settings and FoxAuras Organizer shortcuts; toolbar arrangements are not migrated.
 - Moved buff markers, discovery, and their organizer into the independent FoxAuras addon.

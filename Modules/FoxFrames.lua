@@ -21,17 +21,7 @@ function FF:InAllowedGroup()
 end
 
 function FF:SetAllowAnyAnchoring()
-    local allowAnyAnchoring = DB:GetAllowAnyAnchoring()
-    local unitAffectingCombat = _G.UnitAffectingCombat
-    local inCombat = unitAffectingCombat and unitAffectingCombat("player") or false
-    local alwaysUseTopLeftAnchor = not allowAnyAnchoring
-
-    Utils:Log("Setting PartyFrame anchoring policy", {
-        alwaysUseTopLeftAnchor = alwaysUseTopLeftAnchor,
-        requestedAllowAnyAnchoring = allowAnyAnchoring,
-        inCombatLockdown = InCombatLockdown and InCombatLockdown() or false,
-        unitAffectingCombat = inCombat,
-    })
+    local alwaysUseTopLeftAnchor = not DB:GetAllowAnyAnchoring()
 
     if PartyFrame then
         PartyFrame.alwaysUseTopLeftAnchor = alwaysUseTopLeftAnchor
@@ -54,6 +44,13 @@ function FF:ShowPartyFrameIfNeeded()
     end
 
     CompactPartyFrame:SetShown(DB:GetShowInSolo())
+
+    -- Blizzard's parent layout excludes hidden children; solo visibility must resize it.
+    if PartyFrame and type(PartyFrame.UpdatePaddingAndLayout) == "function" then
+        PartyFrame:UpdatePaddingAndLayout()
+    else
+        Utils:Log("Could not update solo party frame layout: UpdatePaddingAndLayout unavailable")
+    end
 end
 
 function FF:ShowPlayerFrameIfNeeded()

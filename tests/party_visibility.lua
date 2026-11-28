@@ -5,23 +5,19 @@ local previewShown = false
 local shown = true
 local setShownCalls = 0
 local allowAnyAnchoring = true
-local combat = false
-local unitAffectingCombat = false
-local layoutUpdates = 0
 local messages = {}
+local combat = false
+local parentSize = { width = 4, height = 2 }
+local layoutUpdates = 0
 
 FoxFrames = {
     Print = function(_, message) messages[#messages + 1] = message end,
     IsEnabled = function() return true end,
     RegisterEvent = function(_, event, handler) events[event] = handler end,
-    RegisterChatCommand = function() end,
     RequestFrameRefresh = function() end,
     InAllowedGroup = function() return false end,
     EDIT_MODE_LAYOUTS_UPDATED = function() end,
     ShowPlayerFrameIfNeeded = function() end,
-    ApplyPlayerStatusSettingsForFrame = function() end,
-    ApplyPlayerNameSettingsForFrame = function() end,
-    SetupOptions = function() end,
 }
 
 local addon = {
@@ -31,18 +27,12 @@ local addon = {
     },
     Blizzard = {
         InSoloMode = function() return solo end,
-        GetFrames = function() return {} end,
     },
     DB = {
-        InitializeDB = function() end,
         GetShowInSolo = function() return showInSolo end,
         GetAllowAnyAnchoring = function() return allowAnyAnchoring end,
     },
-    GlobalsDB = {
-        db = { global = {} },
-        InitializeDB = function() end,
-    },
-    SetupQuickbar = function() end,
+    GlobalsDB = { db = { global = {} } },
 }
 
 rawset(_G, "LibStub", function(library)
@@ -57,27 +47,6 @@ rawset(_G, "C_Timer", {
     end,
 })
 rawset(_G, "InCombatLockdown", function() return combat end)
-rawset(_G, "UnitAffectingCombat", function() return unitAffectingCombat end)
-rawset(_G, "hooksecurefunc", function(target, method, handler)
-    if type(target) == "string" then
-        if type(method) == "function" and handler == nil then
-            handler = method
-        end
-        local original = _G[target]
-        if type(original) == "function" then
-            _G[target] = function(...)
-                original(...)
-                handler(...)
-            end
-        end
-        return
-    end
-    local original = target[method]
-    target[method] = function(...)
-        original(...)
-        handler(...)
-    end
-end)
 local editModeManager = { editModeActive = false }
 rawset(_G, "EditModeManagerFrame", editModeManager)
 rawset(_G, "EventRegistry", {
@@ -86,8 +55,8 @@ rawset(_G, "EventRegistry", {
         editModeCallbacks[event] = callback
     end,
 })
-local firstMember = {}
 rawset(_G, "CompactPartyFrame", {
+    RefreshMembers = function() error("restoring position must not refresh protected member state") end,
     SetShown = function(_, value)
         shown = value
         setShownCalls = setShownCalls + 1
@@ -96,25 +65,15 @@ rawset(_G, "CompactPartyFrame", {
         shown = previewShown
         FoxFrames:ShowPartyFrameIfNeeded() -- Simulate the post-hook on Blizzard's visibility update.
     end,
-    SetSize = function() end,
-    ClearAllPoints = function() end,
-    SetPoint = function() end,
-    RefreshMembers = function() end,
-    memberUnitFrames = { firstMember },
 })
 rawset(_G, "PartyFrame", {
     alwaysUseTopLeftAnchor = true,
-    SetPoint = function() end,
-    SetSize = function() end,
-    SetShown = function() end,
-    Hide = function() end,
-    Show = function() end,
-    UpdatePaddingAndLayout = function() end,
-    UpdateSpacingAndLayout = function()
+    UpdatePaddingAndLayout = function()
         layoutUpdates = layoutUpdates + 1
+        parentSize.width = shown and 304 or 4
+        parentSize.height = shown and 152 or 2
     end,
 })
-rawset(_G, "CompactUnitFrame_UpdateAll", function() end)
 rawset(_G, "CompactRaidFrameContainer", {
     alwaysUseTopLeftAnchor = true,
 })
@@ -139,13 +98,6 @@ assert(loadfile("Core.lua"))("FoxFrames", addon)
 FoxFrames.EDIT_MODE_LAYOUTS_UPDATED = function() end
 FoxFrames.InAllowedGroup = function() return false end
 FoxFrames.RequestFrameRefresh = function() end
-FoxFrames:OnInitialize()
-PartyFrame:UpdatePaddingAndLayout()
-assert(layoutUpdates == 1, "completing Blizzard padding layout must trigger an immediate full layout")
-timers[#timers].callback()
-assert(layoutUpdates == 1, "the leftover timer must not repeat the completed layout")
-table.remove(timers)
-layoutUpdates = 0
 FoxFrames:OnEnable()
 
 events.GROUP_ROSTER_UPDATE(FoxFrames, "GROUP_ROSTER_UPDATE")
@@ -154,6 +106,8 @@ assert(setShownCalls == 0, "visibility correction should wait for Blizzard's ros
 solo = true
 timers[1].callback()
 assert(shown and setShownCalls == 1, "solo party frames should be restored after leaving a group")
+assert(parentSize.width == 304 and parentSize.height == 152,
+    "startup must resize the empty parent even if the solo frame is already shown")
 
 events.GROUP_ROSTER_UPDATE(FoxFrames, "GROUP_ROSTER_UPDATE")
 solo = false
@@ -215,14 +169,32 @@ _G.FoxRaidStylePartyFramesPromptShown = nil
 CheckStartupPrompt()
 assert(not popup, "persisted dismissal suppresses the standalone prompt on a new login")
 
+shown = false
+parentSize.width, parentSize.height = 4, 2
+solo = true
+showInSolo = true
+FoxFrames:ShowPartyFrameIfNeeded()
+assert(shown and parentSize.width == 304 and parentSize.height == 152,
+    "showing the solo frame must resize the previously empty parent")
+showInSolo = false
+FoxFrames:ShowPartyFrameIfNeeded()
+assert(not shown and parentSize.width == 4 and parentSize.height == 2,
+    "hiding the solo frame must also update its parent's size")
+local previousLayouts = layoutUpdates
+showInSolo = true
 combat = true
-FoxFrames:UNIT_MODEL_CHANGED("UNIT_MODEL_CHANGED", "player")
-assert(layoutUpdates == 0, "combat model changes must not call protected layout functions")
-timers[#timers].callback()
-assert(layoutUpdates == 0, "the scheduled layout must remain deferred throughout combat")
+FoxFrames:ShowPartyFrameIfNeeded()
+assert(layoutUpdates == previousLayouts and not shown, "combat must block visibility and layout updates")
 combat = false
 FoxFrames:PLAYER_REGEN_ENABLED()
-timers[#timers].callback()
-assert(layoutUpdates == 1, "the deferred layout must retry after combat")
+assert(shown and parentSize.width == 304 and parentSize.height == 152,
+    "combat exit must apply deferred solo visibility with matching parent size")
+previousLayouts = layoutUpdates
+editModeManager.editModeActive = true
+FoxFrames:ShowPartyFrameIfNeeded()
+editModeManager.editModeActive = false
+solo = false
+FoxFrames:ShowPartyFrameIfNeeded()
+assert(layoutUpdates == previousLayouts, "Edit Mode and group layouts must remain controlled by Blizzard")
 
 print("Party frame visibility tests passed")
