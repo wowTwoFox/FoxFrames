@@ -9,7 +9,23 @@ local function newAddon(name)
         RegisterEvent = function(_, event, callback) events[event] = callback end,
         UnregisterEvent = function(_, event) events[event] = nil end,
     }
-    local addon = { Utils = {} }
+    local editorFrame = {
+        shown = false,
+        IsShown = function(self) return self.shown end,
+        IsVisible = function(self) return self.shown end,
+        Show = function(self) self.shown = true end,
+        Hide = function(self) self.shown = false end,
+    }
+    local addon = {
+        Utils = {},
+        PositionEditor = {
+            Frame = editorFrame,
+            Open = function(_, selection)
+                assert(selection == "name")
+                editorFrame:Show()
+            end,
+        },
+    }
     assert(loadfile("Modules/Quickbar.lua"))(name, addon)
     return addon, events, messages
 end
@@ -22,6 +38,7 @@ local function newAPI(withGroups)
         assert(type(action.name) == "string" and action.name ~= "")
         assert(type(action.description) == "string")
         assert(type(action.onClick) == "function")
+        assert(action.isAvailable == nil or type(action.isAvailable) == "function")
         assert(type(action.isActive) == "function")
         assert((action.icon ~= nil) ~= (action.atlas ~= nil))
         self.actions[key] = action
@@ -46,10 +63,11 @@ addon:SetupQuickbar()
 assert(not events.ADDON_LOADED and #messages == 0)
 local actions = _G.FoxBarAPI.actions
 assert(actions["FoxFrames:settings"])
+assert(actions["FoxFrames:editPositions"])
 assert(not actions["FoxFrames:toolbarOrganizer"])
 local count = 0
 for _ in pairs(actions) do count = count + 1 end
-assert(count == 1, "FoxFrames should register only its settings action")
+assert(count == 2, "FoxFrames should register settings and edit-position actions")
 assert(not next(_G.FoxBarAPI.groups), "FoxFrames should not register a Quickbar group")
 assert(not actions["FoxFrames:settings"].isActive())
 
@@ -67,6 +85,14 @@ FoxFrames.OpenSettings = function() settingsOpened = settingsOpened + 1 end
 actions["FoxFrames:settings"].onClick()
 assert(settingsOpened == 1)
 
+local editPositions = actions["FoxFrames:editPositions"]
+assert(editPositions.icon == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-fox-healthbar.png")
+assert(not editPositions.isActive() and editPositions.isAvailable())
+editPositions.onClick()
+assert(editPositions.isActive(), "the edit-position action should open the position editor")
+editPositions.onClick()
+assert(not editPositions.isActive(), "the edit-position action should close the position editor")
+
 local settingsClosed = 0
 rawset(_G, "SettingsPanel", { IsShown = function() return true end })
 rawset(_G, "HideUIPanel", function() settingsClosed = settingsClosed + 1 end)
@@ -76,6 +102,10 @@ combat = true
 actions["FoxFrames:settings"].onClick()
 assert(settingsOpened == 1 and settingsClosed == 1 and #messages == 1,
     "combat must block the settings shortcut and report why")
+assert(not editPositions.isAvailable(), "the editor action must be unavailable during combat")
+editPositions.onClick()
+assert(not editPositions.isActive() and #messages == 2,
+    "combat must block the editor shortcut and report why")
 combat = false
 rawset(_G, "SettingsPanel", nil)
 
@@ -89,6 +119,9 @@ rawset(_G, "FoxBarAPI", newAPI(true))
 events.ADDON_LOADED("ADDON_LOADED", "FoxBar")
 assert(not events.ADDON_LOADED)
 assert(_G.FoxBarAPI.actions["FoxFramesDev:settings"])
+assert(_G.FoxBarAPI.actions["FoxFramesDev:editPositions"])
+assert(_G.FoxBarAPI.actions["FoxFramesDev:editPositions"].icon
+    == "Interface\\AddOns\\FoxFramesDev\\Assets\\foxframes-fox-healthbar.png")
 assert(not _G.FoxBarAPI.actions["FoxFramesDev:toolbarOrganizer"])
 assert(not next(_G.FoxBarAPI.groups), "late registration should remain standalone")
 
@@ -96,6 +129,7 @@ rawset(_G, "FoxBarAPI", newAPI(false))
 addon, events, messages = newAddon("FoxFrames")
 addon:SetupQuickbar()
 assert(_G.FoxBarAPI.actions["FoxFrames:settings"])
+assert(_G.FoxBarAPI.actions["FoxFrames:editPositions"])
 assert(not next(_G.FoxBarAPI.groups))
 assert(#messages == 0 and not events.ADDON_LOADED, "older Quickbar versions must remain supported")
 

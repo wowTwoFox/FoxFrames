@@ -19,6 +19,7 @@ enabled together; it does not hide the warning in the Party Frames settings sect
 - Always show the party frames, even when solo.
 - Re-center the party frames and choose their anchor point.
 - Custom health bar texture and role icons.
+- Edit player name and status text placement, and toggle role icon visibility per role.
 - Settings profiles that switch automatically with your Edit Mode layout.
 
 FoxFrames follows your Edit Mode settings for icon sizes and aura layout.
@@ -53,6 +54,9 @@ alignment, and padding controls. Inside and outside padding can be set from
 Use **Edit Positions** to select either text in the preview, choose a drag frame,
 and drag it to a snapped position. Text following Edit Mode cannot be dragged;
 choose Custom in the editor first. The editor also exposes the existing text settings.
+Enable **Show role icon** in the editor preview to select the role icon and toggle
+Tank, Healer, and DPS visibility. The role icon itself remains positioned by Blizzard
+and cannot be dragged.
 Opening it closes Settings; drag its title bar to move the window.
 In Follow Edit Mode, the preview keeps status text centered in the health bar regardless
 of the name and aura layout. Custom positioning is unchanged.
@@ -66,10 +70,10 @@ The built-in FoxFrames toolbar has been removed. Install FoxBar for a
 separate customizable toolbar; its arrangement is not migrated from FoxFrames.
 
 If the optional FoxBar addon is enabled, FoxFrames contributes a
-standalone Settings action and FoxAuras contributes a standalone Buff
-Organizer action. Add either action to the toolbar using the Quickbar organizer
-(`/foxbar`); neither is added automatically. The Settings shortcut is unavailable
-during combat.
+standalone Settings action and Edit Positions action, and FoxAuras contributes a
+standalone Buff Organizer action. Add actions to the toolbar using the Quickbar organizer
+(`/foxbar`); actions are not added automatically. The Settings and Edit Positions
+shortcuts are unavailable during combat.
 Quickbar marks each shortcut active while its window is visible. Settings uses
 Blizzard's shared Settings window, so it is active whenever that window is open.
 

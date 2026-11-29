@@ -1,4 +1,4 @@
-local _, addon = ...
+local addonName, addon = ...
 
 local FF = assert(FoxFrames)
 local DB, Utils = addon.DB, addon.Utils
@@ -7,7 +7,8 @@ local CollapsibleSection, PreviewUnitFrame = addon.CollapsibleSection, addon.Pre
 local Editor = {}
 addon.PositionEditor = Editor
 
-local elements = { name = true, statusText = true }
+local elements = { name = true, statusText = true, roleIcon = true }
+local draggableElements = { name = true, statusText = true }
 local insidePoints = {
     TOP = { START = "TOPLEFT", MIDDLE = "TOP", END = "TOPRIGHT" },
     MIDDLE = { START = "LEFT", MIDDLE = "CENTER", END = "RIGHT" },
@@ -29,8 +30,29 @@ local choices = {
     align = { values = { "START", "MIDDLE", "END" }, labels = { START = "Start", MIDDLE = "Middle", END = "End" } },
     insideAlign = { values = { "START", "MIDDLE", "END" }, labels = { START = "Left", MIDDLE = "Center", END = "Right" } },
     color = { values = { "DEFAULT", "CLASS", "CUSTOM" }, labels = { DEFAULT = "Default", CLASS = "Class Color", CUSTOM = "Custom" } },
-    element = { values = { "name", "statusText" }, labels = { name = "Player Name", statusText = "Status Text" } },
+    element = {
+        values = { "name", "statusText" },
+        labels = { name = "Player Name", statusText = "Status Text", roleIcon = "Role Icon" },
+    },
 }
+
+local roleIconSettings = {
+    { role = "TANK", key = "showTankRoleIcon", label = "Show Tank Role Icon" },
+    { role = "HEALER", key = "showHealerRoleIcon", label = "Show Healer Role Icon" },
+    { role = "DAMAGER", key = "showDPSRoleIcon", label = "Show DPS Role Icon" },
+}
+
+local function RoleIconPath(setting)
+    return "profile.partyFrame.roleIcons." .. setting.key
+end
+
+local function ElementChoices(editor)
+    local values = { "name", "statusText" }
+    if editor.RoleIcon and editor.RoleIcon:GetChecked() then
+        values[#values + 1] = "roleIcon"
+    end
+    return { values = values, labels = choices.element.labels }
+end
 
 local function Path(element, key)
     return "profile.partyFrame." .. element .. (key and "." .. key or "")
@@ -205,10 +227,12 @@ local function MakeOverlay(parent, editor, element, region, bounds)
     highlight:Hide()
     button.Highlight, button.element, button.region = highlight, element, region
     button:SetAllPoints(bounds)
-    button:RegisterForDrag("LeftButton")
     button:SetScript("OnClick", function() editor:Select(element) end)
-    button:SetScript("OnDragStart", function() editor:StartDrag(element, button) end)
-    button:SetScript("OnDragStop", function() editor:StopDrag() end)
+    if draggableElements[element] then
+        button:RegisterForDrag("LeftButton")
+        button:SetScript("OnDragStart", function() editor:StartDrag(element, button) end)
+        button:SetScript("OnDragStop", function() editor:StopDrag() end)
+    end
     return button
 end
 
@@ -238,13 +262,14 @@ end
 
 function Editor:Select(element)
     if not elements[element] then return end
+    if element == "roleIcon" and not (self.RoleIcon and self.RoleIcon:GetChecked()) then return end
     self.selected = element
-    if element == "name" and self.target == "NAME" then self.target = "HEALTHBAR" end
+    if element ~= "statusText" and self.target == "NAME" then self.target = "HEALTHBAR" end
     self:Refresh()
 end
 
 function Editor:StartDrag(element, source)
-    if not elements[element] or Settings(element).placementMode ~= "CUSTOM" then return end
+    if not draggableElements[element] or Settings(element).placementMode ~= "CUSTOM" then return end
     if element == "name" and self.target == "NAME" then
         FF:Print("Player Name cannot be anchored to itself.")
         return
@@ -512,7 +537,8 @@ local function CreateTextCopy(parent)
 end
 
 function Editor:Create()
-    local frame = addon.Panel:Create(UIParent, "Edit Text Positions", "Interface\\Icons\\Spell_Holy_Renew",
+    local frame = addon.Panel:Create(UIParent, "Edit Frame Positions",
+        "Interface\\AddOns\\" .. addonName .. "\\Assets\\foxframes-fox-healthbar.png",
         "FoxFramesPositionEditorFrame")
     frame:SetSize(780, 590)
     frame:SetPoint("CENTER", UIParent, "CENTER")
@@ -547,6 +573,7 @@ function Editor:Create()
     self.StatusBounds = CreateFrame("Frame", nil, mock)
     self.nameOverlay = MakeOverlay(canvas, self, "name", mock.name, self.NameBounds)
     self.statusOverlay = MakeOverlay(canvas, self, "statusText", mock.statusText, self.StatusBounds)
+    self.roleIconOverlay = MakeOverlay(canvas, self, "roleIcon", mock.roleIcon.Texture, mock.roleIcon.Texture)
     self.DragCopy = CreateTextCopy(mock)
     self.PlacementGhost = CreateTextCopy(mock)
     self.PlacementGhost:SetFrameLevel(mock:GetFrameLevel() + 60)
@@ -577,14 +604,23 @@ function Editor:Create()
     local _, column = Row(controls, "Show role icon", 0)
     local _, role = FormRows:CreateCheckbox(column, function(checked)
         mock.roleIcon:SetShown(checked)
+        if not checked and self.selected == "roleIcon" then
+            self.selected = "name"
+        end
         self:Refresh()
     end)
     role:SetChecked(false)
     self.RoleIcon = role
-    _, column = Row(controls, "Selected text", 34)
-    self.ElementDropdown, self.UpdateElementDropdown = Dropdown(column, choices.element,
+    local elementRow
+    elementRow, column = Row(controls, "Selected item", 34)
+    self.ElementRow = elementRow
+    self.ElementDropdown, self.UpdateElementDropdown = Dropdown(column, function()
+        return ElementChoices(self)
+    end,
         function() return self.selected end, function(value) self:Select(value) end)
-    _, column = Row(controls, "Drag frame", 68)
+    local targetRow
+    targetRow, column = Row(controls, "Drag frame", 68)
+    self.TargetRow = targetRow
     self.TargetDropdown, self.UpdateTargetDropdown = Dropdown(column, function()
         return self.selected == "statusText" and choices.target
             or { values = { "FRAME", "HEALTHBAR" }, labels = choices.target.labels }
@@ -618,7 +654,24 @@ function Editor:CreateSettings(panel)
     self.SettingsScroll, self.SettingsContent = scroll, content
     self.placementSection = CollapsibleSection:Create(content, "Placement", function() self:LayoutSettings() end)
     self.textSection = CollapsibleSection:Create(content, "Text", function() self:LayoutSettings() end)
+    self.roleIconsSection = CollapsibleSection:Create(content, "Role Icon Visibility",
+        function() self:LayoutSettings() end)
     self.placementHeader, self.textHeader = self.placementSection.Header, self.textSection.Header
+    self.roleIcons = {}
+    for index, setting in ipairs(roleIconSettings) do
+        local roleSetting = setting
+        local row, _, column = FormRows:CreateSettingsRow(self.roleIconsSection.Content, roleSetting.label,
+            (index - 1) * 34, -12)
+        local update, checkbox = FormRows:CreateCheckbox(column, function(checked)
+            if not DB.storage:SetValue(RoleIconPath(roleSetting), checked) then
+                FF:Print("Could not save role icon settings.")
+                self:Refresh()
+                return
+            end
+            FF:UpdateFrames("position editor role icon settings")
+        end)
+        self.roleIcons[roleSetting.role] = { row = row, update = update, checkbox = checkbox }
+    end
     local section = self.placementSection
     local function Current(key)
         return DB.storage:GetValueAtPath(Path(self.selected, key))
@@ -696,22 +749,37 @@ function Editor:LayoutSettings()
     local padding = ScrollContent:GetContentPadding()
     local width = ScrollContent:GetContentWidth(content:GetWidth())
     local y = padding
-    for _, group in ipairs({
-        { self.placementSection, { self.modeRow, self.anchorRow, self.positionRow, self.alignRow,
-            self.verticalRow, self.horizontalRow } },
-        { self.textSection, { self.scaleRow, self.opacityRow, self.colorRow, { row = self.colorSwatchRow } } },
-    }) do
-        local section, rows = group[1], group[2]
+    local roleIconSelected = self.selected == "roleIcon"
+    self.placementSection.Frame:SetShown(not roleIconSelected)
+    self.textSection.Frame:SetShown(not roleIconSelected)
+    self.roleIconsSection.Frame:SetShown(roleIconSelected)
+    if roleIconSelected then
         local sectionY = 0
-        for _, item in ipairs(rows) do
-            local shown = item.row ~= self.colorSwatchRow or Settings(self.selected).colorMode == "CUSTOM"
-            item.row:SetShown(shown)
-            if shown then
-                item.row:SetRowOffset(sectionY)
-                sectionY = sectionY + 34
-            end
+        for _, setting in ipairs(roleIconSettings) do
+            local row = self.roleIcons[setting.role].row
+            row:SetShown(true)
+            row:SetRowOffset(sectionY)
+            sectionY = sectionY + 34
         end
-        y = y + section:Layout(content, y, width, sectionY, padding)
+        y = y + self.roleIconsSection:Layout(content, y, width, sectionY, padding)
+    else
+        for _, group in ipairs({
+            { self.placementSection, { self.modeRow, self.anchorRow, self.positionRow, self.alignRow,
+                self.verticalRow, self.horizontalRow } },
+            { self.textSection, { self.scaleRow, self.opacityRow, self.colorRow, { row = self.colorSwatchRow } } },
+        }) do
+            local section, rows = group[1], group[2]
+            local sectionY = 0
+            for _, item in ipairs(rows) do
+                local shown = item.row ~= self.colorSwatchRow or Settings(self.selected).colorMode == "CUSTOM"
+                item.row:SetShown(shown)
+                if shown then
+                    item.row:SetRowOffset(sectionY)
+                    sectionY = sectionY + 34
+                end
+            end
+            y = y + section:Layout(content, y, width, sectionY, padding)
+        end
     end
     content:SetHeight(y + padding)
     scroll:UpdateScrollChildRect()
@@ -723,6 +791,9 @@ end
 function Editor:Refresh()
     if not self.Frame or not self.Frame:IsShown() then return end
     if self.dragElement then return end
+    if self.selected == "roleIcon" and not self.RoleIcon:GetChecked() then
+        self.selected = "name"
+    end
     local mock = self.MockFrame
     PreviewUnitFrame:MatchRealFrame(mock)
     mock:SetScale(math.min(3.25, 360 / mock:GetWidth(), 200 / mock:GetHeight()))
@@ -766,11 +837,24 @@ function Editor:Refresh()
     self.UpdateTargetDropdown(self.target)
     self.nameOverlay.Highlight:SetShown(self.selected == "name")
     self.statusOverlay.Highlight:SetShown(self.selected == "statusText")
+    local roleIconShown = self.RoleIcon:GetChecked() and true or false
+    self.roleIconOverlay:SetShown(roleIconShown)
+    self.roleIconOverlay.Highlight:SetShown(roleIconShown and self.selected == "roleIcon")
+    self.TargetRow:SetShown(self.selected ~= "roleIcon")
     local level = mock:GetFrameLevel()
     self.nameOverlay:SetFrameLevel(level + (self.selected == "name" and 30 or 10))
     self.statusOverlay:SetFrameLevel(level + (self.selected == "statusText" and 30 or 10))
+    self.roleIconOverlay:SetFrameLevel(level + (self.selected == "roleIcon" and 30 or 10))
     self.nameOverlay.Highlight:SetFrameLevel(self.nameOverlay:GetFrameLevel() + 1)
     self.statusOverlay.Highlight:SetFrameLevel(self.statusOverlay:GetFrameLevel() + 1)
+    self.roleIconOverlay.Highlight:SetFrameLevel(self.roleIconOverlay:GetFrameLevel() + 1)
+    if self.selected == "roleIcon" then
+        for _, setting in ipairs(roleIconSettings) do
+            self.roleIcons[setting.role].update(DB:GetShowRoleIcon(setting.role))
+        end
+        self:LayoutSettings()
+        return
+    end
     for _, row in ipairs({ self.modeRow, self.anchorRow, self.positionRow, self.alignRow, self.colorRow }) do
         row.update(row.current())
     end
@@ -789,9 +873,16 @@ function Editor:Refresh()
 end
 
 function Editor:Open(element)
+    if not self.Frame then
+        self.selected = "name"
+        self.target = "HEALTHBAR"
+        self:Create()
+    end
     self.selected = elements[element] and element or "name"
+    if self.selected == "roleIcon" and not self.RoleIcon:GetChecked() then
+        self.selected = "name"
+    end
     self.target = "HEALTHBAR"
-    if not self.Frame then self:Create() end
     if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
     self.Frame:Show()
     self.Frame:Raise()

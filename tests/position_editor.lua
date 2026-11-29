@@ -63,7 +63,7 @@ local function Widget(parent)
     function w:StartMoving() self.moving = true end
     function w:StopMovingOrSizing() self.moving = false end
     function w:SetTitle(text) self.title = text end
-    function w:SetPortraitToAsset() end
+    function w:SetPortraitToAsset(asset) self.portrait = asset end
     function w:SetHeaderText(text) self.title = text end
     function w:UpdateCollapsedState(value) self.collapsed = value end
     function w:SetText(value) self.text = value end
@@ -163,6 +163,7 @@ local function Parent(path)
 end
 addon.DB.storage = {
     GetValueAtPath = function(_, path) local parent, key = Parent(path); return parent[key] end,
+    GetBooleanAtPath = function(_, path) local parent, key = Parent(path); return parent[key] == true end,
     GetValuesTableAtPath = function(_, path) local parent, key = Parent(path); return parent[key] end,
     SetValue = function(_, path, value) local parent, key = Parent(path); parent[key] = value; return true end,
 }
@@ -231,6 +232,8 @@ settingsPanel:Show()
 editor:Open("name")
 assert(settingsCloses == 2 and not settingsPanel:IsShown(), "reopening the visible editor must also close settings")
 assert(editor.Frame.template == "ButtonFrameTemplate" and editor.Frame.width == 780 and editor.Frame.height == 590)
+assert(editor.Frame.portrait == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-fox-healthbar.png",
+    "the editor window must use the relocated health-bar icon")
 assert(editor.Canvas.width == 390 and editor.Canvas.height == 230 and editor.MockFrame.scale == 3.25)
 assert(editor.MockFrame.healthBar.value == 0.82 and editor.MockFrame.powerBar.value == 0.64,
     "preview bars must use the FoxAuras sample values")
@@ -318,9 +321,40 @@ editor:Select("name")
 assert(editor.target ~= "NAME", "name selection must not offer its own anchor")
 local targetOptions = Choose(editor.TargetDropdown, "Health Bar")
 assert(not targetOptions["Player Name"], "the name cannot select itself as drag target")
+editor:Select("roleIcon")
+assert(editor.selected == "name", "role icon must not be selectable while hidden in the preview")
 editor.RoleIcon:SetChecked(true)
 editor.RoleIcon.scripts.OnClick(editor.RoleIcon)
-assert(editor.MockFrame.roleIcon:IsShown(), "role icon toggle must update the preview")
+assert(editor.MockFrame.roleIcon:IsShown() and editor.roleIconOverlay:IsShown(),
+    "showing the preview role icon must make it selectable")
+local elementOptions = Choose(editor.ElementDropdown, "Role Icon")
+assert(elementOptions["Role Icon"], "role icon should be offered while its preview is enabled")
+elementOptions["Role Icon"].select()
+assert(editor.selected == "roleIcon" and editor.roleIconOverlay.Highlight:IsShown(),
+    "selecting the role icon must highlight it")
+assert(not editor.TargetRow:IsShown() and editor.roleIconsSection.Frame:IsShown()
+    and not editor.placementSection.Frame:IsShown() and not editor.textSection.Frame:IsShown(),
+    "role icon selection must expose visibility settings without placement controls")
+assert(not editor.roleIconOverlay.dragButton and not editor.roleIconOverlay.scripts.OnDragStart,
+    "the role icon must not be draggable")
+
+local tankToggle = editor.roleIcons.TANK.checkbox
+tankToggle:SetChecked(false)
+tankToggle.scripts.OnClick(tankToggle)
+assert(not values.profile.partyFrame.roleIcons.showTankRoleIcon
+    and not addon.DB:GetShowRoleIcon("TANK"), "the editor must save the Tank visibility setting")
+local dpsToggle = editor.roleIcons.DAMAGER.checkbox
+dpsToggle:SetChecked(true)
+dpsToggle.scripts.OnClick(dpsToggle)
+assert(values.profile.partyFrame.roleIcons.showDPSRoleIcon
+    and addon.DB:GetShowRoleIcon("DAMAGER"), "the editor must save the DPS visibility setting")
+
+editor.RoleIcon:SetChecked(false)
+editor.RoleIcon.scripts.OnClick(editor.RoleIcon)
+assert(editor.selected == "name" and not editor.roleIconOverlay:IsShown(),
+    "hiding the preview icon must remove it from selection")
+elementOptions = Choose(editor.ElementDropdown, "Player Name")
+assert(not elementOptions["Role Icon"], "role icon must be absent from the selector while preview is hidden")
 
 editor.placementHeader.scripts.OnClick()
 assert(not editor.placementSection.Content:IsShown() and editor.textSection.Frame.points[1][5] == -44)

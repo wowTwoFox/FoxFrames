@@ -19,6 +19,30 @@ local actionNames = {
         end,
         isActive = function() return SettingsPanel and SettingsPanel:IsVisible() end,
     },
+    {
+        id = "editPositions",
+        name = "FoxFrames Edit Positions",
+        description = "Open or close the FoxFrames position editor.",
+        icon = "Interface\\AddOns\\" .. addonName .. "\\Assets\\foxframes-fox-healthbar.png",
+        onClick = function()
+            if InCombatLockdown() then
+                FF:Print("FoxFrames position editor cannot be opened or closed during combat.")
+            elseif addon.PositionEditor and type(addon.PositionEditor.Open) == "function" then
+                if addon.PositionEditor.Frame and addon.PositionEditor.Frame:IsShown() then
+                    addon.PositionEditor.Frame:Hide()
+                else
+                    addon.PositionEditor:Open("name")
+                end
+            else
+                FF:Print("FoxFrames position editor is unavailable.")
+            end
+        end,
+        isAvailable = function() return not InCombatLockdown() end,
+        isActive = function()
+            return addon.PositionEditor and addon.PositionEditor.Frame
+                and addon.PositionEditor.Frame:IsVisible()
+        end,
+    },
 }
 
 local function RegisterActions()
@@ -37,6 +61,7 @@ local function RegisterActions()
             description = definition.description,
             icon = definition.icon,
             onClick = definition.onClick,
+            isAvailable = definition.isAvailable,
             isActive = definition.isActive,
         })
     end

@@ -18,6 +18,7 @@
 - Removed the empty Main heading from the FoxFrames settings page.
 - Grouped shared raid and raid-style party appearance settings under Raid Frames.
 - Added a movable FoxAuras-style position editor for player name and status text; opening it closes Settings.
+- Added a standalone FoxBar action for the position editor and selectable role-icon visibility controls; role-icon placement remains Blizzard-controlled.
 
 ## 1.2.0
 
