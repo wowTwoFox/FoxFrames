@@ -1,3 +1,7 @@
 .vscode/
 FoxFramesDev.toc
 .DS_Store
+.AppleDouble
+.LSOverride
+._*
+__MACOSX/
