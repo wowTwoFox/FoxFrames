@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 - Reset all FoxFrames saved addon data once on Retail before loading either database.
   Forever data, Blizzard settings, Edit Mode layouts, and other addons' data are untouched.
