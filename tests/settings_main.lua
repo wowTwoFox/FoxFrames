@@ -107,7 +107,7 @@ end
 assert(textureToggle and textureDropdown.parent == textureToggle and not textureDropdown.parentCheck())
 customTextureEnabled = true
 assert(textureDropdown.parentCheck(), "the texture picker should require the custom texture toggle")
-assert(not buttons["Open Dot Buff Organizer"])
+assert(not buttons["Open Aura Buff Organizer"])
 assert(not buttons["Open Toolbar Organizer"] and not checkboxes.ShowToolbar)
 assert(#categories == 0, "party and experimental buffs must not create separate categories")
 assert(#warnings == 1 and warnings[1].category == FoxFrames._rootCategory)

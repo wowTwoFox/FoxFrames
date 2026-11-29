@@ -2,12 +2,15 @@
 
 ## Unreleased
 
+- Reset all FoxFrames saved addon data once on Retail before loading either database.
+  Forever data, Blizzard settings, Edit Mode layouts, and other addons' data are untouched.
+- Remove the obsolete profile migration framework and Outside-position conversion.
 - Removed the automatic PartyFrame layout reapplication workaround for the anchoring issue.
 - Update the party container layout after solo visibility changes so its size matches the displayed frame.
 - Removed the built-in toolbar and its organizer. FoxBar can provide
   optional Settings and FoxAuras Organizer shortcuts; toolbar arrangements are not migrated.
 - Moved buff markers, discovery, and their organizer into the independent FoxAuras addon.
-- Moved Dots command handling to FoxAuras; `/foxauras` and `/foxaura` work independently of FoxFrames.
+- Moved aura organizer command handling to FoxAuras; `/foxauras` and `/foxaura` work independently of FoxFrames.
 - Register FoxFrames Settings as a standalone Quickbar action without creating a group.
 - Show the standard party-frame warning above the first Party settings section with a larger gold heading and wrapped text aligned with the section title.
 - Removed the empty Main heading from the FoxFrames settings page.
@@ -35,8 +38,6 @@
 - Player Name and Player Status color now has its own Color dropdown (Blizzard Default,
   Class Color or Custom; raid adds Same as Party). It replaces the Use
   Class Colors checkbox, and the color picker is enabled only for Custom.
-- Removed all existing settings migrations and replaced them with an empty, versioned
-  migration list for future use (continuing from the existing migration index of 5). Old saved settings are no longer converted.
 - Player Name and Player Status settings are grouped into collapsible Text Style, Color
   and Placement sections (collapsed by default). Anchor To is the first Placement control.
 - Color now defaults to Blizzard Default, so existing profiles stop recoloring text until

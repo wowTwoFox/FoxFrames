@@ -126,7 +126,6 @@ function Object:SetProfile(profileName)
     end
 
     Utils:Log("Switched profile", storage:GetCurrentProfile())
-    self:MigrateAndSanitizeDB()
 
     -- Remove AceDB's "Default" profile if it exists and is not the current profile.
     local currentProfile = storage:GetCurrentProfile()
@@ -142,13 +141,11 @@ function Object:ResetProfile()
 
     self.storage:ResetProfile()
     Utils:Log("Reset profile", self.storage:GetCurrentProfile())
-    self:MigrateAndSanitizeDB()
     return true
 end
 
 function Object:CopyProfile(sourceProfileName, isSilent)
     self.storage:CopyProfile(sourceProfileName, isSilent)
-    self:MigrateAndSanitizeDB()
 
     Utils:Log("Copied profile", {
         from = sourceProfileName,
@@ -167,7 +164,6 @@ function Object:InitializeDB()
     self.storage = Storage:New("FoxFramesDB", defaults)
     self.db = self.storage.db
     Utils:Log("Loaded profile", self.storage:GetCurrentProfile())
-    self:MigrateAndSanitizeDB()
 end
 
 local db = NewDBInstance()

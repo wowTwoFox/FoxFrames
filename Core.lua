@@ -148,11 +148,16 @@ function FF:OnInitialize()
     self:RegisterEvent("ADDON_ACTION_BLOCKED")
     self:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 
+    local resetSavedData = DB:PrepareSavedVariables()
+
     -- Load GlobalsDB first so the saved debug flag is available for startup logging.
     GlobalsDB:InitializeDB()
 
     -- Then load the main DB with its normal/default profile selection.
     DB:InitializeDB()
+    if resetSavedData then
+        self:Print("FoxFrames saved addon settings have been reset for Retail. Blizzard settings and Edit Mode layouts were not changed.")
+    end
     self:SetAllowAnyAnchoring()
 
     self.DEFAULT_SETTINGS = DB.DEFAULT_SETTINGS

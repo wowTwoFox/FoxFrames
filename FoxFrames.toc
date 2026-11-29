@@ -24,7 +24,7 @@ Modules\BlizzardSettings.lua
 Modules\Blizzard.lua
 Modules\Storage.lua
 Modules\DB.lua
-Modules\DBMigrations.lua
+Modules\DBReset.lua
 Modules\GlobalsDB.lua
 Modules\FoxFrames.lua
 Modules\Quickbar.lua

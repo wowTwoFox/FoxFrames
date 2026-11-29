@@ -249,7 +249,7 @@ local function ListSettings(values, defaults, path, out)
         local childPath = path .. "." .. tostring(key)
         if type(shown) == "table" then
             ListSettings(type(value) == "table" and value or nil, type(default) == "table" and default or nil, childPath, out)
-        elseif childPath:find("^profile%.migration") == nil then
+        else
             out[#out + 1] = string.format("%s = %s%s", childPath:gsub("^profile%.", ""), tostring(shown),
                 (value ~= nil and value ~= default) and " (changed)" or "")
         end

@@ -26,6 +26,12 @@ Blizzard's built-in party and raid aura countdown text remains hidden.
 
 ## Settings
 
+On the first Retail startup with this update, all FoxFrames saved addon data
+(`FoxFramesDB` and `FoxFramesGlobalsDB`) is reset to defaults, including every
+profile and global preference. A saved marker prevents this reset on later
+logins, reloads, or profile changes. Forever data, Blizzard settings, Edit Mode
+layouts, and other addons' data are not changed. Old settings are no longer migrated.
+
 Open the settings with `/ff`. On the main page, **Player Frame** controls the
 standalone player frame. **Party Frames** contains solo visibility, the party
 title, and anchoring controls. **Raid Frames** groups class colors, the custom
@@ -48,25 +54,27 @@ during combat.
 Quickbar marks each shortcut active while its window is visible. Settings uses
 Blizzard's shared Settings window, so it is active whenever that window is open.
 
-## Dots (FoxAuras addon)
+## Auras (FoxAuras addon)
 
-Dots show markers on party or raid frames while a player has selected helpful buffs.
+Auras show markers on party or raid frames while a player has selected helpful buffs.
 Use `/foxauras` to open the buff organizer, which matches
 the Cooldown Manager's settings window, and drag buffs into the Primary, Secondary, and
 Tertiary groups. Drop a buff on a group's header to add it to the end, or between icons
-to place it exactly. Select a buff to edit its dot or spell icon style, dot color and, on Retail,
-flash behavior, or use a group's cog to configure placement, direction, spacing and size. Buff lists and
+to place it exactly. Select a buff in a colored-dot group to edit its dot color, or use
+a group's cog to configure style, placement, direction, spacing, size and, on Retail,
+**Appearance > Flash when expiring** for all buffs in that group. Buff lists and
 per-buff settings are saved per specialization, and the window remembers where you move it.
 Buffs default to colored dots; previous group-wide style settings are no longer used.
-On Retail, flashing uses Blizzard's pandemic refresh window where the aura supports it;
-it does not use a separately configured time or percentage. The per-buff pandemic flash
-is hidden and disabled on Forever. Saved flash preferences are preserved.
+On Retail, group flashing uses Blizzard's pandemic refresh window where the aura supports it;
+it does not use a separately configured time or percentage. It defaults to off for
+buff groups and works for both dots and spell icons. Flashing is hidden and disabled
+on Forever; old per-buff overrides are ignored.
 Select a buff in the organizer and set **Countdown threshold** to 1–60 seconds to display a
 colored countdown below that remaining time; 0 means never (the default). It rounds down to 0
 during the final second. Thresholds are saved per buff and specialization.
 The former global countdown setting no longer controls them.
 It uses Blizzard's duration binding, not the pandemic window; the organizer preview shows
-a sample. The Retail per-buff pandemic flash remains separate.
+a sample. The Retail group pandemic flash remains separate.
 
 Available buffs include a curated set of familiar buffs whose names match non-passive
 spells in your current spellbook, plus eligible auras observed on you or your group.
@@ -76,7 +84,7 @@ updates its entry and dot settings. Passive abilities are not seeded, but their
 eligible auras can still be discovered. Aura data can be restricted, so new buffs and
 ranks must first be seen when their names and IDs are readable. Use `/foxauras spells clear`
 to reset discovered entries for the current character and specialization; seeds remain
-and current auras are scanned again. Unavailable assigned dots are hidden until they
+and current auras are scanned again. Unavailable assigned auras are hidden until they
 are seeded or rediscovered. Clearing discoveries and the organizer's Reset button
 both preserve saved per-buff colors and category layout settings. Reset clears
 assignments and other per-buff settings. Each category has its own settings reset.
