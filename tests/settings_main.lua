@@ -1,5 +1,5 @@
 local buttons, checkboxes = {}, {}
-local categories, rows = {}, {}
+local categories, rows, sections = {}, {}, {}
 local warnings = {}
 local partyControls = {}
 local function AddRow(category, key)
@@ -21,7 +21,12 @@ local settingsLib = {
     end,
     CreateHeader = function(_, category, info) AddRow(category, info.name) end,
     CreateText = function() end,
-    CreateExpandableSection = function() return {} end,
+    CreateExpandableSection = function(_, category, info)
+        AddRow(category, "Section: " .. info.name)
+        local section = { name = info.name, expanded = info.expanded }
+        sections[#sections + 1] = section
+        return section
+    end,
     CreateButton = function(_, _, info) buttons[info.text] = info end,
     CreateCheckbox = function(_, category, info)
         checkboxes[info.key] = info
@@ -48,8 +53,38 @@ local addon = {
     },
     SettingsCommon = {
         GetTextures = function() return { { path = "texture" } } end,
-        AddFrameSettings = function() error("name and status placement controls must not be registered") end,
-        AddTextSettings = function() error("name and status text controls must not be registered") end,
+        AddFrameSettings = function(_, category, info)
+            for _, key in ipairs({ "anchorTarget", "position", "positionOffset", "align", "alignOffset" }) do
+                AddRow(category, info.path .. "." .. key)
+            end
+        end,
+        AddInsidePlacementSettings = function(_, category, info)
+            assert(info.expandWith.name == "Placement")
+            assert((info.allowNameAnchor == true) == (info.path == "profile.partyFrame.statusText"))
+            AddRow(category, info.path .. ".placementMode")
+            AddRow(category, info.path .. ".anchorTarget")
+            AddRow(category, info.path .. ".inside.position")
+            AddRow(category, info.path .. ".inside.align")
+            AddRow(category, info.path .. ".inside.verticalPadding")
+            AddRow(category, info.path .. ".inside.horizontalPadding")
+            if info.allowNameAnchor then
+                AddRow(category, info.path .. ".outside.position")
+                AddRow(category, info.path .. ".outside.align")
+                AddRow(category, info.path .. ".outside.verticalPadding")
+                AddRow(category, info.path .. ".outside.horizontalPadding")
+            end
+        end,
+        AddTextSettings = function(_, category, info)
+            assert(info.expandWith.name == "Text")
+            AddRow(category, info.path .. ".fontScale")
+            AddRow(category, info.path .. ".opacity")
+        end,
+        AddColorSettings = function(_, category, info)
+            assert(info.expandWith.name == "Text")
+            assert(info.modeValues.DEFAULT == "Default" and info.modeValues.CLASS == "Class Color"
+                and info.modeValues.CUSTOM == "Custom")
+            AddRow(category, info.modePath)
+        end,
         CreateCheckbox = function(_, category, info)
             AddRow(category, info.path)
             if info.path:match("^profile%.partyFrame%.") then partyControls[info.path] = info end
@@ -91,6 +126,34 @@ local expectedRows = {
     "profile.partyFrame.showInSolo",
     "profile.partyFrame.showTitle",
     "profile.partyFrame.allowAnyAnchoring",
+    "Name Text",
+    "Section: Placement",
+    "profile.partyFrame.name.placementMode",
+    "profile.partyFrame.name.anchorTarget",
+    "profile.partyFrame.name.inside.position",
+    "profile.partyFrame.name.inside.align",
+    "profile.partyFrame.name.inside.verticalPadding",
+    "profile.partyFrame.name.inside.horizontalPadding",
+    "Section: Text",
+    "profile.partyFrame.name.fontScale",
+    "profile.partyFrame.name.opacity",
+    "profile.partyFrame.name.colorMode",
+    "Status Text",
+    "Section: Placement",
+    "profile.partyFrame.statusText.placementMode",
+    "profile.partyFrame.statusText.anchorTarget",
+    "profile.partyFrame.statusText.inside.position",
+    "profile.partyFrame.statusText.inside.align",
+    "profile.partyFrame.statusText.inside.verticalPadding",
+    "profile.partyFrame.statusText.inside.horizontalPadding",
+    "profile.partyFrame.statusText.outside.position",
+    "profile.partyFrame.statusText.outside.align",
+    "profile.partyFrame.statusText.outside.verticalPadding",
+    "profile.partyFrame.statusText.outside.horizontalPadding",
+    "Section: Text",
+    "profile.partyFrame.statusText.fontScale",
+    "profile.partyFrame.statusText.opacity",
+    "profile.partyFrame.statusText.colorMode",
     "Raid Frames",
     "UseClassColors",
     "profile.partyFrame.healthBar.useCustomTexture",
@@ -104,6 +167,8 @@ assert(#rootRows == #expectedRows, "party controls must appear on the main setti
 for index, expected in ipairs(expectedRows) do
     assert(rootRows[index] == expected, "expected " .. expected .. " at root row " .. index)
 end
+assert(#sections == 4 and sections[1].expanded == false and sections[2].expanded == false
+    and sections[3].expanded == false and sections[4].expanded == false)
 assert(textureToggle and textureDropdown.parent == textureToggle and not textureDropdown.parentCheck())
 customTextureEnabled = true
 assert(textureDropdown.parentCheck(), "the texture picker should require the custom texture toggle")

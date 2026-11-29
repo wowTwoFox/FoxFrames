@@ -38,8 +38,16 @@ title, and anchoring controls. **Raid Frames** groups class colors, the custom
 health bar texture, and role icons. Those settings apply to both raid frames and
 raid-style party frames, not standard party frames.
 
-Player name and status appearance and placement follow Blizzard's settings.
-FoxFrames no longer applies its saved name or status settings.
+Player name and status text use **Follow Edit Mode** by default, leaving their
+positioning to Blizzard, including its role-icon and aura-layout adjustments. Choose
+**Custom** on the **Party Frames** settings page for FoxAuras-style placement
+inside the unit frame or health bar. Each text has expandable **Placement** and
+**Text** groups. Text settings apply independently of placement: font scale is
+relative to Blizzard's current font size, and color can follow Blizzard, use the
+unit's class color, or use a custom color.
+Status text can also be anchored to the outside of the player name, with edge,
+alignment, and padding controls. Inside and outside padding can be set from
+-10 to 40 pixels; negative padding moves text past the selected edge.
 
 ## Quickbar
 

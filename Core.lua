@@ -104,6 +104,10 @@ local function GroupChangeEvent(event, ...)
     FF:RequestFrameRefresh(event)
 end
 
+local function IsManagedTextFrame(frame)
+    return Blizzard:IsManagedFrame(frame)
+end
+
 local function GetProfileNameFromLayout(layout)
     if type(layout) ~= "table" then
         return nil
@@ -217,6 +221,28 @@ function FF:OnEnable()
     SafeHook("CompactUnitFrame_UpdateRoleIcon", nil, function(frame)
         self:UpdateRoleIcon(frame)
     end)
+    SafeHook("CompactUnitFrame_UpdateName", nil, function(frame)
+        if IsManagedTextFrame(frame) then
+            self:UpdateTextElement(frame, "name", "profile.partyFrame.name")
+            local settings = DB.storage and DB.storage:GetValuesTableAtPath("profile.partyFrame.statusText")
+            if settings and settings.placementMode == "CUSTOM" and settings.anchorTarget == "NAME" then
+                self:UpdateTextElement(frame, "statusText", "profile.partyFrame.statusText")
+            end
+        end
+    end)
+    SafeHook("CompactUnitFrame_UpdateStatusText", nil, function(frame)
+        if IsManagedTextFrame(frame) then
+            self:UpdateTextElement(frame, "statusText", "profile.partyFrame.statusText")
+        end
+    end)
+    SafeHook("DefaultCompactUnitFrameSetup", nil, function(frame)
+        if frame._ffRestoringTextLayout or not IsManagedTextFrame(frame) then return end
+        if frame.statusText then
+            frame.statusText._ffLastFontSize = nil
+        end
+        self:UpdateTextElement(frame, "name", "profile.partyFrame.name")
+        self:UpdateTextElement(frame, "statusText", "profile.partyFrame.statusText")
+    end)
 
     -- The active Edit Mode layout can still be stale during OnInitialize().
     -- Apply the layout-based profile here (PLAYER_LOGIN timing) so the correct
@@ -250,6 +276,10 @@ function FF:PLAYER_REGEN_ENABLED()
     end
 
     ReassertPlayerFrameVisibility()
+    if self._ffTextLayoutPending then
+        self._ffTextLayoutPending = false
+        self:UpdateFrames("restore text layout after combat")
+    end
 end
 
 function FF:PLAYER_REGEN_DISABLED()

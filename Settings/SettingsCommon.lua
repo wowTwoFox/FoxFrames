@@ -45,6 +45,19 @@ SettingsCommon.ALIGNMENT_LABELS = {
 
 SettingsCommon.ALIGNMENT_ORDER = { "START", "CENTER", "END" }
 
+SettingsCommon.INSIDE_POSITION_LABELS = {
+    TOP = "Top",
+    MIDDLE = "Middle",
+    BOTTOM = "Bottom",
+}
+SettingsCommon.INSIDE_POSITION_ORDER = { "TOP", "MIDDLE", "BOTTOM" }
+SettingsCommon.INSIDE_ALIGN_LABELS = {
+    START = "Left",
+    MIDDLE = "Center",
+    END = "Right",
+}
+SettingsCommon.INSIDE_ALIGN_ORDER = { "START", "MIDDLE", "END" }
+
 SettingsCommon.FRAME_ANCHOR_TARGET_LABELS = {
     [DB.FRAME_ANCHOR_TARGETS.FRAME] = "Unit Frame",
     [DB.FRAME_ANCHOR_TARGETS.HEALTHBAR] = "Health Bar",
@@ -240,6 +253,189 @@ function SettingsCommon:AddFrameSettings(category, options)
     })
 end
 
+function SettingsCommon:AddInsidePlacementSettings(category, options)
+    local opts = type(options) == "table" and options or {}
+    local path = (type(opts.path) == "string" and opts.path ~= "" and opts.path)
+    local prefix = (type(opts.prefix) == "string" and opts.prefix ~= "" and opts.prefix) or nil
+    local onChanged = type(opts.onChanged) == "function" and opts.onChanged or nil
+
+    assert(type(onChanged) == "function", "FoxFrames: AddInsidePlacementSettings requires onChanged callback")
+    if not (category and path and DB.storage) then return end
+
+    SettingsCommon.ValidateSettingsPath(path)
+    local modeElement = self:CreateDropdown(category, {
+        path = path .. ".placementMode",
+        name = "Mode",
+        values = { CUSTOM = "Custom", BLIZZARD = "Follow Edit Mode" },
+        order = { "CUSTOM", "BLIZZARD" },
+        sanitize = function(value, fallback)
+            return Utils:SanitizeOption(value, DB.TEXT_PLACEMENT_MODES) or fallback
+        end,
+        onChanged = function()
+            onChanged("placementMode")
+            SettingsCommon:RefreshSettingsLayout()
+        end,
+        desc = "Follow Edit Mode restores Blizzard's text position. Custom uses FoxAuras-style inside placement.",
+        prefix = prefix,
+        expandWith = opts.expandWith,
+    })
+
+    local customParentCheck = function()
+        return DB.storage:GetOptionAtPath(path .. ".placementMode", DB.TEXT_PLACEMENT_MODES) == "CUSTOM"
+    end
+    local anchorTargets = opts.allowNameAnchor and DB.STATUS_ANCHOR_TARGETS or DB.FRAME_ANCHOR_TARGETS
+    local anchorLabels = SettingsCommon.FRAME_ANCHOR_TARGET_LABELS
+    if opts.allowNameAnchor then
+        anchorLabels = { FRAME = "Unit Frame", HEALTHBAR = "Health Bar", NAME = "Player Name" }
+    end
+    local function IsNameAnchor()
+        return DB.storage:GetOptionAtPath(path .. ".anchorTarget", anchorTargets) == "NAME"
+    end
+    local function ShowForTarget(element, nameAnchor)
+        if opts.allowNameAnchor and element and element.AddShownPredicate then
+            element:AddShownPredicate(function() return IsNameAnchor() == nameAnchor end)
+        end
+    end
+
+    self:CreateDropdown(category, {
+        path = path .. ".anchorTarget",
+        name = "Anchor To",
+        values = anchorLabels,
+        sanitize = function(value, fallback)
+            return Utils:SanitizeOption(value, anchorTargets) or fallback
+        end,
+        onChanged = function()
+            onChanged("anchorTarget")
+            if opts.allowNameAnchor then SettingsCommon:RefreshSettingsLayout() end
+        end,
+        desc = opts.allowNameAnchor and "Place status text inside the unit frame or health bar, or beside the player name."
+            or "Place text relative to the whole unit frame or only the health bar.",
+        prefix = prefix,
+        parent = modeElement,
+        parentCheck = customParentCheck,
+        expandWith = opts.expandWith,
+    })
+
+    local insidePosition = self:CreateDropdown(category, {
+        path = path .. ".inside.position",
+        name = "Inside Position",
+        values = SettingsCommon.INSIDE_POSITION_LABELS,
+        order = SettingsCommon.INSIDE_POSITION_ORDER,
+        sanitize = function(value, fallback)
+            return ({ TOP = "TOP", MIDDLE = "MIDDLE", BOTTOM = "BOTTOM" })[value] or fallback
+        end,
+        onChanged = function() onChanged("inside.position") end,
+        desc = "Choose the vertical placement inside the selected frame or health bar.",
+        prefix = prefix,
+        parent = modeElement,
+        parentCheck = customParentCheck,
+        expandWith = opts.expandWith,
+    })
+
+    local insideAlign = self:CreateDropdown(category, {
+        path = path .. ".inside.align",
+        name = "Inside Align",
+        values = SettingsCommon.INSIDE_ALIGN_LABELS,
+        order = SettingsCommon.INSIDE_ALIGN_ORDER,
+        sanitize = function(value, fallback)
+            return ({ START = "START", MIDDLE = "MIDDLE", END = "END" })[value] or fallback
+        end,
+        onChanged = function() onChanged("inside.align") end,
+        desc = "Choose Left, Center, or Right across the selected inside position.",
+        prefix = prefix,
+        parent = modeElement,
+        parentCheck = customParentCheck,
+        expandWith = opts.expandWith,
+    })
+
+    local insideVerticalPadding = self:CreateSlider(category, {
+        path = path .. ".inside.verticalPadding",
+        name = "Vertical Padding",
+        min = -10,
+        max = 40,
+        step = 1,
+        formatter = function(value)
+            return string.format("%ipx", Utils:ClampInteger(value, -10, 40, 2))
+        end,
+        sanitize = function(value, fallback)
+            return Utils:ClampInteger(value, -10, 40, fallback)
+        end,
+        onChanged = function() onChanged("inside.verticalPadding") end,
+        desc = "Inset from the top or bottom edge.",
+        prefix = prefix,
+        parent = modeElement,
+        parentCheck = customParentCheck,
+        expandWith = opts.expandWith,
+    })
+
+    local insideHorizontalPadding = self:CreateSlider(category, {
+        path = path .. ".inside.horizontalPadding",
+        name = "Horizontal Padding",
+        min = -10,
+        max = 40,
+        step = 1,
+        formatter = function(value)
+            return string.format("%ipx", Utils:ClampInteger(value, -10, 40, 2))
+        end,
+        sanitize = function(value, fallback)
+            return Utils:ClampInteger(value, -10, 40, fallback)
+        end,
+        onChanged = function() onChanged("inside.horizontalPadding") end,
+        desc = "Inset from the left or right edge.",
+        prefix = prefix,
+        parent = modeElement,
+        parentCheck = customParentCheck,
+        expandWith = opts.expandWith,
+    })
+    for _, element in ipairs({ insidePosition, insideVerticalPadding, insideAlign, insideHorizontalPadding }) do
+        ShowForTarget(element, false)
+    end
+
+    if opts.allowNameAnchor then
+        local outsidePosition = self:CreateDropdown(category, {
+            path = path .. ".outside.position",
+            name = "Outside Edge",
+            values = { TOP = "Top", BOTTOM = "Bottom", LEFT = "Left", RIGHT = "Right" },
+            order = { "TOP", "BOTTOM", "LEFT", "RIGHT" },
+            sanitize = function(value, fallback)
+                return ({ TOP = "TOP", BOTTOM = "BOTTOM", LEFT = "LEFT", RIGHT = "RIGHT" })[value] or fallback
+            end,
+            onChanged = function() onChanged("outside.position") end,
+            desc = "Choose the edge of the player name to place status text beside.",
+            prefix = prefix, parent = modeElement, parentCheck = customParentCheck, expandWith = opts.expandWith,
+        })
+        local outsideAlign = self:CreateDropdown(category, {
+            path = path .. ".outside.align",
+            name = "Alignment",
+            values = { START = "Start", MIDDLE = "Middle", END = "End" },
+            order = { "START", "MIDDLE", "END" },
+            sanitize = function(value, fallback)
+                return ({ START = "START", MIDDLE = "MIDDLE", END = "END" })[value] or fallback
+            end,
+            onChanged = function() onChanged("outside.align") end,
+            desc = "Choose Start, Middle, or End along the selected outside edge.",
+            prefix = prefix, parent = modeElement, parentCheck = customParentCheck, expandWith = opts.expandWith,
+        })
+        local outsidePadding = {}
+        for _, axis in ipairs({ "vertical", "horizontal" }) do
+            local label = axis == "vertical" and "Vertical" or "Horizontal"
+            outsidePadding[#outsidePadding + 1] = self:CreateSlider(category, {
+                path = path .. ".outside." .. axis .. "Padding",
+                name = label .. " Padding", min = -10, max = 40, step = 1,
+                formatter = function(value) return string.format("%ipx", Utils:ClampInteger(value, -10, 40, 2)) end,
+                sanitize = function(value, fallback) return Utils:ClampInteger(value, -10, 40, fallback) end,
+                onChanged = function() onChanged("outside." .. axis .. "Padding") end,
+                desc = axis == "vertical" and "Distance from a top or bottom edge, or inset along a side edge."
+                    or "Distance from a left or right edge, or inset along a top or bottom edge.",
+                prefix = prefix, parent = modeElement, parentCheck = customParentCheck, expandWith = opts.expandWith,
+            })
+        end
+        ShowForTarget(outsidePosition, true)
+        ShowForTarget(outsideAlign, true)
+        for _, element in ipairs(outsidePadding) do ShowForTarget(element, true) end
+    end
+end
+
 function SettingsCommon:AddTextSettings(category, options)
     local opts = type(options) == "table" and options or {}
     local path = (type(opts.path) == "string" and opts.path ~= "" and opts.path)
@@ -260,7 +456,6 @@ function SettingsCommon:AddTextSettings(category, options)
 
     local _, defaults = DB.storage:GetValueAndDefaultAtPath(path)
     defaults = type(defaults) == "table" and defaults or {}
-    local defaultFontSize = Utils:ClampInteger(defaults.fontSize, 8, 32, 10)
     local defaultOpacity = Utils:SanitizeOpacity(defaults.opacity, 1)
 
     local function OnChanged(settingKey)
@@ -268,21 +463,21 @@ function SettingsCommon:AddTextSettings(category, options)
     end
 
     self:CreateSlider(category, {
-        path = path .. ".fontSize",
-        name = "Size",
-        min = 8,
-        max = 32,
-        step = 1,
+        path = path .. ".fontScale",
+        name = "Font Scale",
+        min = 0.5,
+        max = 2,
+        step = 0.05,
         formatter = function(value)
-            return string.format("%ipt", Utils:ClampInteger(value, 8, 32, defaultFontSize))
+            return string.format("%d%%", Utils:ClampInteger(value * 100, 50, 200, 100))
         end,
         sanitize = function(value, fallback)
-            return Utils:ClampInteger(value, 8, 32, fallback)
+            return Utils:RoundToDecimals(Utils:ClampNumber(value, 0.5, 2, fallback), 2, 1)
         end,
         onChanged = function()
-            OnChanged("fontSize")
+            OnChanged("fontScale")
         end,
-        desc = "Adjust the text size on frames.",
+        desc = "Scale the font size chosen by Blizzard for this frame.",
         prefix = prefix,
         parent = opts.parent,
         parentCheck = opts.parentCheck,
@@ -357,7 +552,7 @@ function SettingsCommon:AddColorSettings(category, options)
         desc = opts.modeDesc,
     })
 
-    SettingsLib:CreateColorOverrides(category, {
+    local colorElement = SettingsLib:CreateColorOverrides(category, {
         key = path .. ".color",
         entries = {
             { key = path, label = "Color" },
@@ -381,6 +576,11 @@ function SettingsCommon:AddColorSettings(category, options)
         end,
         minHeight = 36,
     })
+    if colorElement and colorElement.AddShownPredicate then
+        colorElement:AddShownPredicate(function()
+            return DB.storage:GetOptionAtPath(modePath, opts.modeEnum) == "CUSTOM"
+        end)
+    end
 end
 
 return SettingsCommon

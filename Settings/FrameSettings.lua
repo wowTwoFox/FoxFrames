@@ -2,6 +2,7 @@ local _, addon = ...
 local FF = FoxFrames
 local SettingsCommon = addon.SettingsCommon
 local SettingsLib = LibStub("LibEQOLSettingsMode-1.0")
+local DB = addon.DB
 
 local FrameSettings = {}
 addon.FrameSettings = FrameSettings
@@ -36,5 +37,28 @@ function FrameSettings:CreatePartySettings(rootCategory, options)
         desc = "By default, Blizzard's party frames will convert anchoring to top-left. This results in always top-left alignment of frames. Enabling this will allow you to use other anchor points such as center, bottom or right. You will need to re-anchor the party frames after changing this setting.",
         prefix = prefix,
     })
+
     SettingsLib:CreateText(category, "You will need to re-center the party frames on the UI to set the new anchor point.")
+
+    local function CreateTextSection(title, path, allowNameAnchor)
+        SettingsLib:CreateHeader(category, { name = title })
+        local placement = SettingsLib:CreateExpandableSection(category, { name = "Placement", expanded = false })
+        local function Update() FF:UpdateFrames(title .. " settings") end
+        SettingsCommon:AddInsidePlacementSettings(category, {
+            path = path, prefix = prefix, expandWith = placement, onChanged = Update,
+            allowNameAnchor = allowNameAnchor,
+        })
+        local text = SettingsLib:CreateExpandableSection(category, { name = "Text", expanded = false })
+        SettingsCommon:AddTextSettings(category, {
+            path = path, prefix = prefix, expandWith = text, onChanged = Update,
+        })
+        SettingsCommon:AddColorSettings(category, {
+            path = path, modePath = path .. ".colorMode", prefix = prefix,
+            modeValues = { DEFAULT = "Default", CLASS = "Class Color", CUSTOM = "Custom" },
+            modeOrder = { "DEFAULT", "CLASS", "CUSTOM" }, modeEnum = DB.TEXT_COLOR_MODES,
+            expandWith = text, onChanged = Update,
+        })
+    end
+    CreateTextSection("Name Text", "profile.partyFrame.name")
+    CreateTextSection("Status Text", "profile.partyFrame.statusText", true)
 end

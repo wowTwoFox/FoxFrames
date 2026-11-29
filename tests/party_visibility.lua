@@ -94,11 +94,44 @@ FoxFrames:SetAllowAnyAnchoring()
 assert(PartyFrame.alwaysUseTopLeftAnchor == false
     and CompactRaidFrameContainer.alwaysUseTopLeftAnchor == false,
     "anchoring flags change without changing frame points")
+local setupHook, nameHook
+rawset(_G, "DefaultCompactUnitFrameSetup", function() end)
+rawset(_G, "CompactUnitFrame_UpdateName", function() end)
+rawset(_G, "hooksecurefunc", function(target, callback)
+    if target == "DefaultCompactUnitFrameSetup" then setupHook = callback end
+    if target == "CompactUnitFrame_UpdateName" then nameHook = callback end
+end)
 assert(loadfile("Core.lua"))("FoxFrames", addon)
 FoxFrames.EDIT_MODE_LAYOUTS_UPDATED = function() end
 FoxFrames.InAllowedGroup = function() return false end
 FoxFrames.RequestFrameRefresh = function() end
 FoxFrames:OnEnable()
+
+local originalUpdateText = FoxFrames.UpdateTextElement
+local refreshed = {}
+FoxFrames.UpdateTextElement = function(_, _, name) refreshed[#refreshed + 1] = name end
+local scaledFrame = { statusText = { _ffLastFontSize = 12 } }
+addon.Blizzard.IsManagedFrame = function(_, frame) return frame == scaledFrame end
+assert(setupHook, "Blizzard frame setup must refresh scaled text")
+setupHook({ statusText = {} })
+assert(#refreshed == 0, "unmanaged compact frames must not be customized")
+setupHook(scaledFrame)
+assert(scaledFrame.statusText._ffLastFontSize == nil and refreshed[1] == "name" and refreshed[2] == "statusText",
+    "a Blizzard layout refresh must establish a new status font baseline")
+refreshed = {}
+addon.DB.storage = { GetValuesTableAtPath = function() return { placementMode = "CUSTOM", anchorTarget = "NAME" } end }
+nameHook(scaledFrame)
+assert(refreshed[1] == "name" and refreshed[2] == "statusText",
+    "name changes must realign status text anchored to the name")
+refreshed = {}
+nameHook({})
+assert(#refreshed == 0, "unmanaged name updates must not update status text")
+addon.DB.storage = { GetValuesTableAtPath = function() return { placementMode = "BLIZZARD", anchorTarget = "NAME" } end }
+nameHook(scaledFrame)
+assert(#refreshed == 1 and refreshed[1] == "name",
+    "following Edit Mode must not unnecessarily reposition status after a name update")
+addon.DB.storage = nil
+FoxFrames.UpdateTextElement = originalUpdateText
 
 events.GROUP_ROSTER_UPDATE(FoxFrames, "GROUP_ROSTER_UPDATE")
 assert(#timers == 1 and timers[1].delay == 0.1, "expected one delayed party-frame visibility correction")
@@ -196,5 +229,12 @@ editModeManager.editModeActive = false
 solo = false
 FoxFrames:ShowPartyFrameIfNeeded()
 assert(layoutUpdates == previousLayouts, "Edit Mode and group layouts must remain controlled by Blizzard")
+
+local textRefreshReason
+FoxFrames.UpdateFrames = function(_, reason) textRefreshReason = reason end
+FoxFrames._ffTextLayoutPending = true
+FoxFrames:PLAYER_REGEN_ENABLED()
+assert(not FoxFrames._ffTextLayoutPending and textRefreshReason == "restore text layout after combat",
+    "combat exit must retry a deferred text layout restoration")
 
 print("Party frame visibility tests passed")

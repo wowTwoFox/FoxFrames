@@ -132,7 +132,7 @@ local function CaptureFontColorDefaults(fontString)
         return nil
     end
 
-    local n = a ~= nil and 4 or 3
+    local n = (issecretvalue and issecretvalue(a)) and 4 or (a ~= nil and 4 or 3)
     return { n = n, r, g, b, a }
 end
 
@@ -213,12 +213,11 @@ function Utils:SetRevertingTextColor(fontString, ...)
     end
 
     if fontString._ffSafeFontColorHooksInstalled ~= true then
-        if fontString.GetTextColor then
-            local defaults = CaptureFontColorDefaults(fontString)
-            if type(defaults) == "table" then
-                fontString._ffFontColorDefaults = defaults
-            end
+        local defaults = CaptureFontColorDefaults(fontString)
+        if type(defaults) ~= "table" then
+            return false
         end
+        fontString._ffFontColorDefaults = defaults
         InstallRevertingFontColorHooks(fontString)
     end
 
@@ -249,9 +248,13 @@ function Utils:RevertCustomFontColor(fontString)
     end
 
     fontString._ffSafeFontInternal = true
-    pcall(fontString.SetTextColor, fontString, unpack(args, 1, n))
+    local ok, err = pcall(fontString.SetTextColor, fontString, unpack(args, 1, n))
     fontString._ffSafeFontInternal = false
 
+    if not ok then
+        Utils:Log("ERROR: restoring text color failed", err)
+        return false
+    end
     fontString._ffFontColorCustomized = false
     return true
 end

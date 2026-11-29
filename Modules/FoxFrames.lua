@@ -407,6 +407,302 @@ function FF:UpdateTextures(frame)
     self:UpdateHealthBarTexture(frame.healthBar)
 end
 
+local function GetTextElementSettings(path)
+    local values = DB.storage and DB.storage:GetValuesTableAtPath(path)
+    return type(values) == "table" and values or {}
+end
+
+local function ReportTextRestoreFailure(self, detail)
+    Utils:Log("ERROR: restoring Blizzard text layout failed", detail)
+    if not self._ffTextRestoreWarned then
+        self._ffTextRestoreWarned = true
+        self:Print("Could not restore Blizzard's text layout. Reload the UI to apply Follow Edit Mode.")
+    end
+end
+
+local function IsReadable(value)
+    return not (issecretvalue and issecretvalue(value))
+end
+
+local function UpdateTextAppearance(frame, element, elementName, settings)
+    local scale = Utils:ClampNumber(settings.fontScale, 0.5, 2, 1)
+    if element.GetFont and element.SetFont then
+        local font, size, flags = element:GetFont()
+        if IsReadable(font) and IsReadable(size) and IsReadable(flags)
+            and type(font) == "string" and type(size) == "number" and size > 0 then
+            if element._ffLastFontSize == nil or size ~= element._ffLastFontSize then
+                element._ffBaseFontSize = size
+            end
+            local newSize = element._ffBaseFontSize * scale
+            if newSize ~= size then
+                local ok = element:SetFont(font, newSize, flags)
+                if ok == false then
+                    Utils:Log("ERROR: could not scale text font", elementName)
+                else
+                    local _, appliedSize = element:GetFont()
+                    element._ffLastFontSize = IsReadable(appliedSize) and type(appliedSize) == "number"
+                        and appliedSize or newSize
+                end
+            else
+                element._ffLastFontSize = size
+            end
+        else
+            Utils:Log("Could not read Blizzard text font for scaling", elementName)
+        end
+    end
+
+    local opacity = Utils:SanitizeOpacity(settings.opacity, 1)
+    if element.SetAlpha and element.GetAlpha then
+        if opacity ~= 1 then
+            if not element._ffAlphaCustomized then
+                element._ffOriginalAlpha = element:GetAlpha()
+                element._ffAlphaCustomized = true
+            end
+            element:SetAlpha(opacity)
+        elseif element._ffAlphaCustomized then
+            element:SetAlpha(element._ffOriginalAlpha)
+            element._ffOriginalAlpha = nil
+            element._ffAlphaCustomized = nil
+        end
+    end
+
+    local colorMode = Utils:SanitizeOption(settings.colorMode, DB.TEXT_COLOR_MODES) or "DEFAULT"
+    local r, g, b
+    if colorMode == "CUSTOM" then
+        local color = Utils:SanitizeColor(settings.color, { r = 1, g = 1, b = 1 })
+        r, g, b = color.r, color.g, color.b
+    elseif colorMode == "CLASS" then
+        r, g, b = Blizzard:GetClassColorForUnit(frame.unit)
+        if not IsReadable(r) or not IsReadable(g) or not IsReadable(b) then
+            r, g, b = nil, nil, nil
+        end
+        if r == nil then
+            Utils:Log("Could not determine class color for text", elementName)
+        end
+    end
+    if r ~= nil then
+        if not Utils:SetRevertingTextColor(element, r, g, b) then
+            Utils:Log("ERROR: could not set text color", elementName)
+        end
+    elseif element._ffFontColorCustomized then
+        if Utils:RevertCustomFontColor(element) then
+            element._ffSafeFontColorHooksInstalled = nil
+            element._ffFontColorDefaults = nil
+            local updateName = rawget(_G, "CompactUnitFrame_UpdateName")
+            if elementName == "name" and type(updateName) == "function" then
+                frame._ffRestoringTextColor = true
+                local ok, err = pcall(updateName, frame)
+                frame._ffRestoringTextColor = nil
+                if not ok then Utils:Log("ERROR: restoring Blizzard name color failed", err) end
+            end
+        else
+            Utils:Log("ERROR: could not restore text color", elementName)
+        end
+    end
+end
+
+local function ApplyTextAppearance(frame, element, elementName, settings)
+    local ok, err = pcall(UpdateTextAppearance, frame, element, elementName, settings)
+    if not ok then
+        Utils:Log("ERROR: applying text appearance failed", err)
+    end
+end
+
+local outsideTextAnchors = {
+    TOP = {
+        START = { "BOTTOMLEFT", "TOPLEFT" }, MIDDLE = { "BOTTOM", "TOP" },
+        END = { "BOTTOMRIGHT", "TOPRIGHT" },
+    },
+    BOTTOM = {
+        START = { "TOPLEFT", "BOTTOMLEFT" }, MIDDLE = { "TOP", "BOTTOM" },
+        END = { "TOPRIGHT", "BOTTOMRIGHT" },
+    },
+    LEFT = {
+        START = { "TOPRIGHT", "TOPLEFT" }, MIDDLE = { "RIGHT", "LEFT" },
+        END = { "BOTTOMRIGHT", "BOTTOMLEFT" },
+    },
+    RIGHT = {
+        START = { "TOPLEFT", "TOPRIGHT" }, MIDDLE = { "LEFT", "RIGHT" },
+        END = { "BOTTOMLEFT", "BOTTOMRIGHT" },
+    },
+}
+
+local function GetNameTextInsets(name)
+    if not (name.GetWidth and name.GetStringWidth and name.GetJustifyH) then
+        return nil
+    end
+    local ok, width, textWidth, justify = pcall(function()
+        return name:GetWidth(), name:GetStringWidth(), name:GetJustifyH()
+    end)
+    if not ok or not IsReadable(width) or not IsReadable(textWidth) or not IsReadable(justify)
+        or type(width) ~= "number" or type(textWidth) ~= "number"
+        or width <= 0 or textWidth <= 0 then
+        return nil
+    end
+    local extra = math.max(0, width - textWidth)
+    if justify == "LEFT" then return 0, extra end
+    if justify == "RIGHT" then return extra, 0 end
+    if justify == "CENTER" then return extra / 2, extra / 2 end
+    return nil
+end
+
+local function RestoreStatusJustification(element)
+    if element._ffStatusJustify then
+        element:SetJustifyH(element._ffStatusJustify)
+        element._ffStatusJustify = nil
+    end
+end
+
+function FF:UpdateTextElement(frame, elementName, settingsPath)
+    if not (frame and type(elementName) == "string")
+        or frame._ffRestoringTextLayout or frame._ffRestoringTextColor then
+        return
+    end
+
+    local element = frame[elementName]
+    if not element or type(element.SetPoint) ~= "function" then
+        return
+    end
+
+    local settings = GetTextElementSettings(settingsPath)
+    local placementMode = settings.placementMode or "BLIZZARD"
+    if placementMode ~= "CUSTOM" then
+        if element._ffPointCustomized and InCombatLockdown and InCombatLockdown() then
+            self._ffTextLayoutPending = true
+            return
+        end
+        if elementName == "statusText" then RestoreStatusJustification(element) end
+        if element._ffPointCustomized then
+            if type(frame.updateAllSetupFunc) ~= "function" then
+                ReportTextRestoreFailure(self, "Blizzard frame setup is unavailable")
+                return
+            end
+
+            local otherName = elementName == "name" and "statusText" or "name"
+            local otherPath = "profile.partyFrame." .. otherName
+            frame._ffRestoringTextLayout = true
+            local ok, err = pcall(function()
+                -- Blizzard's status setup sets two points without clearing older custom anchors.
+                if frame.statusText and frame.statusText._ffPointCustomized then
+                    frame.statusText:ClearAllPoints()
+                end
+                frame.updateAllSetupFunc(frame, frame.updateAllSetupFuncArg)
+            end)
+            frame._ffRestoringTextLayout = nil
+            if not ok then
+                ReportTextRestoreFailure(self, err)
+                return
+            end
+            if frame.name then frame.name._ffPointCustomized = false end
+            if frame.statusText then
+                frame.statusText._ffPointCustomized = false
+                frame.statusText._ffLastFontSize = nil
+            end
+            self:UpdateTextElement(frame, otherName, otherPath)
+        end
+        ApplyTextAppearance(frame, element, elementName, settings)
+        return
+    end
+
+    local anchorTargets = elementName == "statusText" and DB.STATUS_ANCHOR_TARGETS or DB.FRAME_ANCHOR_TARGETS
+    local anchorTarget = Utils:SanitizeOption(settings.anchorTarget, anchorTargets) or DB.FRAME_ANCHOR_TARGETS.FRAME
+    if anchorTarget == "NAME" then
+        if not frame.name then
+            Utils:Log("ERROR: cannot anchor status text: player name is unavailable", frame)
+            ApplyTextAppearance(frame, element, elementName, settings)
+            return
+        end
+        local outside = type(settings.outside) == "table" and settings.outside or {}
+        local edge = outsideTextAnchors[outside.position] and outside.position or "BOTTOM"
+        local align = ({ START = "START", MIDDLE = "MIDDLE", END = "END" })[outside.align] or "MIDDLE"
+        local vertical = Utils:ClampInteger(outside.verticalPadding, -10, 40, 2)
+        local horizontal = Utils:ClampInteger(outside.horizontalPadding, -10, 40, 2)
+        local anchors = outsideTextAnchors[edge][align]
+        local x, y
+        if edge == "LEFT" or edge == "RIGHT" then
+            x = edge == "LEFT" and -horizontal or horizontal
+            y = align == "START" and -vertical or align == "END" and vertical or 0
+        else
+            x = align == "START" and horizontal or align == "END" and -horizontal or 0
+            y = edge == "TOP" and vertical or -vertical
+        end
+        local ok, err = pcall(function()
+            local leftInset, rightInset = GetNameTextInsets(frame.name)
+            if leftInset then
+                if edge == "LEFT" then
+                    x = x + leftInset
+                elseif edge == "RIGHT" then
+                    x = x - rightInset
+                else
+                    x = x + (align == "START" and leftInset or align == "END" and -rightInset
+                        or (leftInset - rightInset) / 2)
+                end
+                frame._ffNameTextBoundsWarning = nil
+            elseif not frame._ffNameTextBoundsWarning then
+                Utils:Log("Could not read player name text bounds; anchoring status to the name frame")
+                frame._ffNameTextBoundsWarning = true
+            end
+            if element.GetJustifyH and element.SetJustifyH then
+                if not element._ffStatusJustify then
+                    local original = element:GetJustifyH()
+                    if IsReadable(original) and type(original) == "string" then
+                        element._ffStatusJustify = original
+                    end
+                end
+                if element._ffStatusJustify then
+                    local justify
+                    if edge == "LEFT" then justify = "RIGHT"
+                    elseif edge == "RIGHT" then justify = "LEFT"
+                    else justify = align == "START" and "LEFT" or align == "END" and "RIGHT" or "CENTER" end
+                    element:SetJustifyH(justify)
+                end
+            end
+            element:ClearAllPoints()
+            element._ffPointCustomized = true
+            element:SetPoint(anchors[1], frame.name, anchors[2], x, y)
+        end)
+        if not ok then Utils:Log("ERROR: anchoring status text to player name failed", err) end
+        ApplyTextAppearance(frame, element, elementName, settings)
+        return
+    end
+
+    if elementName == "statusText" then RestoreStatusJustification(element) end
+    local inside = type(settings.inside) == "table" and settings.inside or {}
+    local position = ({ TOP = "TOP", MIDDLE = "MIDDLE", BOTTOM = "BOTTOM" })[inside.position] or "MIDDLE"
+    local align = ({ START = "START", MIDDLE = "MIDDLE", END = "END" })[inside.align] or "MIDDLE"
+    local verticalPadding = Utils:ClampInteger(inside.verticalPadding, -10, 40, 2)
+    local horizontalPadding = Utils:ClampInteger(inside.horizontalPadding, -10, 40, 2)
+
+    local anchor = anchorTarget == DB.FRAME_ANCHOR_TARGETS.HEALTHBAR and frame.healthBar or frame
+    if not (anchor and type(anchor.SetPoint) == "function") then
+        anchor = frame
+    end
+
+    local point
+    if position == "TOP" then
+        point = align == "START" and "TOPLEFT" or (align == "END" and "TOPRIGHT" or "TOP")
+    elseif position == "BOTTOM" then
+        point = align == "START" and "BOTTOMLEFT" or (align == "END" and "BOTTOMRIGHT" or "BOTTOM")
+    else
+        point = align == "START" and "LEFT" or (align == "END" and "RIGHT" or "CENTER")
+    end
+    local xOffset = align == "START" and horizontalPadding
+        or align == "END" and -horizontalPadding or 0
+    local yOffset = position == "TOP" and -verticalPadding
+        or position == "BOTTOM" and verticalPadding or 0
+
+    local ok, err = pcall(function()
+        element:ClearAllPoints()
+        element._ffPointCustomized = true
+        element:SetPoint(point, anchor, point, xOffset, yOffset)
+
+        ApplyTextAppearance(frame, element, elementName, settings)
+    end)
+    if not ok then
+        Utils:Log("ERROR: applying text customization failed", err)
+    end
+end
+
 function FF:UpdateFrame(frame)
     if frame:IsShown() then
         self:UpdateRoleIcon(frame)
@@ -427,6 +723,8 @@ function FF:UpdateFrame(frame)
     end
 
     self:UpdateTextures(frame)
+    self:UpdateTextElement(frame, "name", "profile.partyFrame.name")
+    self:UpdateTextElement(frame, "statusText", "profile.partyFrame.statusText")
 end
 
 function FF:UpdateFrames(reason)

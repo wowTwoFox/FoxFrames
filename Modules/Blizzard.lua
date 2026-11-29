@@ -15,8 +15,10 @@ local function IsManagedUnitFrame(frame)
         return false
     end
 
-    if type(frame.unit) == "string" and frame.unit ~= "" then
-        return true
+    if type(frame.unit) == "string" then
+        if (issecretvalue and issecretvalue(frame.unit)) or frame.unit ~= "" then
+            return true
+        end
     end
 
     if frame.frameType == "raid" then
@@ -78,6 +80,21 @@ function Object:GetFrames()
     return GetPartyMemberUnitFrames()
 end
 
+function Object:IsManagedFrame(frame)
+    if not frame then return false end
+    local frames
+    if self:InRaidGroup() then
+        frames = CompactRaidFrameContainer and CompactRaidFrameContainer.flowFrames
+    else
+        frames = CompactPartyFrame and CompactPartyFrame.memberUnitFrames
+    end
+    if type(frames) ~= "table" then return false end
+    for _, managed in pairs(frames) do
+        if managed == frame then return true end
+    end
+    return false
+end
+
 function Object:InRaidGroup()
     return IsInRaid()
 end
@@ -91,7 +108,7 @@ function Object:InSoloMode()
 end
 
 function Object:GetClassColorForUnit(unit)
-    if type(unit) ~= "string" or unit == "" then
+    if type(unit) ~= "string" or (issecretvalue and issecretvalue(unit)) or unit == "" then
         return nil
     end
 
@@ -100,7 +117,7 @@ function Object:GetClassColorForUnit(unit)
     end
 
     local _, classToken = UnitClass(unit)
-    if not classToken then
+    if (issecretvalue and issecretvalue(classToken)) or not classToken then
         return nil
     end
 

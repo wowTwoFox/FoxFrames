@@ -13,6 +13,12 @@ local frameAnchorTargets = {
     HEALTHBAR = "HEALTHBAR",
 }
 
+local statusAnchorTargets = {
+    FRAME = "FRAME",
+    HEALTHBAR = "HEALTHBAR",
+    NAME = "NAME",
+}
+
 local playerFrameShowTypes = {
     ALWAYS = "ALWAYS",
     SOLO = "SOLO",
@@ -35,11 +41,56 @@ local alignments = {
     END = "END",
 }
 
+local textPlacementModes = {
+    CUSTOM = "CUSTOM",
+    BLIZZARD = "BLIZZARD",
+}
+
+local textColorModes = {
+    DEFAULT = "DEFAULT",
+    CLASS = "CLASS",
+    CUSTOM = "CUSTOM",
+}
+
 local defaultSettings = {
     playerFrame = {
         showType = playerFrameShowTypes.NEVER,
     },
     partyFrame = {
+        name = {
+            placementMode = textPlacementModes.BLIZZARD,
+            anchorTarget = frameAnchorTargets.HEALTHBAR,
+            inside = {
+                position = "TOP",
+                align = "MIDDLE",
+                verticalPadding = 2,
+                horizontalPadding = 2,
+            },
+            fontScale = 1,
+            opacity = 1,
+            colorMode = textColorModes.DEFAULT,
+            color = { r = 1, g = 1, b = 1 },
+        },
+        statusText = {
+            placementMode = textPlacementModes.BLIZZARD,
+            anchorTarget = frameAnchorTargets.HEALTHBAR,
+            inside = {
+                position = "BOTTOM",
+                align = "MIDDLE",
+                verticalPadding = 2,
+                horizontalPadding = 2,
+            },
+            outside = {
+                position = "BOTTOM",
+                align = "MIDDLE",
+                verticalPadding = 2,
+                horizontalPadding = 2,
+            },
+            fontScale = 1,
+            opacity = 1,
+            colorMode = textColorModes.DEFAULT,
+            color = { r = 1, g = 1, b = 1 },
+        },
         healthBar = {
             useCustomTexture = false,
             texture = "",
@@ -113,6 +164,16 @@ function Object:GetHealthBarTexture()
     return texture
 end
 
+function Object:GetNameTextSettings()
+    local values = self.storage:GetValuesTableAtPath("profile.partyFrame.name")
+    return type(values) == "table" and values or self.DEFAULT_SETTINGS.partyFrame.name
+end
+
+function Object:GetStatusTextSettings()
+    local values = self.storage:GetValuesTableAtPath("profile.partyFrame.statusText")
+    return type(values) == "table" and values or self.DEFAULT_SETTINGS.partyFrame.statusText
+end
+
 function Object:SetProfile(profileName)
     local storage = self.storage
     local previousProfileName = storage:GetCurrentProfile()
@@ -169,9 +230,12 @@ end
 local db = NewDBInstance()
 db.DEFAULT_SETTINGS = defaultSettings
 db.FRAME_ANCHOR_TARGETS = frameAnchorTargets
+db.STATUS_ANCHOR_TARGETS = statusAnchorTargets
 db.PLAYER_FRAME_SHOW_TYPES = playerFrameShowTypes
 db.POSITIONS = positions
 db.ALIGNMENTS = alignments
+db.TEXT_PLACEMENT_MODES = textPlacementModes
+db.TEXT_COLOR_MODES = textColorModes
 
 if addon then
     addon.DB = db

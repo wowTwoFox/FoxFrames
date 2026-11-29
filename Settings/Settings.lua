@@ -14,6 +14,7 @@ assert(ProfileSettings and ProfileSettings.CreateProfilesSettings, "FoxFrames: P
 assert(SettingsCommon, "FoxFrames: SettingsCommon module missing (load order issue)")
 assert(type(SettingsCommon.GetTextures) == "function", "FoxFrames: SettingsCommon missing GetTextures")
 assert(type(SettingsCommon.AddFrameSettings) == "function", "FoxFrames: SettingsCommon missing AddFrameSettings")
+assert(type(SettingsCommon.AddInsidePlacementSettings) == "function", "FoxFrames: SettingsCommon missing AddInsidePlacementSettings")
 assert(type(SettingsCommon.AddTextSettings) == "function", "FoxFrames: SettingsCommon missing AddTextSettings")
 assert(type(SettingsCommon.CreateCheckbox) == "function", "FoxFrames: SettingsCommon missing CreateCheckbox")
 assert(type(SettingsCommon.CreateDropdown) == "function", "FoxFrames: SettingsCommon missing CreateDropdown")
