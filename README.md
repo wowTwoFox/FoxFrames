@@ -45,9 +45,20 @@ inside the unit frame or health bar. Each text has expandable **Placement** and
 **Text** groups. Text settings apply independently of placement: font scale is
 relative to Blizzard's current font size, and color can follow Blizzard, use the
 unit's class color, or use a custom color.
+Returning to **Follow Edit Mode** restores only the text anchors, without rerunning
+Blizzard's unit-frame setup or changing its health and heal-prediction update state.
 Status text can also be anchored to the outside of the player name, with edge,
 alignment, and padding controls. Inside and outside padding can be set from
 -10 to 40 pixels; negative padding moves text past the selected edge.
+Use **Edit Positions** to select either text in the preview, choose a drag frame,
+and drag it to a snapped position. Text following Edit Mode cannot be dragged;
+choose Custom in the editor first. The editor also exposes the existing text settings.
+Opening it closes Settings; drag its title bar to move the window.
+In Follow Edit Mode, the preview keeps status text centered in the health bar regardless
+of the name and aura layout. Custom positioning is unchanged.
+Status text font scale changes only the text, not its container or selection bounds.
+The preview matches readable live text metrics and status text, and uses sample values or
+a sample layout when live data is unavailable.
 
 ## Quickbar
 

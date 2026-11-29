@@ -32,9 +32,15 @@ Components\Settings\SettingsComponentBuilder.lua
 Components\Settings\SettingsFlow.lua
 Components\Settings\SettingsRow.lua
 Components\Settings\SettingsRow.xml
+Components\Editor\FormRows.lua
+Components\Editor\Panel.lua
+Components\Editor\CollapsibleSection.lua
+Components\Editor\ScrollContent.lua
+Components\Editor\PreviewUnitFrame.lua
 Settings\SettingsCommon.lua
 Settings\SettingsControls.lua
 Settings\ProfileSettings.lua
+Settings\PositionEditor.lua
 Settings\FrameSettings.lua
 Settings\Settings.lua
 Core.lua

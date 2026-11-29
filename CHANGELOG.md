@@ -2,6 +2,8 @@
 
 ## 1.3.0
 
+- Restore Follow Edit Mode text placement without rerunning Blizzard's full unit-frame
+  setup, avoiding a taint path into its deferred heal-prediction updates.
 - Reset all FoxFrames saved addon data once on Retail before loading either database.
   Forever data, Blizzard settings, Edit Mode layouts, and other addons' data are untouched.
 - Remove the obsolete profile migration framework and Outside-position conversion.
@@ -15,6 +17,7 @@
 - Show the standard party-frame warning above the first Party settings section with a larger gold heading and wrapped text aligned with the section title.
 - Removed the empty Main heading from the FoxFrames settings page.
 - Grouped shared raid and raid-style party appearance settings under Raid Frames.
+- Added a movable FoxAuras-style position editor for player name and status text; opening it closes Settings.
 
 ## 1.2.0
 

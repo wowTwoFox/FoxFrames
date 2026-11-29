@@ -27,7 +27,10 @@ local settingsLib = {
         sections[#sections + 1] = section
         return section
     end,
-    CreateButton = function(_, _, info) buttons[info.text] = info end,
+    CreateButton = function(_, category, info)
+        buttons[info.text] = info
+        AddRow(category, info.text)
+    end,
     CreateCheckbox = function(_, category, info)
         checkboxes[info.key] = info
         AddRow(category, info.key)
@@ -98,6 +101,9 @@ local addon = {
     },
     ProfileSettings = { CreateProfilesSettings = function() end },
 }
+addon.PositionEditor = {
+    Open = function(_, selection) addon.positionEditorSelection = selection end,
+}
 local usesRaidStyle = false
 BlizzardSettings = { GetUseRaidStylePartyFrames = function() return usesRaidStyle end }
 rawset(_G, "CreateFromMixins", function() return {} end)
@@ -126,6 +132,7 @@ local expectedRows = {
     "profile.partyFrame.showInSolo",
     "profile.partyFrame.showTitle",
     "profile.partyFrame.allowAnyAnchoring",
+    "Edit Positions",
     "Name Text",
     "Section: Placement",
     "profile.partyFrame.name.placementMode",
@@ -176,6 +183,8 @@ assert(not buttons["Open Aura Buff Organizer"])
 assert(not buttons["Open Toolbar Organizer"] and not checkboxes.ShowToolbar)
 assert(#categories == 0, "party and experimental buffs must not create separate categories")
 assert(#warnings == 1 and warnings[1].category == FoxFrames._rootCategory)
+buttons["Edit Positions"].click()
+assert(addon.positionEditorSelection == "name", "the settings button must open the position editor")
 local warning = warnings[1].initializer
 assert(warning.template == "FoxFrames_SettingsWarningTemplate")
 local function FontString()

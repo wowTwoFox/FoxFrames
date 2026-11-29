@@ -489,7 +489,7 @@ local function UpdateTextAppearance(frame, element, elementName, settings)
             element._ffSafeFontColorHooksInstalled = nil
             element._ffFontColorDefaults = nil
             local updateName = rawget(_G, "CompactUnitFrame_UpdateName")
-            if elementName == "name" and type(updateName) == "function" then
+            if elementName == "name" and not frame._ffPositionEditorPreview and type(updateName) == "function" then
                 frame._ffRestoringTextColor = true
                 local ok, err = pcall(updateName, frame)
                 frame._ffRestoringTextColor = nil
@@ -527,7 +527,7 @@ local outsideTextAnchors = {
     },
 }
 
-local function GetNameTextInsets(name)
+function FF:GetNameTextInsets(name)
     if not (name.GetWidth and name.GetStringWidth and name.GetJustifyH) then
         return nil
     end
@@ -553,6 +553,29 @@ local function RestoreStatusJustification(element)
     end
 end
 
+local function RestoreTextLayout(frame, element, elementName)
+    if frame._ffPositionEditorPreview then
+        frame.updateAllSetupFunc(frame, frame.updateAllSetupFuncArg)
+    elseif elementName == "name" then
+        local layoutElement = rawget(_G, "CompactUnitFrameLayoutTemplates_LayoutFrameElement")
+        if type(layoutElement) ~= "function"
+            or not (EditModeManagerFrame and EditModeManagerFrame.GetRaidFrameAuraOrganizationType) then
+            error("Blizzard name layout is unavailable")
+        end
+        local layout = EditModeManagerFrame:GetRaidFrameAuraOrganizationType(frame.groupType)
+        if not IsReadable(layout) then error("Blizzard name layout is secret") end
+        layoutElement(frame, element, layout, "Name")
+    else
+        local height = frame:GetHeight()
+        if not IsReadable(height) or type(height) ~= "number" or height <= 0 then
+            error("Blizzard frame height is unavailable")
+        end
+        element:ClearAllPoints()
+        element:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 3, height / 3 - 2)
+        element:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, height / 3 - 2)
+    end
+end
+
 function FF:UpdateTextElement(frame, elementName, settingsPath)
     if not (frame and type(elementName) == "string")
         or frame._ffRestoringTextLayout or frame._ffRestoringTextColor then
@@ -567,38 +590,26 @@ function FF:UpdateTextElement(frame, elementName, settingsPath)
     local settings = GetTextElementSettings(settingsPath)
     local placementMode = settings.placementMode or "BLIZZARD"
     if placementMode ~= "CUSTOM" then
-        if element._ffPointCustomized and InCombatLockdown and InCombatLockdown() then
+        if element._ffPointCustomized and not frame._ffPositionEditorPreview and InCombatLockdown and InCombatLockdown() then
             self._ffTextLayoutPending = true
             return
         end
         if elementName == "statusText" then RestoreStatusJustification(element) end
         if element._ffPointCustomized then
-            if type(frame.updateAllSetupFunc) ~= "function" then
-                ReportTextRestoreFailure(self, "Blizzard frame setup is unavailable")
-                return
-            end
-
-            local otherName = elementName == "name" and "statusText" or "name"
-            local otherPath = "profile.partyFrame." .. otherName
             frame._ffRestoringTextLayout = true
-            local ok, err = pcall(function()
-                -- Blizzard's status setup sets two points without clearing older custom anchors.
-                if frame.statusText and frame.statusText._ffPointCustomized then
-                    frame.statusText:ClearAllPoints()
-                end
-                frame.updateAllSetupFunc(frame, frame.updateAllSetupFuncArg)
-            end)
+            -- Full Blizzard setup can taint optionTable and install a tainted OnUpdate handler.
+            local ok, err = pcall(RestoreTextLayout, frame, element, elementName)
             frame._ffRestoringTextLayout = nil
             if not ok then
                 ReportTextRestoreFailure(self, err)
                 return
             end
-            if frame.name then frame.name._ffPointCustomized = false end
-            if frame.statusText then
-                frame.statusText._ffPointCustomized = false
-                frame.statusText._ffLastFontSize = nil
+            element._ffPointCustomized = false
+            local otherName = elementName == "name" and "statusText" or "name"
+            if frame._ffPositionEditorPreview then
+                if frame[otherName] then frame[otherName]._ffPointCustomized = false end
             end
-            self:UpdateTextElement(frame, otherName, otherPath)
+            self:UpdateTextElement(frame, otherName, "profile.partyFrame." .. otherName)
         end
         ApplyTextAppearance(frame, element, elementName, settings)
         return
@@ -627,7 +638,7 @@ function FF:UpdateTextElement(frame, elementName, settingsPath)
             y = edge == "TOP" and vertical or -vertical
         end
         local ok, err = pcall(function()
-            local leftInset, rightInset = GetNameTextInsets(frame.name)
+            local leftInset, rightInset = self:GetNameTextInsets(frame.name)
             if leftInset then
                 if edge == "LEFT" then
                     x = x + leftInset
@@ -737,6 +748,9 @@ function FF:UpdateFrames(reason)
         if not ok then
             Utils:Log("ERROR: updating frame failed:", err)
         end
+    end
+    if addon.PositionEditor and addon.PositionEditor.Frame and addon.PositionEditor.Frame:IsShown() then
+        addon.PositionEditor:Refresh()
     end
 end
 

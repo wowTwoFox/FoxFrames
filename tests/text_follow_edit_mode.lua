@@ -36,6 +36,8 @@ addon.DB.storage = {
     end,
 }
 assert(loadfile("Modules/FoxFrames.lua"))("FoxFrames", addon)
+local warnings = {}
+FoxFrames.Print = function(_, message) warnings[#warnings + 1] = message end
 
 local function Text()
     local text = { points = {}, alpha = 0.8, size = 10, height = 10, color = { 0.7, 0.7, 0.7, 1 }, mutations = 0 }
@@ -56,7 +58,21 @@ local function Text()
     return text
 end
 
-local frame = { name = Text(), statusText = Text(), roleIcon = {}, layout = "legacy", unit = "player" }
+local frame = { name = Text(), statusText = Text(), roleIcon = {}, layout = "legacy", unit = "player", height = 36 }
+function frame:GetHeight() return self.height end
+rawset(_G, "EditModeManagerFrame", {
+    GetRaidFrameAuraOrganizationType = function() return frame.layout end,
+})
+rawset(_G, "CompactUnitFrameLayoutTemplates_LayoutFrameElement", function(current, element, layout, key)
+    assert(element == current.name and key == "Name")
+    element:ClearAllPoints()
+    if layout == "legacy" then
+        element:SetPoint("TOPLEFT", current.roleIcon, "TOPRIGHT", 0, -1)
+        element:SetPoint("TOPRIGHT", current, "TOPRIGHT", -3, -3)
+    else
+        element:SetPoint("CENTER", current, "CENTER", 0, 0)
+    end
+end)
 local setupCalls = 0
 frame.updateAllSetupFunc = function(self)
     setupCalls = setupCalls + 1
@@ -96,8 +112,13 @@ assert(frame.statusText.points.BOTTOMRIGHT and not frame.statusText.points.BOTTO
 
 frame.layout = "center"
 nameSettings.placementMode = "BLIZZARD"
+local originalSetup = frame.updateAllSetupFunc
+frame.updateAllSetupFunc = function() error("text restoration must not run Blizzard's full setup") end
+local optionTable, onUpdate = {}, function() end
+frame.optionTable, frame.OnUpdate = optionTable, onUpdate
+frame.healPredictionDirty, frame.needsUpdate = true, true
 Update("name")
-assert(setupCalls == 2 and frame.name.points.CENTER and not frame.name.points.TOPLEFT,
+assert(setupCalls == 1 and frame.name.points.CENTER and not frame.name.points.TOPLEFT,
     "switching back must use Blizzard's current layout, not a stale captured position")
 assert(frame.statusText.points.BOTTOMRIGHT and not frame.statusText.points.BOTTOMLEFT,
     "restoring the name must reapply an independently customized status")
@@ -141,13 +162,32 @@ end
 statusSettings.placementMode = "BLIZZARD"
 combat = true
 Update("statusText")
-assert(setupCalls == 2 and FoxFrames._ffTextLayoutPending, "combat must defer layout restoration")
+assert(setupCalls == 1 and FoxFrames._ffTextLayoutPending, "combat must defer layout restoration")
 combat = false
+frame.height = 60
 Update("statusText")
-assert(setupCalls == 3 and frame.statusText.points.BOTTOMLEFT and frame.statusText.points.BOTTOMRIGHT,
+assert(setupCalls == 1 and frame.statusText.points.BOTTOMLEFT and frame.statusText.points.BOTTOMRIGHT,
     "returning status to Follow must remove custom anchors and use Blizzard's layout")
+assert(frame.statusText.points.BOTTOMLEFT[4] == 18 and frame.statusText.points.BOTTOMRIGHT[4] == 18,
+    "status restoration must use the current frame height without touching unit-update state")
+assert(frame.optionTable == optionTable and frame.OnUpdate == onUpdate
+    and frame.healPredictionDirty == true and frame.needsUpdate == true,
+    "restoring either text must preserve Blizzard's heal-prediction update state")
+statusSettings.placementMode = "CUSTOM"
+Update("statusText")
+statusSettings.placementMode = "BLIZZARD"
+rawset(_G, "issecretvalue", function(value) return value == "<secret>" end)
+frame.height = "<secret>"
+Update("statusText")
+assert(frame.statusText._ffPointCustomized and not frame._ffRestoringTextLayout and #warnings == 1,
+    "secret geometry must report restoration failure and leave it retryable")
+rawset(_G, "issecretvalue", nil)
+frame.height = 60
+Update("statusText")
+assert(not frame.statusText._ffPointCustomized and frame.statusText.points.BOTTOMLEFT[4] == 18,
+    "restoration must recover when frame geometry becomes readable")
 frame.layout = "legacy"
-frame.updateAllSetupFunc(frame)
+originalSetup(frame)
 nameMutations = frame.name.mutations
 Update("name")
 assert(frame.name.mutations == nameMutations and frame.name.points.TOPLEFT[1] == frame.roleIcon,
@@ -252,7 +292,7 @@ assert(frame.name.points.BOTTOMRIGHT[3] == 10 and frame.name.points.BOTTOMRIGHT[
     "inside padding must clamp to -10 when applied")
 nameSettings.inside, nameSettings.placementMode = previousInside, previousMode
 
-local alignedFrame = { name = Text(), statusText = Text() }
+local alignedFrame = { name = Text(), statusText = Text(), GetHeight = function() return 36 end }
 alignedFrame.name.width, alignedFrame.name.textWidth = 100, 40
 function alignedFrame.name:GetWidth() return self.width end
 function alignedFrame.name:GetStringWidth() return self.textWidth end
@@ -297,12 +337,9 @@ rawset(_G, "issecretvalue", nil)
 alignedFrame.name.textWidth = 40
 AlignedStatus()
 statusSettings.placementMode = "BLIZZARD"
-alignedFrame.updateAllSetupFunc = function(self)
-    self.statusText:ClearAllPoints()
-    self.statusText:SetPoint("BOTTOM", self, "BOTTOM", 0, 0)
-end
 AlignedStatus()
-assert(alignedFrame.statusText.justify == "CENTER" and alignedFrame.statusText.points.BOTTOM,
+assert(alignedFrame.statusText.justify == "CENTER"
+    and alignedFrame.statusText.points.BOTTOMLEFT and alignedFrame.statusText.points.BOTTOMRIGHT,
     "following Edit Mode restores status justification and Blizzard placement")
 statusSettings.placementMode = "CUSTOM"
 statusSettings.outside = { verticalPadding = 4, horizontalPadding = 7 }

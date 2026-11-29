@@ -1,0 +1,502 @@
+rawset(_G, "unpack", unpack or rawget(table, "unpack"))
+FoxFrames = {}
+rawset(_G, "LibStub", function() return { NewAddon = function() return FoxFrames end } end)
+rawset(_G, "UIParent", {})
+rawset(_G, "UISpecialFrames", {})
+rawset(_G, "UnitName", function() return "PreviewMage" end)
+rawset(_G, "UnitClass", function() return "Mage", "MAGE" end)
+rawset(_G, "RAID_CLASS_COLORS", { MAGE = { r = 0.2, g = 0.4, b = 0.8 } })
+rawset(_G, "GetMicroIconForRole", function() return "roleicon-tiny-healer" end)
+rawset(_G, "CreateColor", function(...) return { ... } end)
+rawset(_G, "InCombatLockdown", function() return false end)
+rawset(_G, "ButtonFrameTemplate_HideButtonBar", function() end)
+rawset(_G, "MinimalSliderWithSteppersMixin", { Label = { Right = "right" }, Event = { OnValueChanged = "changed" } })
+rawset(_G, "CreateMinimalSliderFormatter", function(_, formatter) return formatter end)
+local cursorX, cursorY = 0, 0
+rawset(_G, "GetCursorPosition", function() return cursorX, cursorY end)
+
+local function Widget(parent)
+    local w = {
+        parent = parent, children = {}, points = {}, scripts = {}, shown = true, scale = 1,
+        width = 20, height = 10, alpha = 1, color = { 1, 1, 1, 1 }, size = 10,
+    }
+    if parent and parent.children then table.insert(parent.children, w) end
+    function w:SetSize(width, height) self.width, self.height = width, height end
+    function w:SetWidth(width) self.width = width end
+    function w:SetHeight(height) self.height = height end
+    function w:GetWidth()
+        if self.allPoints then return self.allPoints:GetWidth() * self.allPoints:GetEffectiveScale() / self:GetEffectiveScale() end
+        return self.width
+    end
+    function w:GetHeight()
+        if self.allPoints then return self.allPoints:GetHeight() * self.allPoints:GetEffectiveScale() / self:GetEffectiveScale() end
+        return self.height
+    end
+    function w:SetPoint(...) self.points[#self.points + 1] = { ... } end
+    function w:ClearAllPoints() self.points = {} end
+    function w:GetNumPoints() return #self.points end
+    function w:GetPoint(i) return unpack(self.points[i]) end
+    function w:SetAllPoints(target) self.allPoints = target or self.parent end
+    function w:GetRect()
+        if self.rect then return unpack(self.rect) end
+        if self.allPoints and self.allPoints.GetRect then
+            local left, bottom, width, height = self.allPoints:GetRect()
+            local ratio = self.allPoints:GetEffectiveScale() / self:GetEffectiveScale()
+            return left * ratio, bottom * ratio, width * ratio, height * ratio
+        end
+        return 100, 100, self.width, self.height
+    end
+    function w:GetLeft() local left = self:GetRect(); return left end
+    function w:GetBottom() local _, bottom = self:GetRect(); return bottom end
+    function w:GetTop() local _, bottom, _, height = self:GetRect(); return bottom + height end
+    function w:SetScale(value) self.scale = value end
+    function w:GetEffectiveScale()
+        return self.scale * (self.parent and self.parent.GetEffectiveScale and self.parent:GetEffectiveScale() or 1)
+    end
+    function w:SetFrameLevel(level) self.level = level end
+    function w:GetFrameLevel() return self.level or 1 end
+    function w:SetFrameStrata() end
+    function w:SetToplevel() end
+    function w:SetClampedToScreen() end
+    function w:EnableMouse(enabled) self.mouseEnabled = enabled end
+    function w:SetMovable(enabled) self.movable = enabled end
+    function w:StartMoving() self.moving = true end
+    function w:StopMovingOrSizing() self.moving = false end
+    function w:SetTitle(text) self.title = text end
+    function w:SetPortraitToAsset() end
+    function w:SetHeaderText(text) self.title = text end
+    function w:UpdateCollapsedState(value) self.collapsed = value end
+    function w:SetText(value) self.text = value end
+    function w:GetText() return self.text end
+    function w:SetJustifyH(value) self.justify = value end
+    function w:GetJustifyH() return self.justify or "CENTER" end
+    function w:SetJustifyV(value) self.justifyV = value end
+    function w:GetJustifyV() return self.justifyV or "MIDDLE" end
+    function w:GetStringWidth() return #(self.text or "") * self.size * 0.5 end
+    function w:GetStringHeight() return self.size end
+    function w:GetFont() return self.font or "font", self.size, self.flags or "" end
+    function w:SetFont(font, size, flags) self.font, self.size, self.flags = font, size, flags; return true end
+    function w:SetTextColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
+    function w:GetTextColor() return unpack(self.color) end
+    function w:SetColorTexture(...) self.color = { ... } end
+    function w:SetGradient() end
+    function w:SetAtlas() end
+    function w:SetStatusBarTexture(value) self.texture = value end
+    function w:GetStatusBarTexture() return { GetTexture = function() return self.texture end } end
+    function w:SetStatusBarColor() end
+    function w:SetMinMaxValues() end
+    function w:SetValue(value) self.value = value end
+    function w:SetAlpha(alpha) self.alpha = alpha end
+    function w:GetAlpha() return self.alpha end
+    function w:RegisterForDrag(button) self.dragButton = button end
+    function w:SetScript(name, callback) self.scripts[name] = callback end
+    function w:HookScript(name, callback) self.scripts[name] = callback end
+    function w:SetScrollChild(child) self.scrollChild = child end
+    function w:EnableMouseWheel() end
+    function w:UpdateScrollChildRect() end
+    function w:GetVerticalScroll() return self.scroll or 0 end
+    function w:GetVerticalScrollRange() return 100 end
+    function w:SetVerticalScroll(value) self.scroll = value end
+    function w:SetDefaultText() end
+    function w:SetupMenu(callback) self.menu = callback end
+    function w:OverrideText(value) self.label = value end
+    function w:Init() end
+    function w:RegisterCallback(name, callback) self.callback = callback end
+    function w:SetChecked(value) self.checked = value end
+    function w:GetChecked() return self.checked end
+    function w:SetEnabled(value) self.enabled = value end
+    function w:Show()
+        local wasShown = self.shown
+        self.shown = true
+        if not wasShown and self.scripts.OnShow then self.scripts.OnShow(self) end
+    end
+    function w:Hide()
+        local wasShown = self.shown
+        self.shown = false
+        if wasShown and self.scripts.OnHide then self.scripts.OnHide(self) end
+    end
+    function w:IsShown() return self.shown end
+    function w:SetShown(value) if value then self:Show() else self:Hide() end end
+    function w:Raise() self.raised = true end
+    function w:CreateFontString() return Widget(self) end
+    function w:CreateTexture() return Widget(self) end
+    w.Text = { Hide = function() end }
+    return w
+end
+rawset(_G, "CreateFrame", function(_, _, parent, template)
+    local w = Widget(parent)
+    w.template = template
+    if template == "ButtonFrameTemplate" then
+        w.Inset = Widget(w)
+        w.TitleContainer = Widget(w)
+    end
+    if template == "MinimalSliderWithSteppersTemplate" then
+        w.Slider = { SetValue = function(_, value)
+            w.sliderValue = value
+            if w.callback then w.callback(w, value) end
+        end }
+    end
+    return w
+end)
+
+local addon = { Constants = {}, ClientFlavor = { isForever = false }, Blizzard = {
+    GetFrames = function() return {} end,
+    GetClassColorForUnit = function() return 0.2, 0.4, 0.8 end,
+} }
+assert(loadfile("Modules/Utils.lua"))("FoxFrames", addon)
+local logs = {}
+addon.Utils.Log = function(_, ...) logs[#logs + 1] = { ... } end
+assert(loadfile("Modules/UtilsReverting.lua"))("FoxFrames", addon)
+assert(loadfile("Modules/DB.lua"))("FoxFrames", addon)
+local function Copy(value)
+    if type(value) ~= "table" then return value end
+    local copy = {}
+    for k, v in pairs(value) do copy[k] = Copy(v) end
+    return copy
+end
+local values = { profile = Copy(addon.DB.DEFAULT_SETTINGS) }
+local function Parent(path)
+    local current = values
+    local parent, key = path:match("^(.*)%.([^%.]+)$")
+    for part in parent:gmatch("[^.]+") do current = assert(current[part], path) end
+    return current, key
+end
+addon.DB.storage = {
+    GetValueAtPath = function(_, path) local parent, key = Parent(path); return parent[key] end,
+    GetValuesTableAtPath = function(_, path) local parent, key = Parent(path); return parent[key] end,
+    SetValue = function(_, path, value) local parent, key = Parent(path); parent[key] = value; return true end,
+}
+local refreshes = 0
+addon.SettingsCommon = { RefreshSettingsLayout = function() refreshes = refreshes + 1 end }
+assert(loadfile("Modules/FoxFrames.lua"))("FoxFrames", addon)
+assert(loadfile("Components/Editor/FormRows.lua"))("FoxFrames", addon)
+assert(loadfile("Components/Editor/Panel.lua"))("FoxFrames", addon)
+assert(loadfile("Components/Editor/CollapsibleSection.lua"))("FoxFrames", addon)
+assert(loadfile("Components/Editor/ScrollContent.lua"))("FoxFrames", addon)
+assert(loadfile("Components/Editor/PreviewUnitFrame.lua"))("FoxFrames", addon)
+assert(loadfile("Settings/PositionEditor.lua"))("FoxFrames", addon)
+local editor = addon.PositionEditor
+local messages = {}
+FoxFrames.Print = function(_, message) messages[#messages + 1] = message end
+
+local anchor = Widget()
+anchor.rect = { 100, 100, 110, 46 }
+local function Slot(target, left, top, width, height)
+    return editor.FindDropSlot(anchor, target, left, top, width, height, 1,
+        { verticalPadding = 2, horizontalPadding = 2 })
+end
+local slot = assert(Slot("FRAME", 100, 146, 10, 10))
+assert(slot.position == "TOP" and slot.alignment == "START")
+slot = assert(Slot("FRAME", 150, 128, 10, 10))
+assert(slot.position == "MIDDLE" and slot.alignment == "MIDDLE")
+assert(not Slot("FRAME", 300, 300, 10, 10), "outside drops must not snap")
+slot = assert(Slot("NAME", 150, 158, 10, 10))
+assert(slot.position == "TOP" and slot.alignment == "MIDDLE")
+slot = assert(Slot("NAME", 88, 128, 10, 10))
+assert(slot.position == "LEFT" and slot.alignment == "MIDDLE")
+assert(not Slot("NAME", 400, 400, 10, 10), "outside-name snap must have a finite range")
+assert(not editor.FindDropSlot(anchor, "FRAME", 100, 100, 0, 10, 1, {}),
+    "invalid drag dimensions must be rejected")
+
+local settingsPanel = Widget()
+rawset(_G, "SettingsPanel", settingsPanel)
+local settingsCloses = 0
+rawset(_G, "HideUIPanel", function(panel)
+    assert(panel == settingsPanel)
+    if settingsCloses == 0 then
+        assert(not editor.Frame or not editor.Frame:IsShown(), "close settings before showing the editor")
+    end
+    settingsCloses = settingsCloses + 1
+    panel:Hide()
+end)
+editor:Open("name")
+assert(editor.Frame:IsShown() and editor.Frame.raised)
+assert(not settingsPanel:IsShown() and settingsCloses == 1, "opening must close Blizzard Settings")
+local title = editor.Frame.TitleContainer
+assert(editor.Frame.movable and title.mouseEnabled and title.dragButton == "LeftButton")
+title.scripts.OnDragStart()
+assert(editor.Frame.moving, "dragging the title must move the editor")
+title.scripts.OnDragStop()
+assert(not editor.Frame.moving, "releasing the title must stop moving the editor")
+editor.Frame:ClearAllPoints()
+editor.Frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 100, -100)
+title.scripts.OnDragStart()
+editor.Frame:Hide()
+assert(not editor.Frame.moving, "closing while dragging must stop moving the editor")
+editor:Open("name")
+assert(settingsCloses == 1, "opening without visible settings must not close another panel")
+assert(editor.Frame.points[1][1] == "TOPLEFT" and editor.Frame.points[1][4] == 100,
+    "reopening the editor must retain its position")
+settingsPanel:Show()
+editor:Open("name")
+assert(settingsCloses == 2 and not settingsPanel:IsShown(), "reopening the visible editor must also close settings")
+assert(editor.Frame.template == "ButtonFrameTemplate" and editor.Frame.width == 780 and editor.Frame.height == 590)
+assert(editor.Canvas.width == 390 and editor.Canvas.height == 230 and editor.MockFrame.scale == 3.25)
+assert(editor.MockFrame.healthBar.value == 0.82 and editor.MockFrame.powerBar.value == 0.64,
+    "preview bars must use the FoxAuras sample values")
+assert(editor.SettingsScroll.points[1][5] == -4 and editor.SettingsScroll.points[2][4] == -28,
+    "settings viewport must use FoxAuras scroll insets")
+assert(editor.placementSection.Frame.points[1][4] == 12 and editor.placementSection.Frame.points[1][5] == -12)
+assert(editor.placementSection.Content.points[1][4] == 12 and editor.placementSection.Content.points[1][5] == -32)
+assert(editor.modeRow.row.points[1][4] == 0 and editor.modeRow.row.points[1][5] == 0
+    and editor.anchorRow.row.points[1][5] == -34 and editor.modeRow.text.width == 130,
+    "settings rows must use FoxAuras section padding and row spacing")
+assert(editor.textSection.Frame.points[1][5] == -254, "section spacing must match FoxAuras")
+editor.SettingsContent:SetWidth(360)
+editor.SettingsContent.scripts.OnSizeChanged(editor.SettingsContent, 360)
+assert(editor.placementSection.Frame.width == 340, "sections must track scroll viewport resizing")
+local layoutCalls, layoutSettings = 0, editor.LayoutSettings
+editor.LayoutSettings = function(self) layoutCalls = layoutCalls + 1; return layoutSettings(self) end
+editor.SettingsContent.scripts.OnSizeChanged(editor.SettingsContent, 360)
+assert(layoutCalls == 0, "height-only changes must not trigger another layout")
+editor.LayoutSettings = layoutSettings
+editor.SettingsScroll.scripts.OnMouseWheel(editor.SettingsScroll, -1)
+assert(editor.SettingsScroll:GetVerticalScroll() == 40, "sidebar must scroll with the mouse wheel")
+editor.SettingsScroll.scripts.OnMouseWheel(editor.SettingsScroll, 10)
+assert(editor.SettingsScroll:GetVerticalScroll() == 0, "sidebar scrolling must clamp to its range")
+assert(editor.modeRow.button.label == "Follow Edit Mode")
+assert(editor.anchorRow.button.enabled == false and editor.verticalRow.slider.enabled == false)
+assert(editor.nameOverlay.Highlight:IsShown() and not editor.statusOverlay.Highlight:IsShown())
+assert(not editor:ApplySlot("name", "HEALTHBAR", "TOP", "START"), "Follow Edit Mode must be locked")
+assert(not editor:ApplySlot("name", "NAME", "TOP", "START"), "name cannot anchor to itself")
+
+local name = values.profile.partyFrame.name
+local function Choose(dropdown, label)
+    local options = {}
+    dropdown.menu(dropdown, { CreateRadio = function(_, text, selected, select)
+        options[text] = { selected = selected, select = select }
+    end })
+    assert(options[label], "missing dropdown option " .. label).select()
+    return options
+end
+Choose(editor.modeRow.button, "Custom")
+assert(name.placementMode == "CUSTOM", "mode dropdown must write to the existing profile")
+assert(editor.anchorRow.button.enabled and editor.verticalRow.slider.enabled)
+editor.scaleRow.slider.callback(nil, 1.5)
+assert(name.fontScale == 1.5 and editor.MockFrame.name.size == 15)
+editor:Refresh()
+assert(editor.MockFrame.name.size == 15, "preview font scale must not compound")
+editor.opacityRow.slider.callback(nil, 0)
+assert(name.opacity == 0 and editor.MockFrame.name.alpha == 0, "zero opacity must be preserved")
+editor.opacityRow.slider.callback(nil, 1)
+Choose(editor.colorRow.button, "Custom")
+local picker
+rawset(_G, "ColorPickerFrame", {
+    SetupColorPickerAndShow = function(_, options) picker = options end,
+    GetColorRGB = function() return 0.1, 0.2, 0.3 end,
+})
+local swatch
+for _, child in ipairs(editor.colorSwatchRow.children[2].children) do
+    if child.scripts.OnClick then swatch = child end
+end
+assert(swatch, "custom color swatch must be clickable")
+swatch.scripts.OnClick()
+picker.swatchFunc()
+assert(name.color.r == 0.1 and name.color.g == 0.2 and name.color.b == 0.3)
+picker.cancelFunc({ r = 1, g = 1, b = 1 })
+assert(name.color.r == 1 and name.color.g == 1 and name.color.b == 1, "cancel must restore the previous color")
+local actualNameUpdates = 0
+rawset(_G, "CompactUnitFrame_UpdateName", function() actualNameUpdates = actualNameUpdates + 1 end)
+Choose(editor.colorRow.button, "Default")
+assert(actualNameUpdates == 0, "preview color restoration must not run Blizzard setup on the sample frame")
+local refreshCount = refreshes
+assert(editor:ApplySlot("name", "FRAME", "BOTTOM", "END"))
+assert(name.anchorTarget == "FRAME" and name.inside.position == "BOTTOM" and name.inside.align == "END")
+assert(refreshes == refreshCount + 1, "a drop must refresh the existing settings")
+editor:Select("statusText")
+local status = values.profile.partyFrame.statusText
+Choose(editor.modeRow.button, "Custom")
+Choose(editor.TargetDropdown, "Player Name")
+assert(editor.target == "NAME" and name.anchorTarget == "FRAME", "drag target selection must not change placement")
+assert(editor:ApplySlot("statusText", "NAME", "LEFT", "MIDDLE"))
+assert(status.anchorTarget == "NAME" and status.outside.position == "LEFT" and status.outside.align == "MIDDLE")
+assert(editor.MockFrame.statusText.points[1][1] == "RIGHT",
+    "preview must use runtime placement: " .. tostring(editor.MockFrame.statusText.points[1][1])
+        .. " (" .. tostring(logs[#logs] and logs[#logs][1]) .. ": " .. tostring(logs[#logs] and logs[#logs][2]) .. ")")
+assert(editor.statusOverlay.Highlight:IsShown() and not editor.nameOverlay.Highlight:IsShown())
+editor:Select("name")
+assert(editor.target ~= "NAME", "name selection must not offer its own anchor")
+local targetOptions = Choose(editor.TargetDropdown, "Health Bar")
+assert(not targetOptions["Player Name"], "the name cannot select itself as drag target")
+editor.RoleIcon:SetChecked(true)
+editor.RoleIcon.scripts.OnClick(editor.RoleIcon)
+assert(editor.MockFrame.roleIcon:IsShown(), "role icon toggle must update the preview")
+
+editor.placementHeader.scripts.OnClick()
+assert(not editor.placementSection.Content:IsShown() and editor.textSection.Frame.points[1][5] == -44)
+editor.placementHeader.scripts.OnClick()
+assert(editor.placementSection.Content:IsShown())
+editor.textHeader.scripts.OnClick()
+assert(not editor.textSection.Content:IsShown())
+editor.textHeader.scripts.OnClick()
+assert(editor.textSection.Content:IsShown())
+
+editor.target = "FRAME"
+editor.MockFrame.rect = { 100, 100, 110, 46 }
+editor.NameBounds.rect = { 100, 136, 10, 10 }
+editor.NameBounds:SetSize(10, 10)
+editor.MockFrame.name.rect = { 100, 136, 10, 10 }
+editor.MockFrame.name:SetSize(10, 10)
+cursorX, cursorY = 100 * 3.25, 146 * 3.25
+editor:StartDrag("name", editor.nameOverlay)
+assert(editor.dragElement == "name" and editor.DragCopy:IsShown())
+assert(not editor.TargetDropdown.enabled and editor.PinPreview:IsShown() and editor.PlacementGhost:IsShown())
+editor:StopDrag()
+assert(not editor.dragElement and not editor.DragCopy:IsShown() and editor.TargetDropdown.enabled)
+assert(name.inside.position == "TOP" and name.inside.align == "START", "drop must persist snapped slot")
+
+editor:StartDrag("name", editor.nameOverlay)
+cursorX, cursorY = 1000, 1000
+editor:StopDrag()
+assert(name.inside.position == "TOP" and name.inside.align == "START", "invalid drops must not change placement")
+
+cursorX, cursorY = 100 * 3.25, 146 * 3.25
+editor:StartDrag("name", editor.nameOverlay)
+name.placementMode = "BLIZZARD"
+editor:StopDrag()
+assert(not editor.dragElement and editor.modeRow.button.label == "Follow Edit Mode",
+    "changing modes during a drag must cancel and refresh")
+
+local real = Widget()
+real:SetSize(180, 60)
+real.healthBar, real.roleIcon = Widget(real), Widget(real)
+real.healthBar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+function real:GetPowerBarUsedHeight() return 9 end
+real.name, real.statusText = Widget(real), Widget(real)
+real.name:SetWidth(160)
+real.name:SetFont("live-name", 13, "OUTLINE")
+real.name:SetJustifyH("LEFT")
+real.name:SetPoint("TOPLEFT", real.roleIcon, "TOPRIGHT", 3, -1)
+real.statusText:SetSize(130, 24)
+real.statusText:SetFont("live-status", 18, "THICKOUTLINE")
+real.statusText._ffBaseFontSize, real.statusText._ffLastFontSize = 12, 18
+real.statusText:SetJustifyV("TOP")
+real.statusText:SetText("156")
+real.statusText:SetTextColor(0.6, 0.6, 0.6, 1)
+real.statusText:SetPoint("BOTTOM", real.healthBar, "BOTTOM", 0, 5)
+status.placementMode = "BLIZZARD"
+status.fontScale = 1.5
+addon.Blizzard.GetFrames = function() return { real } end
+editor:Refresh()
+assert(editor.MockFrame.width == 180 and editor.MockFrame.height == 60 and editor.MockFrame.scale == 2,
+    "preview must match and scale the available live frame")
+assert(editor.MockFrame.healthBar.texture == "Interface\\Buttons\\WHITE8X8",
+    "preview must use the live health bar texture rather than the fallback gradient")
+assert(editor.MockFrame.powerBarUsedHeight == 9 and editor.MockFrame.powerBar.height == 8,
+    "preview power bar height must match the live frame")
+assert(editor.MockFrame.name.points[1][1] == "TOPLEFT"
+    and editor.MockFrame.name.points[1][2] == editor.MockFrame.roleIcon,
+    "Follow Edit Mode must copy readable live frame anchors")
+assert(editor.MockFrame.name:GetWidth() == 160 and editor.MockFrame.name:GetJustifyH() == "LEFT",
+    "Follow Edit Mode must preserve readable text width and justification")
+assert(editor.MockFrame.name.font == "live-name" and editor.MockFrame.name.size == 19.5)
+local setNameTextColor = editor.MockFrame.name.SetTextColor
+editor.MockFrame.name.SetTextColor = function(self, r, g, b, a)
+    setNameTextColor(self, r, g, b, a)
+    self:SetAlpha(a or 1)
+end
+for _, mode in ipairs({ "BLIZZARD", "CUSTOM" }) do
+    name.placementMode = mode
+    for _, colorMode in ipairs({ "DEFAULT", "CLASS", "CUSTOM" }) do
+        name.colorMode = colorMode
+        for _, opacity in ipairs({ 0.5, 0, 1 }) do
+            name.opacity = opacity
+            editor:Refresh()
+            assert(editor.MockFrame.name:GetAlpha() == opacity,
+                "player name opacity must be applied after preview colors in either placement mode")
+        end
+    end
+end
+editor.MockFrame.name.SetTextColor = setNameTextColor
+name.placementMode, name.colorMode = "BLIZZARD", "DEFAULT"
+editor:Refresh()
+assert(editor.MockFrame.statusText.points[1][2] == editor.MockFrame.healthBar)
+assert(editor.MockFrame.statusText.points[1][1] == "CENTER"
+    and editor.MockFrame.statusText.points[1][3] == "CENTER"
+    and editor.MockFrame.statusText.points[1][4] == 0 and editor.MockFrame.statusText.points[1][5] == 0,
+    "Follow Edit Mode status text must stay centered rather than copying live layout anchors")
+assert(editor.MockFrame.statusText:GetWidth() == 130 and editor.MockFrame.statusText:GetHeight() == 24,
+    "preview must preserve the live status text region, not shrink it to its glyphs")
+assert(editor.MockFrame.statusText.font == "live-status" and editor.MockFrame.statusText.size == 18
+    and editor.MockFrame.statusText.flags == "THICKOUTLINE"
+    and editor.MockFrame.statusText:GetJustifyV() == "MIDDLE" and editor.MockFrame.statusText:GetText() == "156"
+    and editor.MockFrame.statusText.color[1] == 0.6,
+    "preview must match live status text, color and font without scaling it twice")
+editor:Refresh()
+assert(editor.MockFrame.statusText.size == 18, "repeated refreshes must not compound live font scaling")
+for _, scale in ipairs({ 0.5, 1, 2, 1.5 }) do
+    status.fontScale = scale
+    editor:Refresh()
+    assert(editor.MockFrame.statusText.size == 12 * scale
+        and editor.MockFrame.statusText:GetWidth() == 130 and editor.MockFrame.statusText:GetHeight() == 24
+        and editor.StatusBounds:GetWidth() == 130 and editor.StatusBounds:GetHeight() == 24,
+        "font scaling must change only the text, not the live status container or selection bounds")
+end
+real.statusText:ClearAllPoints()
+real.statusText:SetPoint("TOPLEFT", real.roleIcon, "BOTTOMRIGHT", 7, -3)
+real.statusText:SetJustifyH("LEFT")
+editor:Refresh()
+assert(editor.MockFrame.statusText.points[1][1] == "CENTER"
+    and editor.MockFrame.statusText.points[1][2] == editor.MockFrame.healthBar
+    and editor.MockFrame.statusText:GetJustifyH() == "CENTER",
+    "changing live layout anchors must not move Follow Edit Mode status text")
+status.placementMode, status.anchorTarget = "CUSTOM", "HEALTHBAR"
+editor:Refresh()
+assert(editor.MockFrame.statusText:GetWidth() == 130 and editor.MockFrame.statusText:GetHeight() == 24,
+    "custom placement must retain the live status text region")
+editor:Select("statusText")
+editor.target = "HEALTHBAR"
+editor.MockFrame.healthBar.rect = { 100, 100, 180, 51 }
+editor.MockFrame.statusText.rect = { 120, 110, 130, 24 }
+cursorX, cursorY = 130 * 2, 130 * 2
+editor:StartDrag("statusText", editor.statusOverlay)
+assert(editor.DragCopy.width == 130 and editor.DragCopy.height == 24
+    and editor.DragCopy.Text:GetJustifyV() == "TOP",
+    "drag copies must preserve the status region and its text alignment")
+editor:RestoreDrag()
+status.anchorTarget, status.outside.position, status.outside.align = "NAME", "RIGHT", "MIDDLE"
+editor:Refresh()
+editor.dragElement, editor.dragTarget = "statusText", "NAME"
+editor:UpdatePinPreview({ position = "RIGHT", alignment = "MIDDLE" })
+local ghostPoint, statusPoint = editor.PlacementGhost.points[1], editor.MockFrame.statusText.points[1]
+assert(ghostPoint[2] == editor.MockFrame.name and ghostPoint[4] == statusPoint[4]
+    and ghostPoint[5] == statusPoint[5], "drag ghost must use the runtime name insets and anchor")
+editor:RestoreDrag()
+local secret = {}
+rawset(_G, "issecretvalue", function(value) return value == secret end)
+local getText, getFont = real.statusText.GetText, real.statusText.GetFont
+real.statusText.GetText = function() return secret end
+real.statusText.GetFont = function() return secret, secret, secret end
+editor:Refresh()
+assert(editor.MockFrame.statusText:GetText() == "100%" and editor.MockFrame.statusText.font == "font",
+    "restricted live text and font values must use the preview defaults")
+real.statusText.GetText, real.statusText.GetFont = getText, getFont
+rawset(_G, "issecretvalue", nil)
+function real:GetPowerBarUsedHeight() return 0 end
+editor:Refresh()
+assert(not editor.MockFrame.powerBar:IsShown(), "preview must hide a live frame's unused power bar")
+addon.Blizzard.GetFrames = function() return {} end
+editor:Refresh()
+assert(editor.MockFrame.width == 110 and editor.MockFrame.height == 46,
+    "preview must fall back when a live frame is unavailable")
+assert(editor.MockFrame.healthBar.texture == "Interface\\TargetingFrame\\UI-StatusBar",
+    "preview fallback must match FoxAuras when no live texture is available")
+assert(editor.MockFrame.statusText:GetText() == "100%" and editor.MockFrame.statusText.font == "font",
+    "preview must restore its sample text and font when the live frame is unavailable")
+status.placementMode = "BLIZZARD"
+editor:Refresh()
+assert(editor.MockFrame.statusText.points[1][1] == "CENTER"
+    and editor.MockFrame.statusText:GetJustifyH() == "CENTER"
+    and editor.MockFrame.statusText:GetJustifyV() == "MIDDLE",
+    "Follow Edit Mode status text must also be centered without a live frame")
+local fallbackWidth, fallbackHeight = editor.MockFrame.statusText:GetWidth(), editor.MockFrame.statusText:GetHeight()
+for _, scale in ipairs({ 0.5, 1, 2, 1.5 }) do
+    status.fontScale = scale
+    editor:Refresh()
+    assert(editor.MockFrame.statusText.size == 10 * scale
+        and editor.MockFrame.statusText:GetWidth() == fallbackWidth
+        and editor.MockFrame.statusText:GetHeight() == fallbackHeight
+        and editor.StatusBounds:GetWidth() == fallbackWidth and editor.StatusBounds:GetHeight() == fallbackHeight,
+        "fallback status container and selection bounds must also stay fixed while text scales")
+end
+print("Position editor tests passed")

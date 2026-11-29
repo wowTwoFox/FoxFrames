@@ -51,7 +51,8 @@ read_globals = {
     "CreateMinimalSliderFormatter", "MinimalSliderWithSteppersMixin",
     "GetAddOnMetadata", "GetBuildInfo", "GetCVar", "GetTime", "SetCVar",
     "InCombatLockdown", "IsInGroup", "IsInRaid",
-    "UnitClass", "UnitGroupRolesAssigned", "UnitIsUnit",
+    "UnitClass", "UnitGroupRolesAssigned", "UnitIsUnit", "UnitName", "UnitNameUnmodified",
+    "GetMicroIconForRole", "GetTexCoordsForRole",
     "CreateColor", "STANDARD_TEXT_FONT", "CreateFrame", "CreateFromMixins", "GameTooltip", "Mixin", "SettingsListElementMixin", "date",
     "debugstack", "hooksecurefunc", "issecretvalue", "securecallfunction", "wipe",
 }

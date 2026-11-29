@@ -1,0 +1,799 @@
+local _, addon = ...
+
+local FF = assert(FoxFrames)
+local DB, Utils = addon.DB, addon.Utils
+local FormRows, ScrollContent = addon.FormRows, addon.ScrollContent
+local CollapsibleSection, PreviewUnitFrame = addon.CollapsibleSection, addon.PreviewUnitFrame
+local Editor = {}
+addon.PositionEditor = Editor
+
+local elements = { name = true, statusText = true }
+local insidePoints = {
+    TOP = { START = "TOPLEFT", MIDDLE = "TOP", END = "TOPRIGHT" },
+    MIDDLE = { START = "LEFT", MIDDLE = "CENTER", END = "RIGHT" },
+    BOTTOM = { START = "BOTTOMLEFT", MIDDLE = "BOTTOM", END = "BOTTOMRIGHT" },
+}
+local outsidePoints = {
+    TOP = { START = { "BOTTOMLEFT", "TOPLEFT" }, MIDDLE = { "BOTTOM", "TOP" }, END = { "BOTTOMRIGHT", "TOPRIGHT" } },
+    BOTTOM = { START = { "TOPLEFT", "BOTTOMLEFT" }, MIDDLE = { "TOP", "BOTTOM" }, END = { "TOPRIGHT", "BOTTOMRIGHT" } },
+    LEFT = { START = { "TOPRIGHT", "TOPLEFT" }, MIDDLE = { "RIGHT", "LEFT" }, END = { "BOTTOMRIGHT", "BOTTOMLEFT" } },
+    RIGHT = { START = { "TOPLEFT", "TOPRIGHT" }, MIDDLE = { "LEFT", "RIGHT" }, END = { "BOTTOMLEFT", "BOTTOMRIGHT" } },
+}
+local choices = {
+    mode = { values = { "CUSTOM", "BLIZZARD" }, labels = { CUSTOM = "Custom", BLIZZARD = "Follow Edit Mode" } },
+    target = { values = { "FRAME", "HEALTHBAR", "NAME" },
+        labels = { FRAME = "Unit Frame", HEALTHBAR = "Health Bar", NAME = "Player Name" } },
+    inside = { values = { "TOP", "MIDDLE", "BOTTOM" }, labels = { TOP = "Top", MIDDLE = "Middle", BOTTOM = "Bottom" } },
+    outside = { values = { "TOP", "BOTTOM", "LEFT", "RIGHT" },
+        labels = { TOP = "Top", BOTTOM = "Bottom", LEFT = "Left", RIGHT = "Right" } },
+    align = { values = { "START", "MIDDLE", "END" }, labels = { START = "Start", MIDDLE = "Middle", END = "End" } },
+    insideAlign = { values = { "START", "MIDDLE", "END" }, labels = { START = "Left", MIDDLE = "Center", END = "Right" } },
+    color = { values = { "DEFAULT", "CLASS", "CUSTOM" }, labels = { DEFAULT = "Default", CLASS = "Class Color", CUSTOM = "Custom" } },
+    element = { values = { "name", "statusText" }, labels = { name = "Player Name", statusText = "Status Text" } },
+}
+
+local function Path(element, key)
+    return "profile.partyFrame." .. element .. (key and "." .. key or "")
+end
+
+local function Settings(element)
+    return DB.storage:GetValuesTableAtPath(Path(element))
+end
+
+local function Write(element, key, value)
+    if not DB.storage:SetValue(Path(element, key), value) then
+        FF:Print("Could not save text placement settings.")
+        return false
+    end
+    return true
+end
+
+local function Nearest(a, b, c, first, middle, last)
+    if a <= b and a <= c then return first, a end
+    if b <= c then return middle, b end
+    return last, c
+end
+
+-- Rectangles are in each frame's coordinates; normalize them to the anchor's scale.
+function Editor.FindDropSlot(anchor, target, left, top, width, height, copyScale, padding)
+    local x, y, w, h = anchor:GetRect()
+    local scale = anchor:GetEffectiveScale()
+    if not x or not y or not w or not h or w <= 0 or h <= 0 or not scale or scale <= 0
+        or not left or not top or not width or not height or width <= 0 or height <= 0
+        or not copyScale or copyScale <= 0 then return end
+    local ratio = copyScale / scale
+    local l, t = left * ratio, top * ratio
+    local r, b = l + width * ratio, t - height * ratio
+    local right, upper = x + w, y + h
+    if target ~= "NAME" then
+        if r < x or l > right or t < y or b > upper then return end
+        return {
+            alignment = Nearest(math.abs(l - x), math.abs((l + r - x - right) / 2),
+                math.abs(r - right), "START", "MIDDLE", "END"),
+            position = Nearest(math.abs(b - y), math.abs((b + t - y - upper) / 2),
+                math.abs(t - upper), "BOTTOM", "MIDDLE", "TOP"),
+        }
+    end
+    local horizontal = padding.horizontalPadding or 0
+    local vertical = padding.verticalPadding or 0
+    if math.max(x - r, l - right, 0) > math.max(0, horizontal) + 16 * ratio
+        or math.max(y - t, b - upper, 0) > math.max(0, vertical) + 16 * ratio then return end
+    local ha, hd = Nearest(math.abs(l - x - horizontal),
+        math.abs((l + r - x - right) / 2), math.abs(r - right + horizontal),
+        "START", "MIDDLE", "END")
+    local va, vd = Nearest(math.abs(t - upper + vertical),
+        math.abs((t + b - upper - y) / 2), math.abs(b - y - vertical),
+        "START", "MIDDLE", "END")
+    local best, distance
+    for _, candidate in ipairs({
+        { "TOP", ha, hd, math.abs(b - upper - vertical) },
+        { "BOTTOM", ha, hd, math.abs(t - y + vertical) },
+        { "LEFT", va, vd, math.abs(r - x + horizontal) },
+        { "RIGHT", va, vd, math.abs(l - right - horizontal) },
+    }) do
+        local d = candidate[3] * candidate[3] + candidate[4] * candidate[4]
+        if not distance or d < distance then
+            best, distance = { position = candidate[1], alignment = candidate[2] }, d
+        end
+    end
+    return best
+end
+
+function Editor:ApplySlot(element, target, position, alignment)
+    local valid = elements[element] and ((target == "FRAME" or target == "HEALTHBAR")
+        and insidePoints[position] and insidePoints[position][alignment]
+        or element == "statusText" and target == "NAME"
+            and outsidePoints[position] and outsidePoints[position][alignment])
+    if not valid then FF:Print("Invalid text placement slot."); return false end
+    if Settings(element).placementMode ~= "CUSTOM" then
+        FF:Print("This text follows Edit Mode and cannot be dragged.")
+        return false
+    end
+    local layout = target == "NAME" and "outside." or "inside."
+    if not Write(element, "anchorTarget", target)
+        or not Write(element, layout .. "position", position)
+        or not Write(element, layout .. "align", alignment) then
+        FF:UpdateFrames("text position editor")
+        self:Refresh()
+        return false
+    end
+    self:Changed()
+    return true
+end
+
+function Editor:Changed()
+    FF:UpdateFrames("text position editor")
+    addon.SettingsCommon:RefreshSettingsLayout()
+end
+
+local function Row(parent, label, y, labelWidth)
+    local row, text, column = FormRows:CreateRow(parent, label, y, 0, labelWidth or 125)
+    return row, column, text
+end
+
+local function Dropdown(column, options, current, onSelect)
+    local available = {}
+    local function RefreshChoices()
+        local selected = type(options) == "function" and options() or options
+        available.values, available.labels = selected.values, selected.labels
+    end
+    available.refresh = RefreshChoices
+    RefreshChoices()
+    local update, dropdown = FormRows:CreateSingleSelectDropdown(column, available,
+        function(value) return current() == value end, onSelect)
+    return dropdown, function(value)
+        RefreshChoices()
+        update(value)
+    end
+end
+
+local function Slider(column, min, max, step, suffix, onChange)
+    return FormRows:CreateSlider(column, {
+        min = min, max = max, step = step, suffix = suffix,
+        formatter = step < 1 and function(value) return string.format("%d", math.floor(value * 100 + 0.5)) end or nil,
+    }, onChange)
+end
+
+local function Guide(parent, vertical)
+    local guide = {}
+    for _, key in ipairs({ "core", "start", "finish" }) do guide[key] = parent:CreateTexture(nil, "OVERLAY") end
+    guide.core:SetColorTexture(1, 0.15, 0.15, 0.9)
+    local transparent, solid = CreateColor(1, 0.15, 0.15, 0), CreateColor(1, 0.15, 0.15, 0.9)
+    local orientation = vertical and "VERTICAL" or "HORIZONTAL"
+    guide.start:SetColorTexture(1, 1, 1, 1)
+    guide.start:SetGradient(orientation, transparent, solid)
+    guide.finish:SetColorTexture(1, 1, 1, 1)
+    guide.finish:SetGradient(orientation, solid, transparent)
+    return guide
+end
+
+local function MakeOverlay(parent, editor, element, region, bounds)
+    local button = CreateFrame("Button", nil, parent)
+    local highlight
+    if rawget(_G, "EditModeSystemSelectionBaseMixin") then
+        highlight = CreateFrame("Frame", nil, button, "EditModeSystemSelectionBaseTemplate")
+        highlight:EnableMouse(false)
+        highlight:SetToplevel(false)
+        highlight:SetFrameStrata("DIALOG")
+        for _, script in ipairs({ "OnMouseDown", "OnDragStart", "OnDragStop", "OnEnter", "OnLeave" }) do
+            highlight:SetScript(script, nil)
+        end
+        highlight.UpdateLabelVisibility = function() end
+        highlight.CheckShowInstructionalTooltip = function() end
+        highlight:ShowSelected()
+    else
+        highlight = CreateFrame("Frame", nil, button)
+        local background = highlight:CreateTexture(nil, "BACKGROUND")
+        background:SetAllPoints()
+        background:SetColorTexture(0.04, 0.25, 0.6, 0.35)
+        for _, edge in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+            local line = highlight:CreateTexture(nil, "OVERLAY")
+            line:SetColorTexture(0.25, 0.65, 1, 0.85)
+            if edge == "TOP" or edge == "BOTTOM" then
+                line:SetHeight(0.7)
+                line:SetPoint(edge .. "LEFT")
+                line:SetPoint(edge .. "RIGHT")
+            else
+                line:SetWidth(0.7)
+                line:SetPoint("TOP" .. edge)
+                line:SetPoint("BOTTOM" .. edge)
+            end
+        end
+    end
+    highlight:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
+    highlight:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
+    highlight:Hide()
+    button.Highlight, button.element, button.region = highlight, element, region
+    button:SetAllPoints(bounds)
+    button:RegisterForDrag("LeftButton")
+    button:SetScript("OnClick", function() editor:Select(element) end)
+    button:SetScript("OnDragStart", function() editor:StartDrag(element, button) end)
+    button:SetScript("OnDragStop", function() editor:StopDrag() end)
+    return button
+end
+
+local function Anchor(editor, target)
+    if target == "FRAME" then return editor.MockFrame end
+    if target == "NAME" then return editor.NameBounds end
+    return editor.MockFrame.healthBar
+end
+
+local function Placement(settings, target, position, alignment)
+    local layout = target == "NAME" and settings.outside or settings.inside
+    local v = Utils:ClampInteger(layout.verticalPadding, -10, 40, 2)
+    local h = Utils:ClampInteger(layout.horizontalPadding, -10, 40, 2)
+    if target ~= "NAME" then
+        local point = insidePoints[position][alignment]
+        local x = alignment == "START" and h or alignment == "END" and -h or 0
+        local y = position == "TOP" and -v or position == "BOTTOM" and v or 0
+        return point, point, x, y
+    end
+    local points = outsidePoints[position][alignment]
+    local x = (position == "LEFT" and -h) or (position == "RIGHT" and h)
+        or (alignment == "START" and h) or (alignment == "END" and -h) or 0
+    local y = (position == "TOP" and v) or (position == "BOTTOM" and -v)
+        or (alignment == "START" and -v) or (alignment == "END" and v) or 0
+    return points[1], points[2], x, y
+end
+
+function Editor:Select(element)
+    if not elements[element] then return end
+    self.selected = element
+    if element == "name" and self.target == "NAME" then self.target = "HEALTHBAR" end
+    self:Refresh()
+end
+
+function Editor:StartDrag(element, source)
+    if not elements[element] or Settings(element).placementMode ~= "CUSTOM" then return end
+    if element == "name" and self.target == "NAME" then
+        FF:Print("Player Name cannot be anchored to itself.")
+        return
+    end
+    local region = source.region
+    local left, top = region:GetLeft(), region:GetTop()
+    local width, height, scale = region:GetWidth(), region:GetHeight(), region:GetEffectiveScale()
+    local copyScale = self.DragCopy:GetEffectiveScale()
+    local anchor = Anchor(self, self.target)
+    local x, y, w, h = anchor:GetRect()
+    if not left or not top or not width or not height or width <= 0 or height <= 0
+        or not scale or scale <= 0 or not copyScale or copyScale <= 0
+        or not x or not y or not w or not h or w <= 0 or h <= 0 then
+        FF:Print("The preview is not ready to drag.")
+        return
+    end
+    self:Select(element)
+    self.dragElement, self.dragTarget, self.dragSource = element, self.target, source
+    self.TargetDropdown:SetEnabled(false)
+    self.ElementDropdown:SetEnabled(false)
+    self.RoleIcon:SetEnabled(false)
+    self.otherOverlay = element == "name" and self.statusOverlay or self.nameOverlay
+    self.otherAlpha = self.otherOverlay:GetAlpha()
+    self.otherOverlay:SetAlpha(self.otherAlpha * 0.25)
+    self.otherRegionAlpha = self.otherOverlay.region:GetAlpha()
+    self.otherOverlay.region:SetAlpha(self.otherRegionAlpha * 0.25)
+    local ratio = scale / copyScale
+    left, top, width, height = left * ratio, top * ratio, width * ratio, height * ratio
+    local text = region:GetText()
+    local font, fontSize, flags = region:GetFont()
+    local r, g, b, a = region:GetTextColor()
+    for _, copy in ipairs({ self.DragCopy, self.PlacementGhost }) do
+        copy:SetSize(width, height)
+        copy.Text:SetFont(font, fontSize, flags)
+        copy.Text:SetText(text)
+        copy.Text:SetTextColor(r, g, b, a)
+        copy.Text:SetAlpha(region:GetAlpha())
+        copy.Text:SetJustifyH(region:GetJustifyH())
+        copy.Text:SetJustifyV(region:GetJustifyV())
+    end
+    self.DragCopy:Show()
+    local cx, cy = GetCursorPosition()
+    self.dragOffsetX, self.dragOffsetY = left - cx / copyScale, top - cy / copyScale
+    self:UpdateDrag()
+end
+
+function Editor:UpdatePinPreview(slot)
+    local preview, ghost = self.PinPreview, self.PlacementGhost
+    if not slot then preview:Hide(); ghost:Hide(); return end
+    local anchor = Anchor(self, self.dragTarget)
+    local point, relativePoint, x, y = Placement(Settings(self.dragElement), self.dragTarget, slot.position, slot.alignment)
+    if self.dragTarget == "NAME" then
+        anchor = self.MockFrame.name
+        local leftInset, rightInset = FF:GetNameTextInsets(anchor)
+        if leftInset then
+            x = x + (slot.position == "LEFT" and leftInset
+                or slot.position == "RIGHT" and -rightInset
+                or slot.alignment == "START" and leftInset
+                or slot.alignment == "END" and -rightInset
+                or (leftInset - rightInset) / 2)
+        end
+    end
+    ghost:ClearAllPoints()
+    ghost:SetPoint(point, anchor, relativePoint, x, y)
+    ghost:Show()
+    preview:ClearAllPoints()
+    preview:SetAllPoints(anchor)
+    local suffix = relativePoint:find("LEFT") and "LEFT" or relativePoint:find("RIGHT") and "RIGHT" or ""
+    local prefix = relativePoint:find("TOP") and "TOP" or relativePoint:find("BOTTOM") and "BOTTOM" or ""
+    preview.Vertical.core:ClearAllPoints()
+    preview.Vertical.core:SetPoint("TOP", anchor, "TOP" .. suffix)
+    preview.Vertical.core:SetPoint("BOTTOM", anchor, "BOTTOM" .. suffix)
+    preview.Horizontal.core:ClearAllPoints()
+    preview.Horizontal.core:SetPoint("LEFT", anchor, prefix .. "LEFT")
+    preview.Horizontal.core:SetPoint("RIGHT", anchor, prefix .. "RIGHT")
+    preview:Show()
+end
+
+function Editor:UpdateDrag()
+    if not self.dragElement then return end
+    local copy = self.DragCopy
+    local left, bottom = self.MockFrame:GetLeft(), self.MockFrame:GetBottom()
+    local scale = copy:GetEffectiveScale()
+    if not left or not bottom or not scale or scale <= 0 then self:UpdatePinPreview(nil); return end
+    local x, y = GetCursorPosition()
+    local copyLeft, copyTop = x / scale + self.dragOffsetX, y / scale + self.dragOffsetY
+    copy:ClearAllPoints()
+    copy:SetPoint("TOPLEFT", self.MockFrame, "BOTTOMLEFT", copyLeft - left, copyTop - bottom)
+    local settings = Settings(self.dragElement)
+    local layout = self.dragTarget == "NAME" and settings.outside or settings.inside
+    local padding = {
+        horizontalPadding = Utils:ClampInteger(layout.horizontalPadding, -10, 40, 2),
+        verticalPadding = Utils:ClampInteger(layout.verticalPadding, -10, 40, 2),
+    }
+    local slot = self.FindDropSlot(Anchor(self, self.dragTarget), self.dragTarget,
+        copyLeft, copyTop, copy:GetWidth(), copy:GetHeight(), scale, padding)
+    self:UpdatePinPreview(slot)
+    return slot
+end
+
+function Editor:RestoreDrag()
+    if self.DragCopy then self.DragCopy:Hide() end
+    if self.PlacementGhost then self.PlacementGhost:Hide() end
+    if self.PinPreview then self.PinPreview:Hide() end
+    if self.otherOverlay then self.otherOverlay:SetAlpha(self.otherAlpha) end
+    if self.otherOverlay then self.otherOverlay.region:SetAlpha(self.otherRegionAlpha) end
+    if self.TargetDropdown then self.TargetDropdown:SetEnabled(true) end
+    if self.ElementDropdown then self.ElementDropdown:SetEnabled(true) end
+    if self.RoleIcon then self.RoleIcon:SetEnabled(true) end
+    self.dragElement, self.dragTarget, self.dragSource, self.otherOverlay = nil, nil, nil, nil
+end
+
+function Editor:StopDrag()
+    if not self.dragElement then return end
+    local element, target = self.dragElement, self.dragTarget
+    local slot = self:UpdateDrag()
+    self:RestoreDrag()
+    if not slot or not self:ApplySlot(element, target, slot.position, slot.alignment) then
+        self:Refresh()
+    end
+end
+
+local function MakeMock(parent)
+    local mock = PreviewUnitFrame:Create(parent)
+    mock._ffPositionEditorPreview = true
+    mock.statusText = mock.healthBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    mock.statusText:SetText("100%")
+    mock.roleIcon:Hide()
+    for _, element in ipairs({ "name", "statusText" }) do
+        local region = mock[element]
+        region._ffPreviewDefaultFont = { region:GetFont() }
+        region._ffPreviewDefaultColor = { region:GetTextColor() }
+        region._ffPreviewDefaultAlpha = region:GetAlpha()
+        region._ffPreviewDefaultJustifyH = region:GetJustifyH()
+        region._ffPreviewDefaultJustifyV = region:GetJustifyV()
+    end
+    function mock:updateAllSetupFunc()
+        local real = addon.Blizzard:GetFrames()[1]
+        for _, element in ipairs({ "name", "statusText" }) do
+            local region = self[element]
+            region:ClearAllPoints()
+            local copied = false
+            local justify = "CENTER"
+            local source = real and real[element]
+            if element == "name" and source and Settings(element).placementMode == "BLIZZARD" then
+                local ok, err = pcall(function()
+                    local sourceJustify = source:GetJustifyH()
+                    if not (issecretvalue and issecretvalue(sourceJustify))
+                        and (sourceJustify == "LEFT" or sourceJustify == "CENTER" or sourceJustify == "RIGHT") then
+                        justify = sourceJustify
+                    end
+                    for index = 1, source:GetNumPoints() do
+                        local point, target, relativePoint, x, y = source:GetPoint(index)
+                        if (issecretvalue and (issecretvalue(point) or issecretvalue(target)
+                            or issecretvalue(relativePoint) or issecretvalue(x) or issecretvalue(y))) then
+                            break
+                        end
+                        local relative = target == real and self or target == real.healthBar and self.healthBar
+                            or target == real.roleIcon and self.roleIcon
+                            or target == real.name and self.name
+                        if relative then
+                            region:SetPoint(point, relative, relativePoint, x, y)
+                            copied = true
+                        end
+                    end
+                end)
+                if not ok then Utils:Log("Could not copy Edit Mode text placement for preview", err) end
+            end
+            if not copied then
+                local point = element == "name" and "TOP" or "CENTER"
+                region:SetPoint(point, self.healthBar, point, 0, element == "name" and -2 or 0)
+            end
+            region:SetJustifyH(justify)
+        end
+    end
+    mock:updateAllSetupFunc()
+    return mock
+end
+
+local function MatchTextMetrics(region, source, element)
+    local font, size, flags = unpack(region._ffPreviewDefaultFont)
+    local width, height
+    region:SetJustifyH(region._ffPreviewDefaultJustifyH)
+    region:SetJustifyV(region._ffPreviewDefaultJustifyV)
+    if source then
+        local ok, err = pcall(function()
+            local sourceFont, sourceSize, sourceFlags = source:GetFont()
+            if not (issecretvalue and (issecretvalue(sourceFont) or issecretvalue(sourceSize)
+                or issecretvalue(sourceFlags)))
+                and type(sourceFont) == "string" and type(sourceSize) == "number" and sourceSize > 0 then
+                font, size, flags = sourceFont, sourceSize, sourceFlags
+                if not (issecretvalue and (issecretvalue(source._ffLastFontSize)
+                    or issecretvalue(source._ffBaseFontSize)))
+                    and source._ffLastFontSize == sourceSize and type(source._ffBaseFontSize) == "number"
+                    and source._ffBaseFontSize > 0 then
+                    size = source._ffBaseFontSize
+                end
+            end
+            local sourceWidth, sourceHeight = source:GetWidth(), source:GetHeight()
+            if not (issecretvalue and issecretvalue(sourceWidth))
+                and type(sourceWidth) == "number" and sourceWidth > 0 then width = sourceWidth end
+            if not (issecretvalue and issecretvalue(sourceHeight))
+                and type(sourceHeight) == "number" and sourceHeight > 0 then height = sourceHeight end
+            local horizontal, vertical = source:GetJustifyH(), source:GetJustifyV()
+            if not (issecretvalue and issecretvalue(horizontal))
+                and (horizontal == "LEFT" or horizontal == "CENTER" or horizontal == "RIGHT") then
+                region:SetJustifyH(horizontal)
+            end
+            if not (issecretvalue and issecretvalue(vertical))
+                and (vertical == "TOP" or vertical == "MIDDLE" or vertical == "BOTTOM") then
+                region:SetJustifyV(vertical)
+            end
+        end)
+        if not ok then Utils:Log("Could not copy live text metrics for preview", element, err) end
+    end
+    if region:SetFont(font, size, flags) == false then
+        Utils:Log("ERROR: could not set preview text font", element)
+    end
+    region._ffBaseFontSize, region._ffLastFontSize = nil, nil
+    region:SetWidth(width or 0)
+    region:SetHeight(height or 0)
+    if element == "statusText" then
+        width = width or math.max(1, region:GetStringWidth())
+        height = height or math.max(1, region:GetStringHeight())
+        region:SetSize(width, height)
+    end
+    return width, height
+end
+
+local function MatchStatusText(region, source)
+    local text = "100%"
+    if source then
+        local ok, value = pcall(source.GetText, source)
+        if not ok then
+            Utils:Log("Could not read live status text for preview", value)
+        elseif not (issecretvalue and issecretvalue(value)) and type(value) == "string" and value ~= "" then
+            text = value
+        end
+    end
+    region:SetText(text)
+end
+
+local function MatchDefaultTextColor(region, source, element)
+    local r, g, b, a = unpack(region._ffPreviewDefaultColor)
+    if source then
+        local ok, sr, sg, sb, sa = pcall(source.GetTextColor, source)
+        if not ok then
+            Utils:Log("Could not read live text color for preview", element, sr)
+        elseif not (issecretvalue and (issecretvalue(sr) or issecretvalue(sg)
+            or issecretvalue(sb) or issecretvalue(sa)))
+            and type(sr) == "number" and type(sg) == "number" and type(sb) == "number"
+            and type(sa) == "number" then
+            r, g, b, a = sr, sg, sb, sa
+        end
+    end
+    region:SetTextColor(r, g, b, a)
+end
+
+local function CreateTextCopy(parent)
+    local frame = CreateFrame("Frame", nil, parent)
+    frame.Text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.Text:SetAllPoints()
+    frame:Hide()
+    return frame
+end
+
+function Editor:Create()
+    local frame = addon.Panel:Create(UIParent, "Edit Text Positions", "Interface\\Icons\\Spell_Holy_Renew",
+        "FoxFramesPositionEditorFrame")
+    frame:SetSize(780, 590)
+    frame:SetPoint("CENTER", UIParent, "CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetToplevel(true)
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame.TitleContainer:EnableMouse(true)
+    frame.TitleContainer:RegisterForDrag("LeftButton")
+    frame.TitleContainer:SetScript("OnDragStart", function()
+        frame:StartMoving()
+        self.movingWindow = true
+    end)
+    frame.TitleContainer:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        self.movingWindow = nil
+    end)
+    frame:Hide()
+    self.Frame = frame
+    local specialFrames = rawget(_G, "UISpecialFrames")
+    if type(specialFrames) == "table" then specialFrames[#specialFrames + 1] = "FoxFramesPositionEditorFrame" end
+
+    local canvas = CreateFrame("Frame", nil, frame.Inset)
+    canvas:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT", 8, -8)
+    canvas:SetSize(390, 230)
+    self.Canvas = canvas
+    local mock = MakeMock(canvas)
+    mock:SetPoint("CENTER", canvas, "CENTER")
+    self.MockFrame = mock
+    self.NameBounds = CreateFrame("Frame", nil, mock)
+    self.StatusBounds = CreateFrame("Frame", nil, mock)
+    self.nameOverlay = MakeOverlay(canvas, self, "name", mock.name, self.NameBounds)
+    self.statusOverlay = MakeOverlay(canvas, self, "statusText", mock.statusText, self.StatusBounds)
+    self.DragCopy = CreateTextCopy(mock)
+    self.PlacementGhost = CreateTextCopy(mock)
+    self.PlacementGhost:SetFrameLevel(mock:GetFrameLevel() + 60)
+    self.DragCopy:SetFrameLevel(mock:GetFrameLevel() + 61)
+    self.PlacementGhost:SetAlpha(0.45)
+    local pin = CreateFrame("Frame", nil, canvas)
+    pin:SetFrameLevel(mock:GetFrameLevel() + 50)
+    pin.Background = pin:CreateTexture(nil, "BACKGROUND")
+    pin.Background:SetAllPoints()
+    pin.Background:SetColorTexture(1, 0.82, 0, 0.25)
+    pin.Vertical, pin.Horizontal = Guide(pin, true), Guide(pin, false)
+    pin.Vertical.core:SetWidth(2)
+    pin.Vertical.start:SetSize(2, 24)
+    pin.Vertical.start:SetPoint("TOP", pin.Vertical.core, "BOTTOM")
+    pin.Vertical.finish:SetSize(2, 24)
+    pin.Vertical.finish:SetPoint("BOTTOM", pin.Vertical.core, "TOP")
+    pin.Horizontal.core:SetHeight(2)
+    pin.Horizontal.start:SetSize(24, 2)
+    pin.Horizontal.start:SetPoint("RIGHT", pin.Horizontal.core, "LEFT")
+    pin.Horizontal.finish:SetSize(24, 2)
+    pin.Horizontal.finish:SetPoint("LEFT", pin.Horizontal.core, "RIGHT")
+    pin:Hide()
+    self.PinPreview = pin
+
+    local controls = CreateFrame("Frame", nil, frame.Inset)
+    controls:SetPoint("TOP", mock, "BOTTOM", 0, -16)
+    controls:SetSize(390, 102)
+    local _, column = Row(controls, "Show role icon", 0)
+    local _, role = FormRows:CreateCheckbox(column, function(checked)
+        mock.roleIcon:SetShown(checked)
+        self:Refresh()
+    end)
+    role:SetChecked(false)
+    self.RoleIcon = role
+    _, column = Row(controls, "Selected text", 34)
+    self.ElementDropdown, self.UpdateElementDropdown = Dropdown(column, choices.element,
+        function() return self.selected end, function(value) self:Select(value) end)
+    _, column = Row(controls, "Drag frame", 68)
+    self.TargetDropdown, self.UpdateTargetDropdown = Dropdown(column, function()
+        return self.selected == "statusText" and choices.target
+            or { values = { "FRAME", "HEALTHBAR" }, labels = choices.target.labels }
+    end, function() return self.target end, function(value) self.target = value; self:Refresh() end)
+
+    local panel = CreateFrame("Frame", nil, frame.Inset)
+    panel:SetPoint("TOPLEFT", canvas, "TOPRIGHT", 8 - ScrollContent:GetContentPadding(), 0)
+    panel:SetPoint("BOTTOMRIGHT", frame.Inset, "BOTTOMRIGHT", -8, 8)
+    self.SettingsPanel = panel
+    self:CreateSettings(panel)
+    frame:SetScript("OnShow", function() self:Refresh() end)
+    frame:SetScript("OnUpdate", function() self:UpdateDrag() end)
+    frame:SetScript("OnHide", function()
+        if self.movingWindow then
+            frame:StopMovingOrSizing()
+            self.movingWindow = nil
+        end
+        self:RestoreDrag()
+    end)
+end
+
+function Editor:CreateSettings(panel)
+    local scroll = CreateFrame("ScrollFrame", nil, panel, "ScrollFrameTemplate")
+    ScrollContent:Layout(scroll, panel)
+    local content = ScrollContent:Create(scroll, 300, 1)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(frame, delta)
+        frame:SetVerticalScroll(math.max(0, math.min(frame:GetVerticalScrollRange(),
+            frame:GetVerticalScroll() - delta * 40)))
+    end)
+    self.SettingsScroll, self.SettingsContent = scroll, content
+    self.placementSection = CollapsibleSection:Create(content, "Placement", function() self:LayoutSettings() end)
+    self.textSection = CollapsibleSection:Create(content, "Text", function() self:LayoutSettings() end)
+    self.placementHeader, self.textHeader = self.placementSection.Header, self.textSection.Header
+    local section = self.placementSection
+    local function Current(key)
+        return DB.storage:GetValueAtPath(Path(self.selected, key))
+    end
+    local function Set(key, value)
+        if Write(self.selected, key, value) then self:Changed() end
+    end
+    local function AddDropdown(label, y, options, current, onSelect)
+        local row, text, column = FormRows:CreateSettingsRow(section.Content, label, y, -12)
+        local button, update = Dropdown(column, options, current, onSelect)
+        return { row = row, text = text, button = button, update = update, current = current }
+    end
+    self.modeRow = AddDropdown("Mode", 32, choices.mode, function() return Current("placementMode") end,
+        function(value) Set("placementMode", value) end)
+    self.anchorRow = AddDropdown("Anchor to", 64, function()
+        return self.selected == "statusText" and choices.target
+            or { values = { "FRAME", "HEALTHBAR" }, labels = choices.target.labels }
+    end, function() return Current("anchorTarget") end, function(value) Set("anchorTarget", value) end)
+    local function LayoutKey(key)
+        return (Current("anchorTarget") == "NAME" and self.selected == "statusText" and "outside." or "inside.") .. key
+    end
+    self.positionRow = AddDropdown("Position", 96, function()
+        return LayoutKey("position") == "outside.position" and choices.outside or choices.inside
+    end, function() return Current(LayoutKey("position")) end,
+        function(value) Set(LayoutKey("position"), value) end)
+    self.alignRow = AddDropdown("Align", 128, function()
+        return LayoutKey("align") == "outside.align" and choices.align or choices.insideAlign
+    end, function() return Current(LayoutKey("align")) end,
+        function(value) Set(LayoutKey("align"), value) end)
+    local function AddSlider(label, y, min, max, step, suffix, current, onChange)
+        local row, _, column = FormRows:CreateSettingsRow(section.Content, label, y, -12)
+        local update, slider = Slider(column, min, max, step, suffix, onChange)
+        return { row = row, update = update, slider = slider, current = current }
+    end
+    self.verticalRow = AddSlider("Vertical Padding", 160, -10, 40, 1, "px",
+        function() return Current(LayoutKey("verticalPadding")) end,
+        function(value) Set(LayoutKey("verticalPadding"), Utils:ClampInteger(value, -10, 40, 2)) end)
+    self.horizontalRow = AddSlider("Horizontal Padding", 192, -10, 40, 1, "px",
+        function() return Current(LayoutKey("horizontalPadding")) end,
+        function(value) Set(LayoutKey("horizontalPadding"), Utils:ClampInteger(value, -10, 40, 2)) end)
+    section = self.textSection
+    self.scaleRow = AddSlider("Font Scale", 264, 0.5, 2, 0.05, "%",
+        function() return Current("fontScale") end,
+        function(value) Set("fontScale", Utils:RoundToDecimals(value, 2, 1)) end)
+    self.opacityRow = AddSlider("Opacity", 296, 0, 1, 0.01, "%",
+        function() return Current("opacity") end, function(value) Set("opacity", Utils:SanitizeOpacity(value, 1)) end)
+    self.colorRow = AddDropdown("Color", 328, choices.color, function() return Current("colorMode") end,
+        function(value) Set("colorMode", value) end)
+    local colorRow, _, colorColumn = FormRows:CreateSettingsRow(section.Content, "Custom Color", 0, -12)
+    self.UpdateColorSwatch = FormRows:CreateColorSwatch(colorColumn, function()
+        local element = self.selected
+        local original = Utils:SanitizeColor(Settings(element).color, { r = 1, g = 1, b = 1 })
+        local function Apply(r, g, b)
+            if Write(element, "color", Utils:SanitizeColor({ r = r, g = g, b = b }, original)) then self:Changed() end
+        end
+        ColorPickerFrame:SetupColorPickerAndShow({
+            r = original.r, g = original.g, b = original.b, hasOpacity = false,
+            swatchFunc = function() Apply(ColorPickerFrame:GetColorRGB()) end,
+            cancelFunc = function(previous) Apply(previous.r, previous.g, previous.b) end,
+        })
+    end)
+    self.colorSwatchRow = colorRow
+    local lastWidth = content:GetWidth()
+    content:HookScript("OnSizeChanged", function(_, width)
+        if width ~= lastWidth then
+            lastWidth = width
+            self:LayoutSettings()
+        end
+    end)
+    self:LayoutSettings()
+end
+
+function Editor:LayoutSettings()
+    local content, scroll = self.SettingsContent, self.SettingsScroll
+    local padding = ScrollContent:GetContentPadding()
+    local width = ScrollContent:GetContentWidth(content:GetWidth())
+    local y = padding
+    for _, group in ipairs({
+        { self.placementSection, { self.modeRow, self.anchorRow, self.positionRow, self.alignRow,
+            self.verticalRow, self.horizontalRow } },
+        { self.textSection, { self.scaleRow, self.opacityRow, self.colorRow, { row = self.colorSwatchRow } } },
+    }) do
+        local section, rows = group[1], group[2]
+        local sectionY = 0
+        for _, item in ipairs(rows) do
+            local shown = item.row ~= self.colorSwatchRow or Settings(self.selected).colorMode == "CUSTOM"
+            item.row:SetShown(shown)
+            if shown then
+                item.row:SetRowOffset(sectionY)
+                sectionY = sectionY + 34
+            end
+        end
+        y = y + section:Layout(content, y, width, sectionY, padding)
+    end
+    content:SetHeight(y + padding)
+    scroll:UpdateScrollChildRect()
+    if scroll:GetVerticalScroll() > scroll:GetVerticalScrollRange() then
+        scroll:SetVerticalScroll(scroll:GetVerticalScrollRange())
+    end
+end
+
+function Editor:Refresh()
+    if not self.Frame or not self.Frame:IsShown() then return end
+    if self.dragElement then return end
+    local mock = self.MockFrame
+    PreviewUnitFrame:MatchRealFrame(mock)
+    mock:SetScale(math.min(3.25, 360 / mock:GetWidth(), 200 / mock:GetHeight()))
+    mock:updateAllSetupFunc()
+    for _, element in ipairs({ "name", "statusText" }) do
+        local region = mock[element]
+        local real = mock.layoutSource
+        if element == "statusText" then MatchStatusText(region, real and real[element]) end
+        local width, height = MatchTextMetrics(region, real and real[element], element)
+        if Settings(element).placementMode ~= "CUSTOM" then region._ffPointCustomized = false end
+        FF:UpdateTextElement(mock, element, Path(element))
+        if element == "statusText" and Settings(element).placementMode ~= "CUSTOM" then
+            region:SetJustifyH("CENTER")
+            region:SetJustifyV("MIDDLE")
+        end
+        if Settings(element).colorMode == "DEFAULT" then
+            MatchDefaultTextColor(region, real and real[element], element)
+        end
+        local opacity = Utils:SanitizeOpacity(Settings(element).opacity, 1)
+        region:SetAlpha(opacity == 1 and region._ffPreviewDefaultAlpha or opacity)
+        if not width then region:SetWidth(math.max(1, region:GetStringWidth())) end
+        if not height then region:SetHeight(math.max(1, region:GetStringHeight())) end
+        local bounds = element == "name" and self.NameBounds or self.StatusBounds
+        bounds:ClearAllPoints()
+        if element == "statusText" then
+            bounds:SetAllPoints(region)
+        else
+            local textWidth = math.max(1, region:GetStringWidth())
+            local regionWidth = region:GetWidth()
+            if regionWidth and regionWidth > 0 then textWidth = math.min(textWidth, regionWidth) end
+            bounds:SetSize(textWidth, math.max(1, region:GetStringHeight()))
+            local justify, vertical = region:GetJustifyH(), region:GetJustifyV()
+            local horizontalPoint = justify == "LEFT" and "LEFT" or justify == "RIGHT" and "RIGHT" or ""
+            local verticalPoint = vertical == "TOP" and "TOP" or vertical == "BOTTOM" and "BOTTOM" or ""
+            local point = verticalPoint .. horizontalPoint
+            if point == "" then point = "CENTER" end
+            bounds:SetPoint(point, region, point)
+        end
+    end
+    self.UpdateElementDropdown(self.selected or "")
+    self.UpdateTargetDropdown(self.target)
+    self.nameOverlay.Highlight:SetShown(self.selected == "name")
+    self.statusOverlay.Highlight:SetShown(self.selected == "statusText")
+    local level = mock:GetFrameLevel()
+    self.nameOverlay:SetFrameLevel(level + (self.selected == "name" and 30 or 10))
+    self.statusOverlay:SetFrameLevel(level + (self.selected == "statusText" and 30 or 10))
+    self.nameOverlay.Highlight:SetFrameLevel(self.nameOverlay:GetFrameLevel() + 1)
+    self.statusOverlay.Highlight:SetFrameLevel(self.statusOverlay:GetFrameLevel() + 1)
+    for _, row in ipairs({ self.modeRow, self.anchorRow, self.positionRow, self.alignRow, self.colorRow }) do
+        row.update(row.current())
+    end
+    local custom = Settings(self.selected).placementMode == "CUSTOM"
+    for _, row in ipairs({ self.anchorRow, self.positionRow, self.alignRow, self.verticalRow, self.horizontalRow }) do
+        row.row:SetAlpha(custom and 1 or 0.4)
+        if row.button then row.button:SetEnabled(custom) end
+        if row.slider then row.slider:SetEnabled(custom) end
+    end
+    for _, row in ipairs({ self.verticalRow, self.horizontalRow, self.scaleRow, self.opacityRow }) do
+        row.update(row.current())
+    end
+    local color = Utils:SanitizeColor(Settings(self.selected).color, { r = 1, g = 1, b = 1 })
+    self.UpdateColorSwatch(color.r, color.g, color.b)
+    self:LayoutSettings()
+end
+
+function Editor:Open(element)
+    self.selected = elements[element] and element or "name"
+    self.target = "HEALTHBAR"
+    if not self.Frame then self:Create() end
+    if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+    self.Frame:Show()
+    self.Frame:Raise()
+    self:Refresh()
+end

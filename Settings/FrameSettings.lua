@@ -39,6 +39,14 @@ function FrameSettings:CreatePartySettings(rootCategory, options)
     })
 
     SettingsLib:CreateText(category, "You will need to re-center the party frames on the UI to set the new anchor point.")
+    SettingsLib:CreateButton(category, {
+        key = "FoxFrames_PositionEditor",
+        name = "Name and Status Text",
+        text = "Edit Positions",
+        click = function() addon.PositionEditor:Open("name") end,
+        desc = "Preview and drag name and status text positions, and edit their settings.",
+        prefix = prefix,
+    })
 
     local function CreateTextSection(title, path, allowNameAnchor)
         SettingsLib:CreateHeader(category, { name = title })
