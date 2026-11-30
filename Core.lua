@@ -189,10 +189,12 @@ function FF:OnInitialize()
 
     -- Setup options
     self:SetupOptions()
-    addon:SetupQuickbar()
 end
 
 function FF:OnEnable()
+    addon.MinimapButton:Initialize()
+    addon.MinimapButton:UpdateVisibility()
+    addon:SetupQuickbar()
     -- Register events for role changes
     self:RegisterEvent("GROUP_ROSTER_UPDATE", GroupChangeEvent)
     self:RegisterEvent("PARTY_LEADER_CHANGED", GroupChangeEvent)
@@ -287,6 +289,7 @@ end
 
 function FF:OnDisable()
     self:Print("Disabled.")
+    addon.MinimapButton:Hide()
 
     if EventRegistry then
         EventRegistry:UnregisterCallback("EditMode.Enter", self)

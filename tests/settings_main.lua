@@ -9,6 +9,7 @@ end
 
 local textureToggle, textureDropdown
 local customTextureEnabled = false
+local quickbarAvailable = false
 local settingsLib = {
     CreateRootCategory = function(_, name)
         assert(name == "Fox Frames")
@@ -44,6 +45,9 @@ rawset(_G, "LibStub", function() return settingsLib end)
 FoxFrames = {}
 local addon = {
     Utils = {},
+    Quickbar = { IsAvailable = function() return quickbarAvailable end },
+    GlobalsDB = { db = { global = { showMinimapButton = true } } },
+    MinimapButton = { UpdateVisibility = function(self) self.updated = true end },
     DB = {
         PLAYER_FRAME_SHOW_TYPES = { ALWAYS = "always", SOLO = "solo", NEVER = "never" },
         DEFAULT_SETTINGS = { partyFrame = {} },
@@ -125,6 +129,8 @@ assert(loadfile("Settings/FrameSettings.lua"))("FoxFrames", addon)
 assert(loadfile("Settings/Settings.lua"))("FoxFrames", addon)
 FoxFrames:SetupOptions()
 local expectedRows = {
+    "General",
+    "ShowMinimapButton",
     "Player Frame",
     "profile.playerFrame.showType",
     "Party Frames",
@@ -181,6 +187,10 @@ customTextureEnabled = true
 assert(textureDropdown.parentCheck(), "the texture picker should require the custom texture toggle")
 assert(not buttons["Open Aura Buff Organizer"])
 assert(not buttons["Open Toolbar Organizer"] and not checkboxes.ShowToolbar)
+local minimapSetting = assert(checkboxes.ShowMinimapButton)
+assert(minimapSetting.get())
+minimapSetting.set(false)
+assert(not minimapSetting.get() and addon.MinimapButton.updated)
 assert(#categories == 0, "party and experimental buffs must not create separate categories")
 assert(#warnings == 1 and warnings[1].category == FoxFrames._rootCategory)
 buttons["Edit Positions"].click()
@@ -229,4 +239,8 @@ for _, key in ipairs({ "showInSolo", "showTitle", "allowAnyAnchoring" }) do
     control.onChanged()
     assert(invoked[key], "the moved control must retain its update callback")
 end
+checkboxes.ShowMinimapButton = nil
+quickbarAvailable = true
+FoxFrames:SetupOptions()
+assert(not checkboxes.ShowMinimapButton, "FoxBar should suppress the minimap setting")
 print("Main settings tests passed")

@@ -2,6 +2,7 @@
 
 ## 1.3.0
 
+- Add a draggable Settings minimap button and visibility setting when FoxBar is unavailable.
 - Update the addon, FoxBar Edit Positions action, and editor icons with a blue and gold fox.
 - Restore Follow Edit Mode text placement without rerunning Blizzard's full unit-frame
   setup, avoiding a taint path into its deferred heal-prediction updates.

@@ -171,6 +171,22 @@ function FF:SetupOptions()
     local rootCategory = SettingsLib:CreateRootCategory("Fox Frames")
     self._rootCategory = rootCategory
 
+    if not addon.Quickbar:IsAvailable() then
+        SettingsLib:CreateHeader(rootCategory, { name = "General" })
+        SettingsLib:CreateCheckbox(rootCategory, {
+            key = "ShowMinimapButton",
+            name = "Show Minimap Button",
+            default = true,
+            get = function() return addon.GlobalsDB.db.global.showMinimapButton end,
+            set = function(value)
+                addon.GlobalsDB.db.global.showMinimapButton = value
+                addon.MinimapButton:UpdateVisibility()
+            end,
+            desc = "Show the FoxFrames Settings button on the minimap.",
+            prefix = SETTINGS_PREFIX,
+        })
+    end
+
     CreatePlayerFrameSettings(rootCategory, SETTINGS_PREFIX)
     FrameSettings:CreatePartySettings(rootCategory, {
         prefix = PARTY_FRAME_PREFIX,

@@ -21,6 +21,8 @@ FoxFrames = {
 }
 
 local addon = {
+    SetupQuickbar = function() end,
+    MinimapButton = { Initialize = function() end, UpdateVisibility = function() end },
     Utils = {
         GetLogChatFrame = function() end,
         Log = function() end,

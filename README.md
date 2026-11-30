@@ -33,7 +33,12 @@ profile and global preference. A saved marker prevents this reset on later
 logins, reloads, or profile changes. Forever data, Blizzard settings, Edit Mode
 layouts, and other addons' data are not changed. Old settings are no longer migrated.
 
-Open the settings with `/ff`. On the main page, **Player Frame** controls the
+Open the settings with `/ff` or the draggable minimap button. Left-click the
+button to toggle Settings; **Show Minimap Button** controls its visibility.
+The button is hidden when a compatible FoxBar is available, and the setting is
+omitted if FoxBar is available at startup. If FoxBar loads later, the setting
+remains until reload without changing the saved preference.
+On the main page, **Player Frame** controls the
 standalone player frame. **Party Frames** contains solo visibility, the party
 title, and anchoring controls. **Raid Frames** groups class colors, the custom
 health bar texture, and role icons. Those settings apply to both raid frames and
@@ -171,6 +176,7 @@ luacheck .
 The `.luacheckrc` lists the WoW globals the addon uses and skips `Libs/`.
 
 Run `lua tests/quickbar_integration.lua` for optional FoxBar registration and shortcuts.
+Run `lua tests/minimap_button.lua` for minimap visibility and interactions.
 Run `lua tests/settings_main.lua` for the main settings controls. FoxAuras has its own
 tests and release checks in `../FoxAuras`. In-game testing is still needed for Blizzard's
 actual APIs.

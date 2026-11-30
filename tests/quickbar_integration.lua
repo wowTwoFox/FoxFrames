@@ -18,6 +18,7 @@ local function newAddon(name)
     }
     local addon = {
         Utils = {},
+        MinimapButton = { UpdateVisibility = function(self) self.updated = true end },
         PositionEditor = {
             Frame = editorFrame,
             Open = function(_, selection)
@@ -118,6 +119,7 @@ assert(events.ADDON_LOADED, "unrelated addons must not trigger registration")
 rawset(_G, "FoxBarAPI", newAPI(true))
 events.ADDON_LOADED("ADDON_LOADED", "FoxBar")
 assert(not events.ADDON_LOADED)
+assert(addon.MinimapButton.updated, "late FoxBar loading should update minimap visibility")
 assert(_G.FoxBarAPI.actions["FoxFramesDev:settings"])
 assert(_G.FoxBarAPI.actions["FoxFramesDev:editPositions"])
 assert(_G.FoxBarAPI.actions["FoxFramesDev:editPositions"].icon
