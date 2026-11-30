@@ -86,7 +86,7 @@ actions["FoxFrames:settings"].onClick()
 assert(settingsOpened == 1)
 
 local editPositions = actions["FoxFrames:editPositions"]
-assert(editPositions.icon == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-fox-healthbar.png")
+assert(editPositions.icon == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-blue-gold-fox.png")
 assert(not editPositions.isActive() and editPositions.isAvailable())
 editPositions.onClick()
 assert(editPositions.isActive(), "the edit-position action should open the position editor")
@@ -121,7 +121,7 @@ assert(not events.ADDON_LOADED)
 assert(_G.FoxBarAPI.actions["FoxFramesDev:settings"])
 assert(_G.FoxBarAPI.actions["FoxFramesDev:editPositions"])
 assert(_G.FoxBarAPI.actions["FoxFramesDev:editPositions"].icon
-    == "Interface\\AddOns\\FoxFramesDev\\Assets\\foxframes-fox-healthbar.png")
+    == "Interface\\AddOns\\FoxFramesDev\\Assets\\foxframes-blue-gold-fox.png")
 assert(not _G.FoxBarAPI.actions["FoxFramesDev:toolbarOrganizer"])
 assert(not next(_G.FoxBarAPI.groups), "late registration should remain standalone")
 

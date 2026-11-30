@@ -3,7 +3,7 @@
 ## Notes: FoxFrames is a customizable party frame addon that provides enhanced functionality and visual customization options for party frames in World of Warcraft.
 ## Author: Fantastifox
 ## Version: 1.3.0
-## IconTexture: Interface\AddOns\FoxFrames\icon.png
+## IconTexture: Interface\AddOns\FoxFrames\Assets\foxframes-blue-gold-fox.png
 ## SavedVariables: FoxFramesDB, FoxFramesGlobalsDB
 ## OptionalDeps: Ace3, LibEQOL, LibSharedMedia-3.0, Blizzard_CooldownViewer, FoxBar
 ## X-Embeds: Ace3, LibEQOL, LibSharedMedia-3.0

@@ -538,7 +538,7 @@ end
 
 function Editor:Create()
     local frame = addon.Panel:Create(UIParent, "Edit Frame Positions",
-        "Interface\\AddOns\\" .. addonName .. "\\Assets\\foxframes-fox-healthbar.png",
+        "Interface\\AddOns\\" .. addonName .. "\\Assets\\foxframes-blue-gold-fox.png",
         "FoxFramesPositionEditorFrame")
     frame:SetSize(780, 590)
     frame:SetPoint("CENTER", UIParent, "CENTER")

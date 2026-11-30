@@ -2,6 +2,7 @@
 
 ## 1.3.0
 
+- Update the addon, FoxBar Edit Positions action, and editor icons with a blue and gold fox.
 - Restore Follow Edit Mode text placement without rerunning Blizzard's full unit-frame
   setup, avoiding a taint path into its deferred heal-prediction updates.
 - Reset all FoxFrames saved addon data once on Retail before loading either database.
