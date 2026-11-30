@@ -34,7 +34,7 @@ local actionNames = {
         id = "editPositions",
         name = "FoxFrames Edit Positions",
         description = "Open or close the FoxFrames position editor.",
-        icon = "Interface\\AddOns\\" .. addonName .. "\\Assets\\foxframes-blue-gold-fox.png",
+        icon = "Interface\\AddOns\\" .. addonName .. "\\Assets\\foxframes-editor-icon.png",
         onClick = function()
             if InCombatLockdown() then
                 FF:Print("FoxFrames position editor cannot be opened or closed during combat.")

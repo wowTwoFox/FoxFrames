@@ -87,7 +87,7 @@ actions["FoxFrames:settings"].onClick()
 assert(settingsOpened == 1)
 
 local editPositions = actions["FoxFrames:editPositions"]
-assert(editPositions.icon == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-blue-gold-fox.png")
+assert(editPositions.icon == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-editor-icon.png")
 assert(not editPositions.isActive() and editPositions.isAvailable())
 editPositions.onClick()
 assert(editPositions.isActive(), "the edit-position action should open the position editor")
@@ -123,7 +123,7 @@ assert(addon.MinimapButton.updated, "late FoxBar loading should update minimap v
 assert(_G.FoxBarAPI.actions["FoxFramesDev:settings"])
 assert(_G.FoxBarAPI.actions["FoxFramesDev:editPositions"])
 assert(_G.FoxBarAPI.actions["FoxFramesDev:editPositions"].icon
-    == "Interface\\AddOns\\FoxFramesDev\\Assets\\foxframes-blue-gold-fox.png")
+    == "Interface\\AddOns\\FoxFramesDev\\Assets\\foxframes-editor-icon.png")
 assert(not _G.FoxBarAPI.actions["FoxFramesDev:toolbarOrganizer"])
 assert(not next(_G.FoxBarAPI.groups), "late registration should remain standalone")
 

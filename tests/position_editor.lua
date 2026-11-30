@@ -232,8 +232,8 @@ settingsPanel:Show()
 editor:Open("name")
 assert(settingsCloses == 2 and not settingsPanel:IsShown(), "reopening the visible editor must also close settings")
 assert(editor.Frame.template == "ButtonFrameTemplate" and editor.Frame.width == 780 and editor.Frame.height == 590)
-assert(editor.Frame.portrait == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-blue-gold-fox.png",
-    "the editor window must use the blue fox icon")
+assert(editor.Frame.portrait == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-editor-icon.png",
+    "the editor window must use the editor fox icon")
 assert(editor.Canvas.width == 390 and editor.Canvas.height == 230 and editor.MockFrame.scale == 3.25)
 assert(editor.MockFrame.healthBar.value == 0.82 and editor.MockFrame.powerBar.value == 0.64,
     "preview bars must use the FoxAuras sample values")
