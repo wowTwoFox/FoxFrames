@@ -34,4 +34,4 @@ On the first Retail startup with this update, FoxFrames resets its saved addon d
 
 ## Beta Notice
 
-Version 1.3.0 is a beta release. Test your preferred party and raid layouts and client-specific behavior in game.
+Version 1.4.0 is a beta release. Test your preferred party and raid layouts and client-specific behavior in game.

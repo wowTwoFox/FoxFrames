@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- Compact editor sidebars and align settings content padding.
+- Unify Settings and the position editor.
+- Add standalone minimap access to position editing and Settings.
+- Add position controls for player name and status text, including role-icon placement controls.
+- Update FoxFrames artwork and icons to blue and gold fox designs.
+
 ## 1.3.0
 
 - Remove the FoxBar Settings shortcut; keep the Edit Positions shortcut.
