@@ -660,6 +660,8 @@ function Editor:Create()
     end, function() return self.target end, function(value) self.target = value; self:Refresh() end)
 
     local panel = addon.Panel:Create(frame, "Element Settings", "Interface\\Icons\\INV_Misc_Gear_01")
+    ButtonFrameTemplate_HidePortrait(panel)
+    ButtonFrameTemplate_HideAttic(panel)
     panel:SetSize(360, 605)
     panel:SetFrameLevel(frame:GetFrameLevel() + 5)
     panel:SetClampedToScreen(true)
@@ -715,7 +717,7 @@ end
 
 function Editor:CreateSettings(panel)
     local scroll = CreateFrame("ScrollFrame", nil, panel, "ScrollFrameTemplate")
-    ScrollContent:Layout(scroll, panel)
+    ScrollContent:Layout(scroll, panel, true)
     local content = ScrollContent:Create(scroll, 300, 1)
     scroll:EnableMouseWheel(true)
     scroll:SetScript("OnMouseWheel", function(frame, delta)

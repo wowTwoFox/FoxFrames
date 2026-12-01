@@ -8,6 +8,7 @@ local CONTENT_RIGHT_PADDING = 8
 local SCROLLBAR_TOP_PADDING = 10
 local SCROLLBAR_BOTTOM_PADDING = 6
 local RIGHT_INSET = 28
+local TOP_INSET = 4
 
 function ScrollContent:GetContentPadding()
     return CONTENT_PADDING
@@ -17,9 +18,9 @@ function ScrollContent:GetContentWidth(width)
     return math.max(1, width - CONTENT_PADDING - CONTENT_RIGHT_PADDING)
 end
 
-function ScrollContent:Layout(scroll, inset)
+function ScrollContent:Layout(scroll, inset, alignLeftWithTop)
     scroll:ClearAllPoints()
-    scroll:SetPoint("TOPLEFT", inset, "TOPLEFT", 0, -4)
+    scroll:SetPoint("TOPLEFT", inset, "TOPLEFT", alignLeftWithTop and TOP_INSET or 0, -TOP_INSET)
     scroll:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -RIGHT_INSET, 4)
 end
 

@@ -10,6 +10,8 @@ rawset(_G, "GetMicroIconForRole", function() return "roleicon-tiny-healer" end)
 rawset(_G, "CreateColor", function(...) return { ... } end)
 rawset(_G, "InCombatLockdown", function() return false end)
 rawset(_G, "ButtonFrameTemplate_HideButtonBar", function() end)
+rawset(_G, "ButtonFrameTemplate_HidePortrait", function(frame) frame.portraitHidden = true end)
+rawset(_G, "ButtonFrameTemplate_HideAttic", function(frame) frame.atticHidden = true end)
 rawset(_G, "MinimalSliderWithSteppersMixin", { Label = { Right = "right" }, Event = { OnValueChanged = "changed" } })
 rawset(_G, "CreateMinimalSliderFormatter", function(_, formatter) return formatter end)
 local cursorX, cursorY = 0, 0
@@ -225,6 +227,9 @@ editor:Open("name")
 assert(editor.Frame:IsShown() and editor.Frame.raised)
 assert(not settingsPanel:IsShown() and settingsCloses == 1, "opening must close Blizzard Settings")
 assert(editor.Frame.title == "Fox Frames" and editor.activeTab == "positions")
+assert(editor.SettingsPanel.portraitHidden and editor.SettingsPanel.atticHidden
+    and not editor.Frame.portraitHidden and not editor.Frame.atticHidden,
+    "only the settings sidebar should hide its portrait and attic")
 assert(editor.PositionPage:IsShown() and not editor.GeneralSettingsPage:IsShown())
 assert(editor.SettingsPanel:IsShown() and editor.SettingsPanel.title == "Player Name Settings"
     and editor.SettingsPanel.points[1][1] == "TOPLEFT"
@@ -292,8 +297,9 @@ assert(editor.Canvas.width == 360 and editor.Canvas.height == 230 and editor.Moc
     "the smaller preview is centered in the main window")
 assert(editor.MockFrame.healthBar.value == 0.82 and editor.MockFrame.powerBar.value == 0.64,
     "preview bars must use the FoxAuras sample values")
-assert(editor.SettingsScroll.points[1][5] == -4 and editor.SettingsScroll.points[2][4] == -28,
-    "settings viewport must use FoxAuras scroll insets")
+assert(editor.SettingsScroll.points[1][4] == 4 and editor.SettingsScroll.points[1][5] == -4
+    and editor.SettingsScroll.points[2][4] == -28,
+    "settings viewport must have equal top and left insets")
 assert(editor.placementSection.Frame.points[1][4] == 12 and editor.placementSection.Frame.points[1][5] == -12)
 assert(editor.placementSection.Content.points[1][4] == 12 and editor.placementSection.Content.points[1][5] == -32)
 assert(editor.modeRow.row.points[1][4] == 0 and editor.modeRow.row.points[1][5] == 0
