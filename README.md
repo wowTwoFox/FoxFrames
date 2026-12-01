@@ -33,11 +33,12 @@ profile and global preference. A saved marker prevents this reset on later
 logins, reloads, or profile changes. Forever data, Blizzard settings, Edit Mode
 layouts, and other addons' data are not changed. Old settings are no longer migrated.
 
-Open the settings with `/ff` or the draggable minimap button. Left-click the
-button to toggle Settings; **Show Minimap Button** controls its visibility.
-The button is hidden when a compatible FoxBar is available, and the setting is
-omitted if FoxBar is available at startup. If FoxBar loads later, the setting
-remains until reload without changing the saved preference.
+Open the settings with `/ff`. Left-click the draggable minimap button to toggle
+Edit Positions; **Show Minimap Button** controls its visibility.
+The setting is always available. If no preference has been saved, the button
+defaults to shown without FoxBar and hidden when a compatible FoxBar is
+available. Any saved preference is honored, so you can enable the minimap
+button alongside FoxBar.
 On the main page, **Player Frame** controls the
 standalone player frame. **Party Frames** contains solo visibility, the party
 title, and anchoring controls. **Raid Frames** groups class colors, the custom
@@ -75,12 +76,11 @@ The built-in FoxFrames toolbar has been removed. Install FoxBar for a
 separate customizable toolbar; its arrangement is not migrated from FoxFrames.
 
 If the optional FoxBar addon is enabled, FoxFrames contributes a
-standalone Settings action and Edit Positions action, and FoxAuras contributes a
+standalone Edit Positions action, and FoxAuras contributes a
 standalone Buff Organizer action. Add actions to the toolbar using the Quickbar organizer
-(`/foxbar`); actions are not added automatically. The Settings and Edit Positions
-shortcuts are unavailable during combat.
-Quickbar marks each shortcut active while its window is visible. Settings uses
-Blizzard's shared Settings window, so it is active whenever that window is open.
+(`/foxbar`); actions are not added automatically. The Edit Positions
+shortcut is unavailable during combat.
+Quickbar marks each shortcut active while its window is visible.
 
 ## Auras (FoxAuras addon)
 

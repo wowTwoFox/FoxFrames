@@ -11,43 +11,27 @@ function Quickbar:IsAvailable()
         and type(api.RegisterAction) == "function"
 end
 
-function Quickbar:ToggleSettings()
+function Quickbar:TogglePositionEditor()
     if InCombatLockdown() then
-        FF:Print("FoxFrames settings cannot be opened or closed during combat.")
-    elseif SettingsPanel and SettingsPanel:IsShown() then
-        HideUIPanel(SettingsPanel)
+        FF:Print("FoxFrames position editor cannot be opened or closed during combat.")
+    elseif addon.PositionEditor and type(addon.PositionEditor.Open) == "function" then
+        if addon.PositionEditor.Frame and addon.PositionEditor.Frame:IsShown() then
+            addon.PositionEditor.Frame:Hide()
+        else
+            addon.PositionEditor:Open("name")
+        end
     else
-        FF:OpenSettings()
+        FF:Print("FoxFrames position editor is unavailable.")
     end
 end
 
 local actionNames = {
     {
-        id = "settings",
-        name = "FoxFrames Settings",
-        description = "Open or close the FoxFrames settings.",
-        icon = "Interface\\Icons\\INV_Misc_Gear_02",
-        onClick = function() Quickbar:ToggleSettings() end,
-        isActive = function() return SettingsPanel and SettingsPanel:IsVisible() end,
-    },
-    {
         id = "editPositions",
         name = "FoxFrames Edit Positions",
         description = "Open or close the FoxFrames position editor.",
-        icon = "Interface\\AddOns\\" .. addonName .. "\\Assets\\foxframes-editor-icon.png",
-        onClick = function()
-            if InCombatLockdown() then
-                FF:Print("FoxFrames position editor cannot be opened or closed during combat.")
-            elseif addon.PositionEditor and type(addon.PositionEditor.Open) == "function" then
-                if addon.PositionEditor.Frame and addon.PositionEditor.Frame:IsShown() then
-                    addon.PositionEditor.Frame:Hide()
-                else
-                    addon.PositionEditor:Open("name")
-                end
-            else
-                FF:Print("FoxFrames position editor is unavailable.")
-            end
-        end,
+        icon = "Interface\\AddOns\\" .. addonName .. "\\Assets\\foxframes-health-mana-bars.png",
+        onClick = function() Quickbar:TogglePositionEditor() end,
         isAvailable = function() return not InCombatLockdown() end,
         isActive = function()
             return addon.PositionEditor and addon.PositionEditor.Frame
@@ -88,6 +72,7 @@ function addon:SetupQuickbar()
             if not RegisterActions() then
                 FF:Print("FoxBar loaded without its API; shortcuts were not registered.")
             end
+            addon.MinimapButton:Initialize()
             addon.MinimapButton:UpdateVisibility()
         end
     end)

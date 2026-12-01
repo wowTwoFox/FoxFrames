@@ -43,11 +43,19 @@ local settingsLib = {
 }
 rawset(_G, "LibStub", function() return settingsLib end)
 FoxFrames = {}
-local addon = {
+local addon
+addon = {
     Utils = {},
     Quickbar = { IsAvailable = function() return quickbarAvailable end },
     GlobalsDB = { db = { global = { showMinimapButton = true } } },
-    MinimapButton = { UpdateVisibility = function(self) self.updated = true end },
+    MinimapButton = {
+        GetShowPreference = function()
+            local value = rawget(addon.GlobalsDB.db.global, "showMinimapButton")
+            if value == nil then return not quickbarAvailable end
+            return value
+        end,
+        UpdateVisibility = function(self) self.updated = true end,
+    },
     DB = {
         PLAYER_FRAME_SHOW_TYPES = { ALWAYS = "always", SOLO = "solo", NEVER = "never" },
         DEFAULT_SETTINGS = { partyFrame = {} },
@@ -242,5 +250,11 @@ end
 checkboxes.ShowMinimapButton = nil
 quickbarAvailable = true
 FoxFrames:SetupOptions()
-assert(not checkboxes.ShowMinimapButton, "FoxBar should suppress the minimap setting")
+local foxBarMinimapSetting = assert(checkboxes.ShowMinimapButton,
+    "FoxBar should not suppress the minimap setting")
+assert(not foxBarMinimapSetting.default and not foxBarMinimapSetting.get(),
+    "FoxBar should default the minimap setting off without overriding the saved preference")
+foxBarMinimapSetting.set(true)
+assert(foxBarMinimapSetting.get() and addon.MinimapButton.updated,
+    "the minimap setting should remain usable when FoxBar is available")
 print("Main settings tests passed")

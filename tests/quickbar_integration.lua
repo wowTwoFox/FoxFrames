@@ -18,7 +18,10 @@ local function newAddon(name)
     }
     local addon = {
         Utils = {},
-        MinimapButton = { UpdateVisibility = function(self) self.updated = true end },
+        MinimapButton = {
+            Initialize = function(self) self.initialized = true end,
+            UpdateVisibility = function(self) self.updated = true end,
+        },
         PositionEditor = {
             Frame = editorFrame,
             Open = function(_, selection)
@@ -63,49 +66,26 @@ addon:SetupQuickbar()
 addon:SetupQuickbar()
 assert(not events.ADDON_LOADED and #messages == 0)
 local actions = _G.FoxBarAPI.actions
-assert(actions["FoxFrames:settings"])
+assert(not actions["FoxFrames:settings"], "the Settings shortcut must not be registered")
 assert(actions["FoxFrames:editPositions"])
 assert(not actions["FoxFrames:toolbarOrganizer"])
 local count = 0
 for _ in pairs(actions) do count = count + 1 end
-assert(count == 2, "FoxFrames should register settings and edit-position actions")
+assert(count == 1, "FoxFrames should register only the edit-position action")
 assert(not next(_G.FoxBarAPI.groups), "FoxFrames should not register a Quickbar group")
-assert(not actions["FoxFrames:settings"].isActive())
-
-local settingsVisible = false
-rawset(_G, "SettingsPanel", { IsVisible = function() return settingsVisible end })
-assert(not actions["FoxFrames:settings"].isActive())
-settingsVisible = true
-assert(actions["FoxFrames:settings"].isActive())
-settingsVisible = false
-assert(not actions["FoxFrames:settings"].isActive())
-rawset(_G, "SettingsPanel", nil)
-
-local settingsOpened = 0
-FoxFrames.OpenSettings = function() settingsOpened = settingsOpened + 1 end
-actions["FoxFrames:settings"].onClick()
-assert(settingsOpened == 1)
 
 local editPositions = actions["FoxFrames:editPositions"]
-assert(editPositions.icon == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-editor-icon.png")
+assert(editPositions.icon == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-health-mana-bars.png")
 assert(not editPositions.isActive() and editPositions.isAvailable())
 editPositions.onClick()
 assert(editPositions.isActive(), "the edit-position action should open the position editor")
 editPositions.onClick()
 assert(not editPositions.isActive(), "the edit-position action should close the position editor")
 
-local settingsClosed = 0
-rawset(_G, "SettingsPanel", { IsShown = function() return true end })
-rawset(_G, "HideUIPanel", function() settingsClosed = settingsClosed + 1 end)
-actions["FoxFrames:settings"].onClick()
-assert(settingsClosed == 1)
 combat = true
-actions["FoxFrames:settings"].onClick()
-assert(settingsOpened == 1 and settingsClosed == 1 and #messages == 1,
-    "combat must block the settings shortcut and report why")
 assert(not editPositions.isAvailable(), "the editor action must be unavailable during combat")
 editPositions.onClick()
-assert(not editPositions.isActive() and #messages == 2,
+assert(not editPositions.isActive() and #messages == 1,
     "combat must block the editor shortcut and report why")
 combat = false
 rawset(_G, "SettingsPanel", nil)
@@ -119,18 +99,19 @@ assert(events.ADDON_LOADED, "unrelated addons must not trigger registration")
 rawset(_G, "FoxBarAPI", newAPI(true))
 events.ADDON_LOADED("ADDON_LOADED", "FoxBar")
 assert(not events.ADDON_LOADED)
-assert(addon.MinimapButton.updated, "late FoxBar loading should update minimap visibility")
-assert(_G.FoxBarAPI.actions["FoxFramesDev:settings"])
+assert(addon.MinimapButton.initialized and addon.MinimapButton.updated,
+    "late FoxBar loading should initialize and update minimap visibility")
+assert(not _G.FoxBarAPI.actions["FoxFramesDev:settings"])
 assert(_G.FoxBarAPI.actions["FoxFramesDev:editPositions"])
 assert(_G.FoxBarAPI.actions["FoxFramesDev:editPositions"].icon
-    == "Interface\\AddOns\\FoxFramesDev\\Assets\\foxframes-editor-icon.png")
+    == "Interface\\AddOns\\FoxFramesDev\\Assets\\foxframes-health-mana-bars.png")
 assert(not _G.FoxBarAPI.actions["FoxFramesDev:toolbarOrganizer"])
 assert(not next(_G.FoxBarAPI.groups), "late registration should remain standalone")
 
 rawset(_G, "FoxBarAPI", newAPI(false))
 addon, events, messages = newAddon("FoxFrames")
 addon:SetupQuickbar()
-assert(_G.FoxBarAPI.actions["FoxFrames:settings"])
+assert(not _G.FoxBarAPI.actions["FoxFrames:settings"])
 assert(_G.FoxBarAPI.actions["FoxFrames:editPositions"])
 assert(not next(_G.FoxBarAPI.groups))
 assert(#messages == 0 and not events.ADDON_LOADED, "older Quickbar versions must remain supported")
