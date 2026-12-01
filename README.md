@@ -33,7 +33,8 @@ profile and global preference. A saved marker prevents this reset on later
 logins, reloads, or profile changes. Forever data, Blizzard settings, Edit Mode
 layouts, and other addons' data are not changed. Old settings are no longer migrated.
 
-Open the settings with `/ff`. Left-click the draggable minimap button to toggle
+Open the **Fox Frames** window with `/ff`. Use its right-hand tabs to switch
+between **Settings** and **Positions Editor**. Left-click the draggable minimap button to toggle
 Edit Positions; **Show Minimap Button** controls its visibility.
 The setting is always available. If no preference has been saved, the button
 defaults to shown without FoxBar and hidden when a compatible FoxBar is
@@ -47,9 +48,9 @@ raid-style party frames, not standard party frames.
 
 Player name and status text use **Follow Edit Mode** by default, leaving their
 positioning to Blizzard, including its role-icon and aura-layout adjustments. Choose
-**Custom** on the **Party Frames** settings page for FoxAuras-style placement
-inside the unit frame or health bar. Each text has expandable **Placement** and
-**Text** groups. Text settings apply independently of placement: font scale is
+**Custom** in the **Positions Editor** for FoxAuras-style placement inside the
+unit frame or health bar. Select a text in the preview to edit its expandable
+**Placement** and **Text** groups. Text settings apply independently of placement: font scale is
 relative to Blizzard's current font size, and color can follow Blizzard, use the
 unit's class color, or use a custom color.
 Returning to **Follow Edit Mode** restores only the text anchors, without rerunning
@@ -57,13 +58,14 @@ Blizzard's unit-frame setup or changing its health and heal-prediction update st
 Status text can also be anchored to the outside of the player name, with edge,
 alignment, and padding controls. Inside and outside padding can be set from
 -10 to 40 pixels; negative padding moves text past the selected edge.
-Use **Edit Positions** to select either text in the preview, choose a drag frame,
-and drag it to a snapped position. Text following Edit Mode cannot be dragged;
+Use **Positions Editor** to select either text in the preview, choose a drag frame,
+and drag it to a snapped position. The selected element's settings open in a side
+window; close it to clear the selection. Text following Edit Mode cannot be dragged;
 choose Custom in the editor first. The editor also exposes the existing text settings.
 Enable **Show role icon** in the editor preview to select the role icon and toggle
 Tank, Healer, and DPS visibility. The role icon itself remains positioned by Blizzard
 and cannot be dragged.
-Opening it closes Settings; drag its title bar to move the window.
+Opening the window closes Blizzard Settings; drag its title bar to move the window.
 In Follow Edit Mode, the preview keeps status text centered in the health bar regardless
 of the name and aura layout. Custom positioning is unchanged.
 Status text font scale changes only the text, not its container or selection bounds.
@@ -80,7 +82,7 @@ standalone Edit Positions action, and FoxAuras contributes a
 standalone Buff Organizer action. Add actions to the toolbar using the Quickbar organizer
 (`/foxbar`); actions are not added automatically. The Edit Positions
 shortcut is unavailable during combat.
-Quickbar marks each shortcut active while its window is visible.
+Quickbar marks Edit Positions active while that tab is visible.
 
 ## Auras (FoxAuras addon)
 
@@ -124,7 +126,7 @@ your chosen colors take precedence.
 
 | Command | Description |
 |---|---|
-| `/ff` | Open the settings |
+| `/ff` | Open Fox Frames on the Settings tab |
 | `/ff status` | Print client version, compatibility, group and frame diagnostics |
 | `/ff debug [on\|off]` | Toggle debug logging in chat (saved across reloads) |
 | `/ff list [setting]` | List settings and their values; changed ones are marked. Example: `/ff list partyFrame` |
@@ -142,6 +144,9 @@ experimental settings are no longer used, and existing Blizzard buff visibility
 preferences are not changed.
 
 `/foxframes` works as an alias for `/ff`.
+The Fox Frames window also has a **Positions Editor** tab for positioning and
+styling name and status text and configuring role icons. The minimap and FoxBar
+Edit Positions shortcuts open that tab.
 
 ## Supported clients
 

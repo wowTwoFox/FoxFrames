@@ -15,7 +15,8 @@ function Quickbar:TogglePositionEditor()
     if InCombatLockdown() then
         FF:Print("FoxFrames position editor cannot be opened or closed during combat.")
     elseif addon.PositionEditor and type(addon.PositionEditor.Open) == "function" then
-        if addon.PositionEditor.Frame and addon.PositionEditor.Frame:IsShown() then
+        if addon.PositionEditor.Frame and addon.PositionEditor.Frame:IsShown()
+            and addon.PositionEditor.activeTab == "positions" then
             addon.PositionEditor.Frame:Hide()
         else
             addon.PositionEditor:Open("name")
@@ -35,7 +36,7 @@ local actionNames = {
         isAvailable = function() return not InCombatLockdown() end,
         isActive = function()
             return addon.PositionEditor and addon.PositionEditor.Frame
-                and addon.PositionEditor.Frame:IsVisible()
+                and addon.PositionEditor.Frame:IsVisible() and addon.PositionEditor.activeTab == "positions"
         end,
     },
 }

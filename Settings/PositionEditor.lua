@@ -32,7 +32,7 @@ local choices = {
     color = { values = { "DEFAULT", "CLASS", "CUSTOM" }, labels = { DEFAULT = "Default", CLASS = "Class Color", CUSTOM = "Custom" } },
     element = {
         values = { "name", "statusText" },
-        labels = { name = "Player Name", statusText = "Status Text", roleIcon = "Role Icon" },
+        labels = { [""] = "Select an item", name = "Player Name", statusText = "Status Text", roleIcon = "Role Icon" },
     },
 }
 
@@ -537,14 +537,15 @@ local function CreateTextCopy(parent)
 end
 
 function Editor:Create()
-    local frame = addon.Panel:Create(UIParent, "Edit Frame Positions",
+    local frame = addon.Panel:Create(UIParent, "Fox Frames",
         "Interface\\AddOns\\" .. addonName .. "\\Assets\\foxframes-editor-icon.png",
         "FoxFramesPositionEditorFrame")
-    frame:SetSize(780, 590)
+    frame:SetSize(399, 609)
     frame:SetPoint("CENTER", UIParent, "CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
     frame:SetClampedToScreen(true)
+    frame:SetClampRectInsets(0, 43, 0, 0)
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame.TitleContainer:EnableMouse(true)
@@ -562,9 +563,41 @@ function Editor:Create()
     local specialFrames = rawget(_G, "UISpecialFrames")
     if type(specialFrames) == "table" then specialFrames[#specialFrames + 1] = "FoxFramesPositionEditorFrame" end
 
-    local canvas = CreateFrame("Frame", nil, frame.Inset)
-    canvas:SetPoint("TOPLEFT", frame.Inset, "TOPLEFT", 8, -8)
-    canvas:SetSize(390, 230)
+    local positionPage = CreateFrame("Frame", nil, frame.Inset)
+    positionPage:SetAllPoints(frame.Inset)
+    self.PositionPage = positionPage
+    local settingsPage = CreateFrame("Frame", nil, frame.Inset)
+    settingsPage:SetAllPoints(frame.Inset)
+    self.GeneralSettingsPage = settingsPage
+    addon.FramesSettings:Create(settingsPage)
+    self.Tabs = {}
+    local previous
+    for _, info in ipairs({
+        { "settings", "Settings", "Interface\\AddOns\\" .. addonName .. "\\Assets\\settings-tab.png" },
+        { "positions", "Positions Editor", "Interface\\AddOns\\" .. addonName .. "\\Assets\\positions-tab.png" },
+    }) do
+        local id, label, texture = info[1], info[2], info[3]
+        local tab = CreateFrame("Frame", nil, frame, "LargeSideTabButtonTemplate")
+        if previous then
+            tab:SetPoint("TOP", previous, "BOTTOM", 0, -3)
+        else
+            tab:SetPoint("TOPLEFT", frame, "TOPRIGHT", 0, -28)
+        end
+        tab.activeAtlas = "icon_trackedbuffs"
+        tab.inactiveAtlas = tab.activeAtlas
+        tab.tooltipText = label
+        tab.texture = texture
+        tab:EnableMouse(true)
+        tab:SetCustomOnMouseUpHandler(function(_, button, upInside)
+            if button == "LeftButton" and upInside then self:SelectTab(id) end
+        end)
+        self.Tabs[id] = tab
+        previous = tab
+    end
+
+    local canvas = CreateFrame("Frame", nil, positionPage)
+    canvas:SetPoint("TOP", positionPage, "TOP", 0, -8)
+    canvas:SetSize(360, 230)
     self.Canvas = canvas
     local mock = MakeMock(canvas)
     mock:SetPoint("CENTER", canvas, "CENTER")
@@ -598,9 +631,9 @@ function Editor:Create()
     pin:Hide()
     self.PinPreview = pin
 
-    local controls = CreateFrame("Frame", nil, frame.Inset)
+    local controls = CreateFrame("Frame", nil, positionPage)
     controls:SetPoint("TOP", mock, "BOTTOM", 0, -16)
-    controls:SetSize(390, 102)
+    controls:SetSize(360, 102)
     local _, column = Row(controls, "Show role icon", 0)
     local _, role = FormRows:CreateCheckbox(column, function(checked)
         mock.roleIcon:SetShown(checked)
@@ -626,20 +659,58 @@ function Editor:Create()
             or { values = { "FRAME", "HEALTHBAR" }, labels = choices.target.labels }
     end, function() return self.target end, function(value) self.target = value; self:Refresh() end)
 
-    local panel = CreateFrame("Frame", nil, frame.Inset)
-    panel:SetPoint("TOPLEFT", canvas, "TOPRIGHT", 8 - ScrollContent:GetContentPadding(), 0)
-    panel:SetPoint("BOTTOMRIGHT", frame.Inset, "BOTTOMRIGHT", -8, 8)
+    local panel = addon.Panel:Create(frame, "Element Settings", "Interface\\Icons\\INV_Misc_Gear_01")
+    panel:SetSize(360, 605)
+    panel:SetFrameLevel(frame:GetFrameLevel() + 5)
+    panel:SetClampedToScreen(true)
+    panel:Hide()
+    panel.CloseButton:SetScript("OnClick", function()
+        self:RestoreDrag()
+        self.selected = nil
+        self:Refresh()
+    end)
     self.SettingsPanel = panel
-    self:CreateSettings(panel)
+    self:CreateSettings(panel.Inset)
     frame:SetScript("OnShow", function() self:Refresh() end)
-    frame:SetScript("OnUpdate", function() self:UpdateDrag() end)
+    frame:SetScript("OnUpdate", function()
+        if self.movingWindow then self:UpdateSettingsPosition() end
+        self:UpdateDrag()
+    end)
     frame:SetScript("OnHide", function()
         if self.movingWindow then
             frame:StopMovingOrSizing()
             self.movingWindow = nil
         end
         self:RestoreDrag()
+        panel:Hide()
     end)
+end
+
+function Editor:UpdateSettingsPosition()
+    local left, right = self.Frame:GetLeft(), self.Frame:GetRight()
+    if not left or not right then return end
+    local rightSpace = UIParent:GetWidth() - right
+    self.SettingsPanel:ClearAllPoints()
+    if rightSpace >= 43 + 18 + 360 then
+        self.SettingsPanel:SetPoint("TOPLEFT", self.Frame, "TOPRIGHT", 43 + 18, -4)
+    else
+        self.SettingsPanel:SetPoint("TOPRIGHT", self.Frame, "TOPLEFT", -18, -4)
+    end
+end
+
+function Editor:SelectTab(tab)
+    if tab ~= "settings" and tab ~= "positions" then return end
+    if tab ~= self.activeTab then self:RestoreDrag() end
+    self.activeTab = tab
+    if tab ~= "positions" then self.SettingsPanel:Hide() end
+    self.GeneralSettingsPage:SetShown(tab == "settings")
+    self.PositionPage:SetShown(tab == "positions")
+    for id, button in pairs(self.Tabs) do
+        button:SetChecked(id == tab)
+        button.Icon:SetTexture(button.texture)
+        button.Icon:SetSize(40, 40)
+    end
+    self:Refresh()
 end
 
 function Editor:CreateSettings(panel)
@@ -746,6 +817,7 @@ end
 
 function Editor:LayoutSettings()
     local content, scroll = self.SettingsContent, self.SettingsScroll
+    if not self.selected then return end
     local padding = ScrollContent:GetContentPadding()
     local width = ScrollContent:GetContentWidth(content:GetWidth())
     local y = padding
@@ -790,13 +862,17 @@ end
 
 function Editor:Refresh()
     if not self.Frame or not self.Frame:IsShown() then return end
+    if self.activeTab == "settings" then
+        addon.FramesSettings:Refresh()
+        return
+    end
     if self.dragElement then return end
     if self.selected == "roleIcon" and not self.RoleIcon:GetChecked() then
         self.selected = "name"
     end
     local mock = self.MockFrame
     PreviewUnitFrame:MatchRealFrame(mock)
-    mock:SetScale(math.min(3.25, 360 / mock:GetWidth(), 200 / mock:GetHeight()))
+    mock:SetScale(math.min(2.9, 320 / mock:GetWidth(), 200 / mock:GetHeight()))
     mock:updateAllSetupFunc()
     for _, element in ipairs({ "name", "statusText" }) do
         local region = mock[element]
@@ -840,7 +916,7 @@ function Editor:Refresh()
     local roleIconShown = self.RoleIcon:GetChecked() and true or false
     self.roleIconOverlay:SetShown(roleIconShown)
     self.roleIconOverlay.Highlight:SetShown(roleIconShown and self.selected == "roleIcon")
-    self.TargetRow:SetShown(self.selected ~= "roleIcon")
+    self.TargetRow:SetShown(self.selected ~= nil and self.selected ~= "roleIcon")
     local level = mock:GetFrameLevel()
     self.nameOverlay:SetFrameLevel(level + (self.selected == "name" and 30 or 10))
     self.statusOverlay:SetFrameLevel(level + (self.selected == "statusText" and 30 or 10))
@@ -848,6 +924,13 @@ function Editor:Refresh()
     self.nameOverlay.Highlight:SetFrameLevel(self.nameOverlay:GetFrameLevel() + 1)
     self.statusOverlay.Highlight:SetFrameLevel(self.statusOverlay:GetFrameLevel() + 1)
     self.roleIconOverlay.Highlight:SetFrameLevel(self.roleIconOverlay:GetFrameLevel() + 1)
+    if not self.selected then
+        self.SettingsPanel:Hide()
+        return
+    end
+    self.SettingsPanel:SetTitle(choices.element.labels[self.selected] .. " Settings")
+    self:UpdateSettingsPosition()
+    self.SettingsPanel:Show()
     if self.selected == "roleIcon" then
         for _, setting in ipairs(roleIconSettings) do
             self.roleIcons[setting.role].update(DB:GetShowRoleIcon(setting.role))
@@ -872,7 +955,7 @@ function Editor:Refresh()
     self:LayoutSettings()
 end
 
-function Editor:Open(element)
+function Editor:OpenTab(tab, element)
     if not self.Frame then
         self.selected = "name"
         self.target = "HEALTHBAR"
@@ -884,7 +967,16 @@ function Editor:Open(element)
     end
     self.target = "HEALTHBAR"
     if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+    self:SelectTab(tab)
     self.Frame:Show()
     self.Frame:Raise()
     self:Refresh()
+end
+
+function Editor:Open(element)
+    self:OpenTab("positions", element)
+end
+
+function Editor:OpenSettings()
+    self:OpenTab("settings")
 end

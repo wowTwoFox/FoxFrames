@@ -1,7 +1,7 @@
 rawset(_G, "unpack", unpack or rawget(table, "unpack"))
 FoxFrames = {}
 rawset(_G, "LibStub", function() return { NewAddon = function() return FoxFrames end } end)
-rawset(_G, "UIParent", {})
+rawset(_G, "UIParent", { GetWidth = function() return 1600 end })
 rawset(_G, "UISpecialFrames", {})
 rawset(_G, "UnitName", function() return "PreviewMage" end)
 rawset(_G, "UnitClass", function() return "Mage", "MAGE" end)
@@ -47,6 +47,7 @@ local function Widget(parent)
         return 100, 100, self.width, self.height
     end
     function w:GetLeft() local left = self:GetRect(); return left end
+    function w:GetRight() local left, _, width = self:GetRect(); return left + width end
     function w:GetBottom() local _, bottom = self:GetRect(); return bottom end
     function w:GetTop() local _, bottom, _, height = self:GetRect(); return bottom + height end
     function w:SetScale(value) self.scale = value end
@@ -58,6 +59,7 @@ local function Widget(parent)
     function w:SetFrameStrata() end
     function w:SetToplevel() end
     function w:SetClampedToScreen() end
+    function w:SetClampRectInsets(...) self.clampInsets = { ... } end
     function w:EnableMouse(enabled) self.mouseEnabled = enabled end
     function w:SetMovable(enabled) self.movable = enabled end
     function w:StartMoving() self.moving = true end
@@ -67,6 +69,7 @@ local function Widget(parent)
     function w:SetHeaderText(text) self.title = text end
     function w:UpdateCollapsedState(value) self.collapsed = value end
     function w:SetText(value) self.text = value end
+    function w:SetWordWrap() end
     function w:GetText() return self.text end
     function w:SetJustifyH(value) self.justify = value end
     function w:GetJustifyH() return self.justify or "CENTER" end
@@ -81,6 +84,7 @@ local function Widget(parent)
     function w:SetColorTexture(...) self.color = { ... } end
     function w:SetGradient() end
     function w:SetAtlas() end
+    function w:SetTexture(value) self.texture = value end
     function w:SetStatusBarTexture(value) self.texture = value end
     function w:GetStatusBarTexture() return { GetTexture = function() return self.texture end } end
     function w:SetStatusBarColor() end
@@ -90,6 +94,7 @@ local function Widget(parent)
     function w:GetAlpha() return self.alpha end
     function w:RegisterForDrag(button) self.dragButton = button end
     function w:SetScript(name, callback) self.scripts[name] = callback end
+    function w:SetCustomOnMouseUpHandler(callback) self.mouseUp = callback end
     function w:HookScript(name, callback) self.scripts[name] = callback end
     function w:SetScrollChild(child) self.scrollChild = child end
     function w:EnableMouseWheel() end
@@ -129,7 +134,9 @@ rawset(_G, "CreateFrame", function(_, _, parent, template)
     if template == "ButtonFrameTemplate" then
         w.Inset = Widget(w)
         w.TitleContainer = Widget(w)
+        w.CloseButton = Widget(w)
     end
+    if template == "LargeSideTabButtonTemplate" then w.Icon = Widget(w) end
     if template == "MinimalSliderWithSteppersTemplate" then
         w.Slider = { SetValue = function(_, value)
             w.sliderValue = value
@@ -169,6 +176,10 @@ addon.DB.storage = {
 }
 local refreshes = 0
 addon.SettingsCommon = { RefreshSettingsLayout = function() refreshes = refreshes + 1 end }
+addon.FramesSettings = {
+    Create = function(self, parent) self.parent = parent end,
+    Refresh = function(self) self.refreshes = (self.refreshes or 0) + 1 end,
+}
 assert(loadfile("Modules/FoxFrames.lua"))("FoxFrames", addon)
 assert(loadfile("Components/Editor/FormRows.lua"))("FoxFrames", addon)
 assert(loadfile("Components/Editor/Panel.lua"))("FoxFrames", addon)
@@ -213,6 +224,48 @@ end)
 editor:Open("name")
 assert(editor.Frame:IsShown() and editor.Frame.raised)
 assert(not settingsPanel:IsShown() and settingsCloses == 1, "opening must close Blizzard Settings")
+assert(editor.Frame.title == "Fox Frames" and editor.activeTab == "positions")
+assert(editor.PositionPage:IsShown() and not editor.GeneralSettingsPage:IsShown())
+assert(editor.SettingsPanel:IsShown() and editor.SettingsPanel.title == "Player Name Settings"
+    and editor.SettingsPanel.points[1][1] == "TOPLEFT"
+    and editor.SettingsPanel.points[1][2] == editor.Frame,
+    "the selected element's settings open beside the main window")
+editor.SettingsPanel.CloseButton.scripts.OnClick()
+assert(not editor.SettingsPanel:IsShown() and not editor.selected
+    and editor.ElementDropdown.label == "Select an item" and not editor.TargetRow:IsShown(),
+    "closing element settings clears the selection")
+editor:Select("name")
+assert(editor.SettingsPanel:IsShown(), "selecting an element reopens its settings")
+editor.Frame.rect = { 1100, 100, 399, 609 }
+editor:UpdateSettingsPosition()
+assert(editor.SettingsPanel.points[1][1] == "TOPRIGHT" and editor.SettingsPanel.points[1][3] == "TOPLEFT",
+    "element settings move left if there is not enough room on the right")
+editor.Frame.rect = { 650, 100, 399, 609 }
+editor:UpdateSettingsPosition()
+assert(editor.SettingsPanel.points[1][1] == "TOPLEFT", "prefer the right when both sides have room")
+editor.Frame.rect = nil
+editor:UpdateSettingsPosition()
+assert(editor.Tabs.settings.template == "LargeSideTabButtonTemplate"
+    and editor.Tabs.settings.tooltipText == "Settings" and editor.Tabs.positions.tooltipText == "Positions Editor")
+assert(editor.Tabs.settings.Icon.texture == "Interface\\AddOns\\FoxFrames\\Assets\\settings-tab.png"
+    and editor.Tabs.positions.Icon.texture == "Interface\\AddOns\\FoxFrames\\Assets\\positions-tab.png")
+assert(editor.Frame.clampInsets[2] == 43 and editor.Tabs.settings.points[1][1] == "TOPLEFT"
+    and editor.Tabs.settings.points[1][2] == editor.Frame)
+editor.Tabs.settings.mouseUp(nil, "RightButton", true)
+assert(editor.activeTab == "positions")
+editor.Tabs.settings.mouseUp(nil, "LeftButton", true)
+assert(editor.activeTab == "settings" and editor.GeneralSettingsPage:IsShown() and not editor.PositionPage:IsShown())
+assert(not editor.SettingsPanel:IsShown(), "the settings sidebar hides on the general settings tab")
+assert(editor.Tabs.settings.checked and not editor.Tabs.positions.checked)
+assert(addon.FramesSettings.refreshes > 0)
+editor.Tabs.positions.mouseUp(nil, "LeftButton", true)
+assert(editor.activeTab == "positions" and editor.PositionPage:IsShown() and not editor.GeneralSettingsPage:IsShown())
+assert(editor.SettingsPanel:IsShown(), "returning to positions restores the selected element's settings")
+editor:OpenSettings()
+assert(editor.activeTab == "settings")
+editor:Open("statusText")
+assert(editor.activeTab == "positions" and editor.selected == "statusText")
+editor:Open("name")
 local title = editor.Frame.TitleContainer
 assert(editor.Frame.movable and title.mouseEnabled and title.dragButton == "LeftButton")
 title.scripts.OnDragStart()
@@ -231,10 +284,12 @@ assert(editor.Frame.points[1][1] == "TOPLEFT" and editor.Frame.points[1][4] == 1
 settingsPanel:Show()
 editor:Open("name")
 assert(settingsCloses == 2 and not settingsPanel:IsShown(), "reopening the visible editor must also close settings")
-assert(editor.Frame.template == "ButtonFrameTemplate" and editor.Frame.width == 780 and editor.Frame.height == 590)
+assert(editor.Frame.template == "ButtonFrameTemplate" and editor.Frame.width == 399 and editor.Frame.height == 609)
 assert(editor.Frame.portrait == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-editor-icon.png",
     "the editor window must use the editor fox icon")
-assert(editor.Canvas.width == 390 and editor.Canvas.height == 230 and editor.MockFrame.scale == 3.25)
+assert(editor.Canvas.width == 360 and editor.Canvas.height == 230 and editor.MockFrame.scale == 2.9
+    and editor.Canvas.points[1][1] == "TOP" and editor.Canvas.points[1][3] == "TOP",
+    "the smaller preview is centered in the main window")
 assert(editor.MockFrame.healthBar.value == 0.82 and editor.MockFrame.powerBar.value == 0.64,
     "preview bars must use the FoxAuras sample values")
 assert(editor.SettingsScroll.points[1][5] == -4 and editor.SettingsScroll.points[2][4] == -28,
@@ -412,7 +467,8 @@ status.placementMode = "BLIZZARD"
 status.fontScale = 1.5
 addon.Blizzard.GetFrames = function() return { real } end
 editor:Refresh()
-assert(editor.MockFrame.width == 180 and editor.MockFrame.height == 60 and editor.MockFrame.scale == 2,
+assert(editor.MockFrame.width == 180 and editor.MockFrame.height == 60
+    and math.abs(editor.MockFrame.scale - 320 / 180) < 0.000001,
     "preview must match and scale the available live frame")
 assert(editor.MockFrame.healthBar.texture == "Interface\\Buttons\\WHITE8X8",
     "preview must use the live health bar texture rather than the fallback gradient")
@@ -533,4 +589,21 @@ for _, scale in ipairs({ 0.5, 1, 2, 1.5 }) do
         and editor.StatusBounds:GetWidth() == fallbackWidth and editor.StatusBounds:GetHeight() == fallbackHeight,
         "fallback status container and selection bounds must also stay fixed while text scales")
 end
+addon.DB.db = { GetProfiles = function() return { "Layout: Test" } end }
+addon.DB.storage.GetCurrentProfile = function() return "Layout: Test" end
+addon.SettingsCommon.GetTextures = function() return { { path = "raid", name = "Raid" } } end
+addon.GlobalsDB = { db = { global = {} } }
+addon.MinimapButton = { GetShowPreference = function() return true end, UpdateVisibility = function() end }
+rawset(_G, "BlizzardSettings", {
+    GetUseRaidStylePartyFrames = function() return true end,
+    GetClassColorSetting = function() return false end,
+})
+assert(loadfile("Settings/Settings.lua"))("FoxFrames", addon)
+addon.FramesSettings:Create(editor.GeneralSettingsPage)
+FoxFrames:OpenSettings()
+assert(editor.activeTab == "settings" and addon.FramesSettings.Content
+    and not addon.FramesSettings.warning:IsShown(), "the real settings page must open inside the shared window")
+editor:Open("name")
+assert(editor.activeTab == "positions" and editor.PositionPage:IsShown(),
+    "returning from the real settings page must restore the position editor")
 print("Position editor tests passed")

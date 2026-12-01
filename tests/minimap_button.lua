@@ -34,8 +34,9 @@ local global = { showMinimapButton = true, minimap = { hide = true, minimapPos =
 local addon = {
     GlobalsDB = { db = { global = global } },
     PositionEditor = {
-        Open = function(_, selection)
+        Open = function(self, selection)
             assert(selection == "name")
+            self.activeTab = "positions"
             opened = opened + 1
             editorShown = true
         end,

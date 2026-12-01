@@ -24,8 +24,9 @@ local function newAddon(name)
         },
         PositionEditor = {
             Frame = editorFrame,
-            Open = function(_, selection)
+            Open = function(self, selection)
                 assert(selection == "name")
+                self.activeTab = "positions"
                 editorFrame:Show()
             end,
         },
@@ -79,6 +80,10 @@ assert(editPositions.icon == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-he
 assert(not editPositions.isActive() and editPositions.isAvailable())
 editPositions.onClick()
 assert(editPositions.isActive(), "the edit-position action should open the position editor")
+addon.PositionEditor.activeTab = "settings"
+assert(not editPositions.isActive(), "the settings tab must not mark the position editor action active")
+editPositions.onClick()
+assert(editPositions.isActive(), "the action should switch from settings to the position editor")
 editPositions.onClick()
 assert(not editPositions.isActive(), "the edit-position action should close the position editor")
 

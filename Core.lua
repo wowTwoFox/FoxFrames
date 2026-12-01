@@ -187,8 +187,6 @@ function FF:OnInitialize()
         end)
     end
 
-    -- Setup options
-    self:SetupOptions()
 end
 
 function FF:OnEnable()
