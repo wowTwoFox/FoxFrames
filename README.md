@@ -14,6 +14,10 @@ FoxAuras is also enabled, it shows one reminder for both addons instead.
 **Don't Ask Again** dismisses the startup reminder for both when they are
 enabled together; it does not hide the warning in the Party Frames settings section.
 
+FoxFrames is licensed under GPLv2 or later. See [LICENSE](LICENSE).
+Bundled libraries retain their own licenses and attribution; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Features
 
 - Always show the party frames, even when solo.
@@ -150,8 +154,8 @@ Edit Positions shortcuts open that tab.
 
 ## Supported clients
 
-The TOC targets Retail 12.0.1, 12.0.5 and 12.1.5 (Interface `120001`,
-`120005`, `120105`), and Forever (Interface `16001`). These clients and their
+The TOC targets Retail 12.0.1, 12.0.5, 12.1.5, and 12.1.7 (Interface `120001`,
+`120005`, `120105`, `120107`), and Forever (Interface `16001`). These clients and their
 Blizzard UI APIs have not yet been verified in game.
 
 ## Development

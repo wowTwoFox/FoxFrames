@@ -86,9 +86,6 @@ local addon = {
             return section
         end,
     },
-    SettingsCommon = { GetTextures = function()
-        return { { path = "raid", name = "Raid" }, { path = "flat", name = "Flat" } }
-    end },
     GlobalsDB = { db = { global = {} } },
     MinimapButton = { UpdateVisibility = function() calls.minimap = true end },
     PositionEditor = { OpenSettings = function() calls.open = true end },
@@ -106,6 +103,19 @@ FoxFrames.ShowPartyFrameTitleIfNeeded = function() calls.title = true end
 FoxFrames.SetAllowAnyAnchoring = function() calls.anchor = true end
 FoxFrames.UpdateFrames = function() calls.frames = (calls.frames or 0) + 1 end
 FoxFrames.SetupFrames = function() calls.setup = true end
+
+rawset(_G, "LibStub", function(name, optional)
+    assert(name == "LibSharedMedia-3.0" and optional, "settings must not require LibEQOL")
+    return {
+        List = function() return { "Duplicate", "Custom" } end,
+        Fetch = function(_, _, textureName)
+            return textureName == "Duplicate" and "Interface\\RaidFrame\\Raid-Bar-Hp-Fill" or "custom"
+        end,
+    }
+end)
+assert(loadfile("Settings/SettingsCommon.lua"))("FoxFrames", addon)
+local textures = addon.SettingsCommon:GetTextures()
+assert(#textures == 3 and textures[3].path == "custom", "shared media textures must be deduplicated")
 
 assert(loadfile("Settings/Settings.lua"))("FoxFrames", addon)
 FoxFrames:OpenSettings()
@@ -133,9 +143,10 @@ controls["Use Class Colors"].change(true)
 assert(calls.classColor)
 assert(not controls["Health Bar Texture"].button.enabled)
 controls["Use Custom Health Bar Texture"].change(true)
-assert(values["profile.partyFrame.healthBar.texture"] == "raid" and controls["Health Bar Texture"].button.enabled)
-controls["Health Bar Texture"].change("flat")
-assert(values["profile.partyFrame.healthBar.texture"] == "flat")
+assert(values["profile.partyFrame.healthBar.texture"] == "Interface\\RaidFrame\\Raid-Bar-Hp-Fill"
+    and controls["Health Bar Texture"].button.enabled)
+controls["Health Bar Texture"].change("custom")
+assert(values["profile.partyFrame.healthBar.texture"] == "custom")
 controls["Show Tank Role Icon"].change(false)
 assert(not values["profile.partyFrame.roleIcons.showTankRoleIcon"] and calls.frames)
 failPath = "profile.partyFrame.showInSolo"

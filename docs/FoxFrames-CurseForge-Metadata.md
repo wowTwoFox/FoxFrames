@@ -27,6 +27,7 @@ The addon manifest declares these interface values:
 - 120001
 - 120005
 - 120105
+- 120107
 - 16001
 
 Select the corresponding game versions available on CurseForge.
@@ -37,10 +38,9 @@ Beta
 
 ## License and Distribution
 
-FoxFrames does not have an established project license. Its bundled LibEQOL
-license restricts redistribution without the author's express written
-permission. Confirm distribution rights before uploading or enabling
-third-party distribution; an addon license choice does not override library terms.
+FoxFrames is licensed under GPLv2 or later. Bundled libraries retain their own
+terms; see [third-party notices](../THIRD_PARTY_NOTICES.md) and confirm their
+distribution rights before uploading or enabling third-party distribution.
 
 ## Dependencies
 

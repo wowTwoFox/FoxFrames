@@ -14,9 +14,6 @@ globals = {
     "FoxFramesGlobalsDB",
     "PartyFrame",
     "CompactRaidFrameContainer",
-    "FoxFrames_SettingsFlowMixin",
-    "FoxFrames_SettingsRowMixin",
-    "FoxFrames_SettingsWarningMixin",
 }
 
 read_globals = {
@@ -33,6 +30,8 @@ read_globals = {
     "CooldownViewerDraggedItem_Pickup",
     "CooldownViewerDraggedItem_Clear",
     "ButtonFrameTemplate_HideButtonBar",
+    "ButtonFrameTemplate_HidePortrait",
+    "ButtonFrameTemplate_HideAttic",
     "IsPlayerSpell",
     "AnchorUtil",
     "C_Spell",

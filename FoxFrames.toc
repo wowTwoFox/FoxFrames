@@ -1,12 +1,13 @@
-## Interface: 120001, 120005, 120105, 16001
+## Interface: 120001, 120005, 120105, 120107, 16001
 ## Title: FoxFrames
 ## Notes: FoxFrames is a customizable party frame addon that provides enhanced functionality and visual customization options for party frames in World of Warcraft.
 ## Author: Fantastifox
 ## Version: 1.4.0
+## X-License: GPL-2.0-or-later
 ## IconTexture: Interface\AddOns\FoxFrames\Assets\foxframes-blue-gold-fox.png
 ## SavedVariables: FoxFramesDB, FoxFramesGlobalsDB
-## OptionalDeps: Ace3, LibEQOL, LibSharedMedia-3.0, Blizzard_CooldownViewer, FoxBar
-## X-Embeds: Ace3, LibEQOL, LibSharedMedia-3.0, CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0
+## OptionalDeps: Ace3, LibSharedMedia-3.0, Blizzard_CooldownViewer, FoxBar
+## X-Embeds: Ace3, LibSharedMedia-3.0, CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0
 ## X-Curse-Project-ID: 1482279
 ## Category: Unit Frames
 
@@ -29,10 +30,6 @@ Modules\GlobalsDB.lua
 Modules\FoxFrames.lua
 Modules\Quickbar.lua
 Modules\MinimapButton.lua
-Components\Settings\SettingsComponentBuilder.lua
-Components\Settings\SettingsFlow.lua
-Components\Settings\SettingsRow.lua
-Components\Settings\SettingsRow.xml
 Components\Editor\FormRows.lua
 Components\Editor\Panel.lua
 Components\Editor\CollapsibleSection.lua
@@ -41,7 +38,4 @@ Components\Editor\PreviewUnitFrame.lua
 Settings\SettingsCommon.lua
 Settings\PositionEditor.lua
 Settings\Settings.lua
-Settings\SettingsControls.lua
-Settings\FrameSettings.lua
-Settings\ProfileSettings.lua
 Core.lua
