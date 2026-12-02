@@ -13,12 +13,6 @@ local frameAnchorTargets = {
     HEALTHBAR = "HEALTHBAR",
 }
 
-local statusAnchorTargets = {
-    FRAME = "FRAME",
-    HEALTHBAR = "HEALTHBAR",
-    NAME = "NAME",
-}
-
 local playerFrameShowTypes = {
     ALWAYS = "ALWAYS",
     SOLO = "SOLO",
@@ -76,17 +70,11 @@ local defaultSettings = {
             anchorTarget = frameAnchorTargets.HEALTHBAR,
             inside = {
                 position = "BOTTOM",
-                align = "MIDDLE",
-                verticalPadding = 2,
-                horizontalPadding = 2,
-            },
-            outside = {
-                position = "BOTTOM",
-                align = "MIDDLE",
                 verticalPadding = 2,
                 horizontalPadding = 2,
             },
             fontScale = 1,
+            previewBaseFontSize = 0,
             opacity = 1,
             colorMode = textColorModes.DEFAULT,
             color = { r = 1, g = 1, b = 1 },
@@ -174,6 +162,15 @@ function Object:GetStatusTextSettings()
     return type(values) == "table" and values or self.DEFAULT_SETTINGS.partyFrame.statusText
 end
 
+function Object:RememberStatusTextFontSize(size)
+    if (issecretvalue and issecretvalue(size)) or type(size) ~= "number" or size <= 0 then return end
+    local settings = self:GetStatusTextSettings()
+    if settings.previewBaseFontSize == size then return end
+    if not self.storage:SetValue("profile.partyFrame.statusText.previewBaseFontSize", size) then
+        Utils:Log("ERROR: could not save status text preview font size", size)
+    end
+end
+
 function Object:SetProfile(profileName)
     local storage = self.storage
     local previousProfileName = storage:GetCurrentProfile()
@@ -230,7 +227,6 @@ end
 local db = NewDBInstance()
 db.DEFAULT_SETTINGS = defaultSettings
 db.FRAME_ANCHOR_TARGETS = frameAnchorTargets
-db.STATUS_ANCHOR_TARGETS = statusAnchorTargets
 db.PLAYER_FRAME_SHOW_TYPES = playerFrameShowTypes
 db.POSITIONS = positions
 db.ALIGNMENTS = alignments

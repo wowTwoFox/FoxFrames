@@ -224,10 +224,6 @@ function FF:OnEnable()
     SafeHook("CompactUnitFrame_UpdateName", nil, function(frame)
         if IsManagedTextFrame(frame) then
             self:UpdateTextElement(frame, "name", "profile.partyFrame.name")
-            local settings = DB.storage and DB.storage:GetValuesTableAtPath("profile.partyFrame.statusText")
-            if settings and settings.placementMode == "CUSTOM" and settings.anchorTarget == "NAME" then
-                self:UpdateTextElement(frame, "statusText", "profile.partyFrame.statusText")
-            end
         end
     end)
     SafeHook("CompactUnitFrame_UpdateStatusText", nil, function(frame)

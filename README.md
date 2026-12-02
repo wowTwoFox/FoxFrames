@@ -52,29 +52,31 @@ raid-style party frames, not standard party frames.
 
 Player name and status text use **Follow Edit Mode** by default, leaving their
 positioning to Blizzard, including its role-icon and aura-layout adjustments. Choose
-**Custom** in the **Positions Editor** for FoxAuras-style placement inside the
-unit frame or health bar. Select a text in the preview to edit its expandable
+**Custom** in the **Positions Editor** to place the player name inside the unit frame
+or health bar, or place status text at the top, middle, or bottom of either.
+Select a text in the preview to edit its expandable
 **Placement** and **Text** groups. Text settings apply independently of placement: font scale is
 relative to Blizzard's current font size, and color can follow Blizzard, use the
 unit's class color, or use a custom color.
 Returning to **Follow Edit Mode** restores only the text anchors, without rerunning
 Blizzard's unit-frame setup or changing its health and heal-prediction update state.
-Status text can also be anchored to the outside of the player name, with edge,
-alignment, and padding controls. Inside and outside padding can be set from
--10 to 40 pixels; negative padding moves text past the selected edge.
-Use **Positions Editor** to select either text in the preview, choose a drag frame,
-and drag it to a snapped position. The selected element's settings open in a side
+Padding can be set from
+-10 to 40 pixels; negative padding moves text past the selected edge. Status-text
+vertical padding applies to the top and bottom positions.
+Use **Positions Editor** to select either text in the preview and drag it to a snapped
+position. Both texts can use the unit frame or health bar as their drag frame;
+status text snaps vertically within the chosen frame. The selected element's settings open in a side
 window; close it to clear the selection. Text following Edit Mode cannot be dragged;
 choose Custom in the editor first. The editor also exposes the existing text settings.
 Enable **Show role icon** in the editor preview to select the role icon and toggle
 Tank, Healer, and DPS visibility. The role icon itself remains positioned by Blizzard
 and cannot be dragged.
 Opening the window closes Blizzard Settings; drag its title bar to move the window.
-In Follow Edit Mode, the preview keeps status text centered in the health bar regardless
-of the name and aura layout. Custom positioning is unchanged.
+In Follow Edit Mode, the preview uses Blizzard's full-width status-text anchors.
 Status text font scale changes only the text, not its container or selection bounds.
-The preview matches readable live text metrics and status text, and uses sample values or
-a sample layout when live data is unavailable.
+The preview matches readable live text metrics and shows sample status text. Each layout
+profile remembers the last readable unscaled status font size for use when the live font
+is unavailable; other unavailable metrics use preview defaults.
 
 ## Quickbar
 

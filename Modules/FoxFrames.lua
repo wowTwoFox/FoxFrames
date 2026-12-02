@@ -424,6 +424,19 @@ local function IsReadable(value)
     return not (issecretvalue and issecretvalue(value))
 end
 
+function FF:GetStatusTextHorizontalPadding(anchor, value)
+    local padding = Utils:ClampInteger(value, -10, 40, 2)
+    if anchor and type(anchor.GetWidth) == "function" then
+        local ok, width = pcall(anchor.GetWidth, anchor)
+        if not ok then
+            Utils:Log("Could not read status text anchor width", width)
+        elseif IsReadable(width) and type(width) == "number" and width > 0 then
+            padding = math.min(padding, math.max(0, (width - 1) / 2))
+        end
+    end
+    return padding
+end
+
 local function UpdateTextAppearance(frame, element, elementName, settings)
     local scale = Utils:ClampNumber(settings.fontScale, 0.5, 2, 1)
     if element.GetFont and element.SetFont then
@@ -432,6 +445,9 @@ local function UpdateTextAppearance(frame, element, elementName, settings)
             and type(font) == "string" and type(size) == "number" and size > 0 then
             if element._ffLastFontSize == nil or size ~= element._ffLastFontSize then
                 element._ffBaseFontSize = size
+            end
+            if elementName == "statusText" and not frame._ffPositionEditorPreview then
+                DB:RememberStatusTextFontSize(element._ffBaseFontSize)
             end
             local newSize = element._ffBaseFontSize * scale
             if newSize ~= size then
@@ -508,44 +524,6 @@ local function ApplyTextAppearance(frame, element, elementName, settings)
     end
 end
 
-local outsideTextAnchors = {
-    TOP = {
-        START = { "BOTTOMLEFT", "TOPLEFT" }, MIDDLE = { "BOTTOM", "TOP" },
-        END = { "BOTTOMRIGHT", "TOPRIGHT" },
-    },
-    BOTTOM = {
-        START = { "TOPLEFT", "BOTTOMLEFT" }, MIDDLE = { "TOP", "BOTTOM" },
-        END = { "TOPRIGHT", "BOTTOMRIGHT" },
-    },
-    LEFT = {
-        START = { "TOPRIGHT", "TOPLEFT" }, MIDDLE = { "RIGHT", "LEFT" },
-        END = { "BOTTOMRIGHT", "BOTTOMLEFT" },
-    },
-    RIGHT = {
-        START = { "TOPLEFT", "TOPRIGHT" }, MIDDLE = { "LEFT", "RIGHT" },
-        END = { "BOTTOMLEFT", "BOTTOMRIGHT" },
-    },
-}
-
-function FF:GetNameTextInsets(name)
-    if not (name.GetWidth and name.GetStringWidth and name.GetJustifyH) then
-        return nil
-    end
-    local ok, width, textWidth, justify = pcall(function()
-        return name:GetWidth(), name:GetStringWidth(), name:GetJustifyH()
-    end)
-    if not ok or not IsReadable(width) or not IsReadable(textWidth) or not IsReadable(justify)
-        or type(width) ~= "number" or type(textWidth) ~= "number"
-        or width <= 0 or textWidth <= 0 then
-        return nil
-    end
-    local extra = math.max(0, width - textWidth)
-    if justify == "LEFT" then return 0, extra end
-    if justify == "RIGHT" then return extra, 0 end
-    if justify == "CENTER" then return extra / 2, extra / 2 end
-    return nil
-end
-
 local function RestoreStatusJustification(element)
     if element._ffStatusJustify then
         element:SetJustifyH(element._ffStatusJustify)
@@ -615,75 +593,37 @@ function FF:UpdateTextElement(frame, elementName, settingsPath)
         return
     end
 
-    local anchorTargets = elementName == "statusText" and DB.STATUS_ANCHOR_TARGETS or DB.FRAME_ANCHOR_TARGETS
-    local anchorTarget = Utils:SanitizeOption(settings.anchorTarget, anchorTargets) or DB.FRAME_ANCHOR_TARGETS.FRAME
-    if anchorTarget == "NAME" then
-        if not frame.name then
-            Utils:Log("ERROR: cannot anchor status text: player name is unavailable", frame)
-            ApplyTextAppearance(frame, element, elementName, settings)
-            return
-        end
-        local outside = type(settings.outside) == "table" and settings.outside or {}
-        local edge = outsideTextAnchors[outside.position] and outside.position or "BOTTOM"
-        local align = ({ START = "START", MIDDLE = "MIDDLE", END = "END" })[outside.align] or "MIDDLE"
-        local vertical = Utils:ClampInteger(outside.verticalPadding, -10, 40, 2)
-        local horizontal = Utils:ClampInteger(outside.horizontalPadding, -10, 40, 2)
-        local anchors = outsideTextAnchors[edge][align]
-        local x, y
-        if edge == "LEFT" or edge == "RIGHT" then
-            x = edge == "LEFT" and -horizontal or horizontal
-            y = align == "START" and -vertical or align == "END" and vertical or 0
-        else
-            x = align == "START" and horizontal or align == "END" and -horizontal or 0
-            y = edge == "TOP" and vertical or -vertical
-        end
+    local inside = type(settings.inside) == "table" and settings.inside or {}
+    local position = ({ TOP = "TOP", MIDDLE = "MIDDLE", BOTTOM = "BOTTOM" })[inside.position] or "MIDDLE"
+    local verticalPadding = Utils:ClampInteger(inside.verticalPadding, -10, 40, 2)
+    local horizontalPadding = Utils:ClampInteger(inside.horizontalPadding, -10, 40, 2)
+    if elementName == "statusText" then
+        local anchorTarget = Utils:SanitizeOption(settings.anchorTarget, DB.FRAME_ANCHOR_TARGETS)
+            or DB.FRAME_ANCHOR_TARGETS.HEALTHBAR
+        local anchor = anchorTarget == "HEALTHBAR" and frame.healthBar or frame
+        if not anchor then anchor = frame end
+        horizontalPadding = self:GetStatusTextHorizontalPadding(anchor, inside.horizontalPadding)
+        local prefix = position == "MIDDLE" and "" or position
+        local y = position == "TOP" and -verticalPadding or position == "BOTTOM" and verticalPadding or 0
         local ok, err = pcall(function()
-            local leftInset, rightInset = self:GetNameTextInsets(frame.name)
-            if leftInset then
-                if edge == "LEFT" then
-                    x = x + leftInset
-                elseif edge == "RIGHT" then
-                    x = x - rightInset
-                else
-                    x = x + (align == "START" and leftInset or align == "END" and -rightInset
-                        or (leftInset - rightInset) / 2)
-                end
-                frame._ffNameTextBoundsWarning = nil
-            elseif not frame._ffNameTextBoundsWarning then
-                Utils:Log("Could not read player name text bounds; anchoring status to the name frame")
-                frame._ffNameTextBoundsWarning = true
-            end
-            if element.GetJustifyH and element.SetJustifyH then
-                if not element._ffStatusJustify then
-                    local original = element:GetJustifyH()
-                    if IsReadable(original) and type(original) == "string" then
-                        element._ffStatusJustify = original
-                    end
-                end
-                if element._ffStatusJustify then
-                    local justify
-                    if edge == "LEFT" then justify = "RIGHT"
-                    elseif edge == "RIGHT" then justify = "LEFT"
-                    else justify = align == "START" and "LEFT" or align == "END" and "RIGHT" or "CENTER" end
-                    element:SetJustifyH(justify)
-                end
+            if not element._ffStatusJustify then
+                local justify = element:GetJustifyH()
+                if IsReadable(justify) and type(justify) == "string" then element._ffStatusJustify = justify end
             end
             element:ClearAllPoints()
             element._ffPointCustomized = true
-            element:SetPoint(anchors[1], frame.name, anchors[2], x, y)
+            element:SetPoint(prefix .. "LEFT", anchor, prefix .. "LEFT", horizontalPadding, y)
+            element:SetPoint(prefix .. "RIGHT", anchor, prefix .. "RIGHT", -horizontalPadding, y)
+            element:SetJustifyH("CENTER")
+            ApplyTextAppearance(frame, element, elementName, settings)
         end)
-        if not ok then Utils:Log("ERROR: anchoring status text to player name failed", err) end
-        ApplyTextAppearance(frame, element, elementName, settings)
+        if not ok then Utils:Log("ERROR: applying status text placement failed", err) end
         return
     end
 
-    if elementName == "statusText" then RestoreStatusJustification(element) end
-    local inside = type(settings.inside) == "table" and settings.inside or {}
-    local position = ({ TOP = "TOP", MIDDLE = "MIDDLE", BOTTOM = "BOTTOM" })[inside.position] or "MIDDLE"
+    local anchorTarget = Utils:SanitizeOption(settings.anchorTarget, DB.FRAME_ANCHOR_TARGETS)
+        or DB.FRAME_ANCHOR_TARGETS.FRAME
     local align = ({ START = "START", MIDDLE = "MIDDLE", END = "END" })[inside.align] or "MIDDLE"
-    local verticalPadding = Utils:ClampInteger(inside.verticalPadding, -10, 40, 2)
-    local horizontalPadding = Utils:ClampInteger(inside.horizontalPadding, -10, 40, 2)
-
     local anchor = anchorTarget == DB.FRAME_ANCHOR_TARGETS.HEALTHBAR and frame.healthBar or frame
     if not (anchor and type(anchor.SetPoint) == "function") then
         anchor = frame

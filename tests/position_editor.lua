@@ -28,6 +28,7 @@ local function Widget(parent)
     function w:SetHeight(height) self.height = height end
     function w:GetWidth()
         if self.allPoints then return self.allPoints:GetWidth() * self.allPoints:GetEffectiveScale() / self:GetEffectiveScale() end
+        if self.statusBar and self.parent then return self.parent:GetWidth() - 2 end
         return self.width
     end
     function w:GetHeight()
@@ -130,8 +131,9 @@ local function Widget(parent)
     w.Text = { Hide = function() end }
     return w
 end
-rawset(_G, "CreateFrame", function(_, _, parent, template)
+rawset(_G, "CreateFrame", function(frameType, _, parent, template)
     local w = Widget(parent)
+    w.statusBar = frameType == "StatusBar"
     w.template = template
     if template == "ButtonFrameTemplate" then
         w.Inset = Widget(w)
@@ -156,6 +158,7 @@ assert(loadfile("Modules/Utils.lua"))("FoxFrames", addon)
 local logs = {}
 addon.Utils.Log = function(_, ...) logs[#logs + 1] = { ... } end
 assert(loadfile("Modules/UtilsReverting.lua"))("FoxFrames", addon)
+assert(loadfile("Modules/Storage.lua"))("FoxFrames", addon)
 assert(loadfile("Modules/DB.lua"))("FoxFrames", addon)
 local function Copy(value)
     if type(value) ~= "table" then return value end
@@ -164,6 +167,14 @@ local function Copy(value)
     return copy
 end
 local values = { profile = Copy(addon.DB.DEFAULT_SETTINGS) }
+local savedProfile = Copy(addon.DB.DEFAULT_SETTINGS)
+addon.DB.storage = setmetatable({
+    db = { profile = savedProfile, defaults = { profile = addon.DB.DEFAULT_SETTINGS } },
+    normalizedPathCache = {},
+}, { __index = addon.Storage })
+addon.DB:RememberStatusTextFontSize(12)
+assert(savedProfile.partyFrame.statusText.previewBaseFontSize == 12,
+    "the unscaled status font size must be saved through profile storage")
 local function Parent(path)
     local current = values
     local parent, key = path:match("^(.*)%.([^%.]+)$")
@@ -204,11 +215,6 @@ assert(slot.position == "TOP" and slot.alignment == "START")
 slot = assert(Slot("FRAME", 150, 128, 10, 10))
 assert(slot.position == "MIDDLE" and slot.alignment == "MIDDLE")
 assert(not Slot("FRAME", 300, 300, 10, 10), "outside drops must not snap")
-slot = assert(Slot("NAME", 150, 158, 10, 10))
-assert(slot.position == "TOP" and slot.alignment == "MIDDLE")
-slot = assert(Slot("NAME", 88, 128, 10, 10))
-assert(slot.position == "LEFT" and slot.alignment == "MIDDLE")
-assert(not Slot("NAME", 400, 400, 10, 10), "outside-name snap must have a finite range")
 assert(not editor.FindDropSlot(anchor, "FRAME", 100, 100, 0, 10, 1, {}),
     "invalid drag dimensions must be rejected")
 
@@ -369,17 +375,26 @@ assert(name.anchorTarget == "FRAME" and name.inside.position == "BOTTOM" and nam
 assert(refreshes == refreshCount + 1, "a drop must refresh the existing settings")
 editor:Select("statusText")
 local status = values.profile.partyFrame.statusText
+assert(not editor.anchorRow.button.enabled and not editor.TargetDropdown.enabled,
+    "Follow Edit Mode must lock status placement and drag target controls")
 Choose(editor.modeRow.button, "Custom")
-Choose(editor.TargetDropdown, "Player Name")
-assert(editor.target == "NAME" and name.anchorTarget == "FRAME", "drag target selection must not change placement")
-assert(editor:ApplySlot("statusText", "NAME", "LEFT", "MIDDLE"))
-assert(status.anchorTarget == "NAME" and status.outside.position == "LEFT" and status.outside.align == "MIDDLE")
-assert(editor.MockFrame.statusText.points[1][1] == "RIGHT",
-    "preview must use runtime placement: " .. tostring(editor.MockFrame.statusText.points[1][1])
-        .. " (" .. tostring(logs[#logs] and logs[#logs][1]) .. ": " .. tostring(logs[#logs] and logs[#logs][2]) .. ")")
+assert(editor.anchorRow.row:IsShown() and editor.anchorRow.button.enabled and editor.TargetDropdown.enabled
+    and not editor.alignRow.row:IsShown() and editor.TargetRow:IsShown(),
+    "status placement must offer an anchor and vertical positions without horizontal alignment")
+local statusAnchors = Choose(editor.anchorRow.button, "Unit Frame")
+assert(status.anchorTarget == "FRAME" and not statusAnchors["Player Name"]
+    and editor.MockFrame.statusText.points[1][2] == editor.MockFrame,
+    "status text must support the unit frame without offering the player name as an anchor")
+Choose(editor.anchorRow.button, "Health Bar")
+assert(editor:ApplySlot("statusText", "HEALTHBAR", "TOP", "MIDDLE"))
+assert(status.inside.position == "TOP" and editor.MockFrame.statusText.points[1][1] == "TOPLEFT"
+    and editor.MockFrame.statusText.points[2][1] == "TOPRIGHT",
+    "status preview must span the health bar at the selected position")
+assert(editor.verticalRow.slider.enabled, "vertical padding must be editable for top placement")
+assert(editor:ApplySlot("statusText", "HEALTHBAR", "MIDDLE", "MIDDLE"))
+assert(not editor.verticalRow.slider.enabled, "vertical padding must be disabled when status text is centered")
 assert(editor.statusOverlay.Highlight:IsShown() and not editor.nameOverlay.Highlight:IsShown())
 editor:Select("name")
-assert(editor.target ~= "NAME", "name selection must not offer its own anchor")
 local targetOptions = Choose(editor.TargetDropdown, "Health Bar")
 assert(not targetOptions["Player Name"], "the name cannot select itself as drag target")
 editor:Select("roleIcon")
@@ -506,57 +521,123 @@ end
 editor.MockFrame.name.SetTextColor = setNameTextColor
 name.placementMode, name.colorMode = "BLIZZARD", "DEFAULT"
 editor:Refresh()
-assert(editor.MockFrame.statusText.points[1][2] == editor.MockFrame.healthBar)
-assert(editor.MockFrame.statusText.points[1][1] == "CENTER"
-    and editor.MockFrame.statusText.points[1][3] == "CENTER"
-    and editor.MockFrame.statusText.points[1][4] == 0 and editor.MockFrame.statusText.points[1][5] == 0,
-    "Follow Edit Mode status text must stay centered rather than copying live layout anchors")
-assert(editor.MockFrame.statusText:GetWidth() == 130 and editor.MockFrame.statusText:GetHeight() == 24,
-    "preview must preserve the live status text region, not shrink it to its glyphs")
+assert(editor.MockFrame.statusText.points[1][2] == editor.MockFrame
+    and editor.MockFrame.statusText.points[1][1] == "BOTTOMLEFT"
+    and editor.MockFrame.statusText.points[1][4] == 3 and editor.MockFrame.statusText.points[1][5] == 18
+    and editor.MockFrame.statusText.points[2][1] == "BOTTOMRIGHT"
+    and editor.MockFrame.statusText.points[2][4] == -3 and editor.MockFrame.statusText.points[2][5] == 18,
+    "Follow Edit Mode status text must match Blizzard's frame anchors")
+assert(editor.MockFrame.statusText:GetWidth() == 174 and editor.MockFrame.statusText:GetHeight() == 24,
+    "preview status text must span the frame instead of copying a hidden region's width")
+real.statusText:SetSize(1, 1)
+real.statusText:Hide()
+editor:Refresh()
+assert(editor.MockFrame.statusText:GetWidth() == 174 and editor.MockFrame.statusText:GetText() == "100%"
+    and editor.MockFrame.statusText:GetHeight() == 12 and editor.MockFrame.statusText:IsShown(),
+    "a hidden live status region must not collapse the preview")
+for _, scale in ipairs({ 0.5, 1, 2, 1.5 }) do
+    status.fontScale = scale
+    editor:Refresh()
+    assert(editor.MockFrame.statusText:GetHeight() == 12,
+        "the hidden-region fallback height must not change with font scaling")
+end
+real.statusText:SetHeight(24)
+real.statusText:Show()
+editor:Refresh()
 assert(editor.MockFrame.statusText.font == "live-status" and editor.MockFrame.statusText.size == 18
     and editor.MockFrame.statusText.flags == "THICKOUTLINE"
-    and editor.MockFrame.statusText:GetJustifyV() == "MIDDLE" and editor.MockFrame.statusText:GetText() == "156"
+    and editor.MockFrame.statusText:GetJustifyV() == "MIDDLE" and editor.MockFrame.statusText:GetText() == "100%"
     and editor.MockFrame.statusText.color[1] == 0.6,
-    "preview must match live status text, color and font without scaling it twice")
+    "preview must use sample status text with live color and font without scaling it twice")
+assert(status.previewBaseFontSize == 12, "persist the live unscaled status font size")
+real.statusText:SetFont("live-status", 14, "THICKOUTLINE")
+editor:Refresh()
+assert(status.previewBaseFontSize == 14 and editor.MockFrame.statusText.size == 21,
+    "an unscaled live font must become the new cached baseline")
+real.statusText:SetFont("live-status", 21, "THICKOUTLINE")
+real.statusText._ffBaseFontSize, real.statusText._ffLastFontSize = 14, 21
+editor:Refresh()
+assert(status.previewBaseFontSize == 14 and editor.MockFrame.statusText.size == 21,
+    "a scaled live font must preserve its unscaled baseline")
+real.statusText:SetFont("live-status", 18, "THICKOUTLINE")
+real.statusText._ffBaseFontSize, real.statusText._ffLastFontSize = 12, 18
+for _, text in ipairs({ "", " ", "42%" }) do
+    real.statusText:SetText(text)
+    editor:Select("statusText")
+    editor:Refresh()
+    assert(editor.MockFrame.statusText:GetText() == "100%",
+        "status text must stay visible with sample data while editing, regardless of live text")
+end
 editor:Refresh()
 assert(editor.MockFrame.statusText.size == 18, "repeated refreshes must not compound live font scaling")
 for _, scale in ipairs({ 0.5, 1, 2, 1.5 }) do
     status.fontScale = scale
     editor:Refresh()
     assert(editor.MockFrame.statusText.size == 12 * scale
-        and editor.MockFrame.statusText:GetWidth() == 130 and editor.MockFrame.statusText:GetHeight() == 24
-        and editor.StatusBounds:GetWidth() == 130 and editor.StatusBounds:GetHeight() == 24,
+        and editor.MockFrame.statusText:GetWidth() == 174 and editor.MockFrame.statusText:GetHeight() == 24
+        and editor.StatusBounds:GetWidth() == 174 and editor.StatusBounds:GetHeight() == 24,
         "font scaling must change only the text, not the live status container or selection bounds")
 end
+real.statusText:SetHeight(8)
+status.fontScale = 0.5
+editor:Refresh()
+assert(editor.MockFrame.statusText.size == 6 and editor.MockFrame.statusText:GetHeight() == 8,
+    "a usable live height must not be inflated by the unscaled font size")
+real.statusText:SetHeight(24)
+status.fontScale = 1.5
+editor:Refresh()
 real.statusText:ClearAllPoints()
 real.statusText:SetPoint("TOPLEFT", real.roleIcon, "BOTTOMRIGHT", 7, -3)
 real.statusText:SetJustifyH("LEFT")
 editor:Refresh()
-assert(editor.MockFrame.statusText.points[1][1] == "CENTER"
-    and editor.MockFrame.statusText.points[1][2] == editor.MockFrame.healthBar
+assert(editor.MockFrame.statusText.points[1][1] == "BOTTOMLEFT"
+    and editor.MockFrame.statusText.points[1][2] == editor.MockFrame
     and editor.MockFrame.statusText:GetJustifyH() == "CENTER",
     "changing live layout anchors must not move Follow Edit Mode status text")
-status.placementMode, status.anchorTarget = "CUSTOM", "HEALTHBAR"
+status.placementMode = "CUSTOM"
 editor:Refresh()
-assert(editor.MockFrame.statusText:GetWidth() == 130 and editor.MockFrame.statusText:GetHeight() == 24,
-    "custom placement must retain the live status text region")
+assert(editor.MockFrame.statusText:GetWidth() == 174 and editor.MockFrame.statusText:GetHeight() == 24,
+    "custom placement must span the health bar with configured padding")
 editor:Select("statusText")
 editor.target = "HEALTHBAR"
 editor.MockFrame.healthBar.rect = { 100, 100, 180, 51 }
 editor.MockFrame.statusText.rect = { 120, 110, 130, 24 }
 cursorX, cursorY = 130 * 2, 130 * 2
 editor:StartDrag("statusText", editor.statusOverlay)
-assert(editor.DragCopy.width == 130 and editor.DragCopy.height == 24
+assert(editor.DragCopy.width == 174 and editor.DragCopy.height == 24
     and editor.DragCopy.Text:GetJustifyV() == "TOP",
     "drag copies must preserve the status region and its text alignment")
 editor:RestoreDrag()
-status.anchorTarget, status.outside.position, status.outside.align = "NAME", "RIGHT", "MIDDLE"
-editor:Refresh()
-editor.dragElement, editor.dragTarget = "statusText", "NAME"
-editor:UpdatePinPreview({ position = "RIGHT", alignment = "MIDDLE" })
-local ghostPoint, statusPoint = editor.PlacementGhost.points[1], editor.MockFrame.statusText.points[1]
-assert(ghostPoint[2] == editor.MockFrame.name and ghostPoint[4] == statusPoint[4]
-    and ghostPoint[5] == statusPoint[5], "drag ghost must use the runtime name insets and anchor")
+for _, example in ipairs({ { "TOP", 151 }, { "MIDDLE", 137.5 }, { "BOTTOM", 124 } }) do
+    cursorX, cursorY = 260, 260
+    editor:StartDrag("statusText", editor.statusOverlay)
+    local scale = editor.DragCopy:GetEffectiveScale()
+    cursorX = (100 - editor.dragOffsetX) * scale
+    cursorY = (example[2] - editor.dragOffsetY) * scale
+    local drop = assert(editor:UpdateDrag())
+    assert(drop.position == example[1] and drop.alignment == "MIDDLE",
+        "status drag must snap to the centered " .. example[1] .. " slot")
+    editor:StopDrag()
+    assert(status.inside.position == example[1], "status drag must save " .. example[1])
+end
+Choose(editor.TargetDropdown, "Unit Frame")
+editor.MockFrame.rect = { 100, 100, 180, 60 }
+cursorX, cursorY = 260, 260
+editor:StartDrag("statusText", editor.statusOverlay)
+assert(editor.dragTarget == "FRAME", "status dragging must retain the selected drag frame")
+local dragScale = editor.DragCopy:GetEffectiveScale()
+cursorX = (100 - editor.dragOffsetX) * dragScale
+cursorY = (160 - editor.dragOffsetY) * dragScale
+editor:StopDrag()
+assert(status.anchorTarget == "FRAME" and status.inside.position == "TOP",
+    "dropping status text on the unit frame must save its anchor and position")
+assert(editor:ApplySlot("statusText", "HEALTHBAR", "TOP", "MIDDLE"))
+editor.dragElement, editor.dragTarget = "statusText", "HEALTHBAR"
+editor:UpdatePinPreview({ position = "TOP", alignment = "MIDDLE" })
+local ghostPoint = editor.PlacementGhost.points[1]
+assert(ghostPoint[2] == editor.MockFrame.healthBar and ghostPoint[1] == "TOPLEFT"
+    and editor.PlacementGhost.points[2][1] == "TOPRIGHT",
+    "status drag ghost must span the health bar at the selected vertical position")
 editor:RestoreDrag()
 local secret = {}
 rawset(_G, "issecretvalue", function(value) return value == secret end)
@@ -565,7 +646,9 @@ real.statusText.GetText = function() return secret end
 real.statusText.GetFont = function() return secret, secret, secret end
 editor:Refresh()
 assert(editor.MockFrame.statusText:GetText() == "100%" and editor.MockFrame.statusText.font == "font",
-    "restricted live text and font values must use the preview defaults")
+    "sample text and default font must work with restricted live values")
+assert(editor.MockFrame.statusText.size == 18 and status.previewBaseFontSize == 12,
+    "restricted live fonts must reuse the persisted unscaled size")
 real.statusText.GetText, real.statusText.GetFont = getText, getFont
 rawset(_G, "issecretvalue", nil)
 function real:GetPowerBarUsedHeight() return 0 end
@@ -581,7 +664,7 @@ assert(editor.MockFrame.statusText:GetText() == "100%" and editor.MockFrame.stat
     "preview must restore its sample text and font when the live frame is unavailable")
 status.placementMode = "BLIZZARD"
 editor:Refresh()
-assert(editor.MockFrame.statusText.points[1][1] == "CENTER"
+assert(editor.MockFrame.statusText.points[1][1] == "BOTTOMLEFT"
     and editor.MockFrame.statusText:GetJustifyH() == "CENTER"
     and editor.MockFrame.statusText:GetJustifyV() == "MIDDLE",
     "Follow Edit Mode status text must also be centered without a live frame")
@@ -589,11 +672,12 @@ local fallbackWidth, fallbackHeight = editor.MockFrame.statusText:GetWidth(), ed
 for _, scale in ipairs({ 0.5, 1, 2, 1.5 }) do
     status.fontScale = scale
     editor:Refresh()
-    assert(editor.MockFrame.statusText.size == 10 * scale
+    assert(editor.MockFrame.statusText.size == 12 * scale
         and editor.MockFrame.statusText:GetWidth() == fallbackWidth
         and editor.MockFrame.statusText:GetHeight() == fallbackHeight
-        and editor.StatusBounds:GetWidth() == fallbackWidth and editor.StatusBounds:GetHeight() == fallbackHeight,
-        "fallback status container and selection bounds must also stay fixed while text scales")
+        and math.abs(editor.StatusBounds:GetWidth() - fallbackWidth) < 0.000001
+        and math.abs(editor.StatusBounds:GetHeight() - fallbackHeight) < 0.000001,
+        "fallback status container height must not change with font scaling")
 end
 addon.DB.db = { GetProfiles = function() return { "Layout: Test" } end }
 addon.DB.storage.GetCurrentProfile = function() return "Layout: Test" end

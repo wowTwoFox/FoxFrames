@@ -24,7 +24,7 @@ local nameSettings = {
     fontScale = 1, opacity = 1, colorMode = "DEFAULT",
 }
 local statusSettings = {
-    placementMode = "BLIZZARD", anchorTarget = "FRAME",
+    placementMode = "BLIZZARD", anchorTarget = "HEALTHBAR",
     inside = { position = "BOTTOM", align = "END", verticalPadding = 4, horizontalPadding = 5 },
     fontScale = 1, opacity = 1, colorMode = "DEFAULT",
 }
@@ -33,6 +33,11 @@ addon.DB.storage = {
         if path == "profile.partyFrame.name" then return nameSettings end
         if path == "profile.partyFrame.statusText" then return statusSettings end
         error("unexpected path: " .. path)
+    end,
+    SetValue = function(_, path, value)
+        assert(path == "profile.partyFrame.statusText.previewBaseFontSize")
+        statusSettings.previewBaseFontSize = value
+        return true
     end,
 }
 assert(loadfile("Modules/FoxFrames.lua"))("FoxFrames", addon)
@@ -58,7 +63,8 @@ local function Text()
     return text
 end
 
-local frame = { name = Text(), statusText = Text(), roleIcon = {}, layout = "legacy", unit = "player", height = 36 }
+local frame = { name = Text(), statusText = Text(), roleIcon = {}, healthBar = {}, layout = "legacy",
+    unit = "player", height = 36 }
 function frame:GetHeight() return self.height end
 rawset(_G, "EditModeManagerFrame", {
     GetRaidFrameAuraOrganizationType = function() return frame.layout end,
@@ -98,6 +104,7 @@ end
 local nameMutations, statusMutations = frame.name.mutations, frame.statusText.mutations
 Update("name")
 Update("statusText")
+assert(statusSettings.previewBaseFontSize == 17, "save the unscaled Blizzard status font size")
 assert(frame.name.mutations == nameMutations and frame.statusText.mutations == statusMutations,
     "following Edit Mode must not touch Blizzard's text")
 
@@ -108,7 +115,7 @@ nameSettings.opacity = 0.5
 Update("name")
 Update("statusText")
 assert(frame.name.points.TOPLEFT and not frame.name.points.TOPRIGHT)
-assert(frame.statusText.points.BOTTOMRIGHT and not frame.statusText.points.BOTTOMLEFT)
+assert(frame.statusText.points.BOTTOMRIGHT and frame.statusText.points.BOTTOMLEFT)
 
 frame.layout = "center"
 nameSettings.placementMode = "BLIZZARD"
@@ -120,7 +127,7 @@ frame.healPredictionDirty, frame.needsUpdate = true, true
 Update("name")
 assert(setupCalls == 1 and frame.name.points.CENTER and not frame.name.points.TOPLEFT,
     "switching back must use Blizzard's current layout, not a stale captured position")
-assert(frame.statusText.points.BOTTOMRIGHT and not frame.statusText.points.BOTTOMLEFT,
+assert(frame.statusText.points.BOTTOMRIGHT and frame.statusText.points.BOTTOMLEFT,
     "restoring the name must reapply an independently customized status")
 assert(frame.name.size == 14 and frame.name.alpha == 0.5,
     "following Blizzard's placement must retain independent text appearance")
@@ -156,6 +163,9 @@ for _, entry in ipairs({ { "name", nameSettings }, { "statusText", statusSetting
     FoxFrames:UpdateTextElement(roundedFrame, elementName, "profile.partyFrame." .. elementName)
     assert(roundedFrame[elementName].size == 25 and roundedFrame[elementName].height == 20,
         elementName .. " must adopt an externally updated Blizzard baseline")
+    if elementName == "statusText" then
+        assert(statusSettings.previewBaseFontSize == 20, "persist the new unscaled status font size")
+    end
     settings.fontScale = 1
 end
 
@@ -238,47 +248,40 @@ assert(frame.name.color[1] == 0.9 and frame.statusText.color[1] == 0.7,
     "default color must restore Blizzard's current name color and status color")
 
 statusSettings.placementMode = "CUSTOM"
-statusSettings.anchorTarget = "NAME"
-statusSettings.outside = { verticalPadding = 4, horizontalPadding = 7 }
+statusSettings.inside.verticalPadding, statusSettings.inside.horizontalPadding = 4, 7
+frame.statusText.justify = "LEFT"
 for _, example in ipairs({
-    { "TOP", "START", "BOTTOMLEFT", "TOPLEFT", 7, 4 },
-    { "TOP", "MIDDLE", "BOTTOM", "TOP", 0, 4 },
-    { "TOP", "END", "BOTTOMRIGHT", "TOPRIGHT", -7, 4 },
-    { "BOTTOM", "START", "TOPLEFT", "BOTTOMLEFT", 7, -4 },
-    { "BOTTOM", "MIDDLE", "TOP", "BOTTOM", 0, -4 },
-    { "BOTTOM", "END", "TOPRIGHT", "BOTTOMRIGHT", -7, -4 },
-    { "LEFT", "START", "TOPRIGHT", "TOPLEFT", -7, -4 },
-    { "LEFT", "MIDDLE", "RIGHT", "LEFT", -7, 0 },
-    { "LEFT", "END", "BOTTOMRIGHT", "BOTTOMLEFT", -7, 4 },
-    { "RIGHT", "START", "TOPLEFT", "TOPRIGHT", 7, -4 },
-    { "RIGHT", "MIDDLE", "LEFT", "RIGHT", 7, 0 },
-    { "RIGHT", "END", "BOTTOMLEFT", "BOTTOMRIGHT", 7, 4 },
+    { "TOP", "TOPLEFT", "TOPRIGHT", -4 },
+    { "MIDDLE", "LEFT", "RIGHT", 0 },
+    { "BOTTOM", "BOTTOMLEFT", "BOTTOMRIGHT", 4 },
 }) do
-    statusSettings.outside.position, statusSettings.outside.align = example[1], example[2]
+    statusSettings.inside.position = example[1]
     Update("statusText")
-    local point = assert(frame.statusText.points[example[3]])
-    assert(point[1] == frame.name and point[2] == example[4]
-        and point[3] == example[5] and point[4] == example[6],
-        "status outside anchor must match FoxAuras for " .. example[1] .. "/" .. example[2])
+    local left, right = assert(frame.statusText.points[example[2]]), assert(frame.statusText.points[example[3]])
+    assert(left[1] == frame.healthBar and right[1] == frame.healthBar
+        and left[3] == 7 and right[3] == -7 and left[4] == example[4] and right[4] == example[4]
+        and frame.statusText.justify == "CENTER",
+        "status text must span the health bar at " .. example[1])
 end
-statusSettings.outside.verticalPadding, statusSettings.outside.horizontalPadding = -3, -4
-for _, example in ipairs({
-    { "TOP", "START", "BOTTOMLEFT", -4, -3 },
-    { "BOTTOM", "END", "TOPRIGHT", 4, 3 },
-    { "LEFT", "START", "TOPRIGHT", 4, 3 },
-    { "RIGHT", "END", "BOTTOMLEFT", -4, -3 },
-}) do
-    statusSettings.outside.position, statusSettings.outside.align = example[1], example[2]
-    Update("statusText")
-    local point = assert(frame.statusText.points[example[3]])
-    assert(point[3] == example[4] and point[4] == example[5],
-        "negative outside padding must move toward the opposite edge")
-end
-statusSettings.outside.verticalPadding, statusSettings.outside.horizontalPadding = -11, -11
-statusSettings.outside.position, statusSettings.outside.align = "BOTTOM", "START"
+statusSettings.anchorTarget = "FRAME"
 Update("statusText")
-assert(frame.statusText.points.TOPLEFT[3] == -10 and frame.statusText.points.TOPLEFT[4] == 10,
-    "outside padding must clamp to -10 when applied")
+assert(frame.statusText.points.BOTTOMLEFT[1] == frame and frame.statusText.points.BOTTOMRIGHT[1] == frame,
+    "status text must also support anchoring to the unit frame")
+statusSettings.anchorTarget = "HEALTHBAR"
+statusSettings.inside.verticalPadding, statusSettings.inside.horizontalPadding = -11, -11
+statusSettings.inside.position = "BOTTOM"
+Update("statusText")
+assert(frame.statusText.points.BOTTOMLEFT[3] == -10 and frame.statusText.points.BOTTOMLEFT[4] == -10,
+    "status padding must clamp to -10")
+function frame.healthBar:GetWidth() return 50 end
+statusSettings.inside.horizontalPadding = 40
+Update("statusText")
+assert(frame.statusText.points.BOTTOMLEFT[3] == 24.5 and frame.statusText.points.BOTTOMRIGHT[3] == -24.5,
+    "horizontal padding must leave the status container a usable width on narrow frames")
+statusSettings.placementMode = "BLIZZARD"
+Update("statusText")
+assert(frame.statusText.justify == "LEFT" and frame.statusText.points.BOTTOMLEFT[1] == frame,
+    "Follow Edit Mode must restore Blizzard's status anchors and justification")
 
 local previousInside, previousMode = nameSettings.inside, nameSettings.placementMode
 nameSettings.inside = { position = "TOP", align = "START", verticalPadding = -3, horizontalPadding = -4 }
@@ -291,91 +294,6 @@ Update("name")
 assert(frame.name.points.BOTTOMRIGHT[3] == 10 and frame.name.points.BOTTOMRIGHT[4] == -10,
     "inside padding must clamp to -10 when applied")
 nameSettings.inside, nameSettings.placementMode = previousInside, previousMode
-
-local alignedFrame = { name = Text(), statusText = Text(), GetHeight = function() return 36 end }
-alignedFrame.name.width, alignedFrame.name.textWidth = 100, 40
-function alignedFrame.name:GetWidth() return self.width end
-function alignedFrame.name:GetStringWidth() return self.textWidth end
-statusSettings.outside = { position = "BOTTOM", align = "START", verticalPadding = 0, horizontalPadding = 0 }
-local function AlignedStatus()
-    FoxFrames:UpdateTextElement(alignedFrame, "statusText", "profile.partyFrame.statusText")
-    return alignedFrame.statusText.points
-end
-assert(AlignedStatus().TOPLEFT[3] == 30 and alignedFrame.statusText.justify == "LEFT",
-    "left alignment must start at the visible centered name, not the name box")
-alignedFrame.name.justify = "LEFT"
-assert(AlignedStatus().TOPLEFT[3] == 0, "left-justified names start at the left edge")
-alignedFrame.name.justify = "RIGHT"
-assert(AlignedStatus().TOPLEFT[3] == 60, "right-justified names start at the right side of the name box")
-alignedFrame.name.justify = "CENTER"
-statusSettings.outside.align = "END"
-assert(AlignedStatus().TOPRIGHT[3] == -30 and alignedFrame.statusText.justify == "RIGHT",
-    "right alignment must end at the visible name")
-statusSettings.outside.align = "MIDDLE"
-assert(AlignedStatus().TOP[3] == 0 and alignedFrame.statusText.justify == "CENTER")
-alignedFrame.name.justify = "LEFT"
-assert(AlignedStatus().TOP[3] == -30, "middle alignment must use the visible name center")
-alignedFrame.name.justify = "CENTER"
-statusSettings.outside.position = "LEFT"
-assert(AlignedStatus().RIGHT[3] == 30 and alignedFrame.statusText.justify == "RIGHT",
-    "a status to the left must end at the visible name")
-statusSettings.outside.position = "RIGHT"
-assert(AlignedStatus().LEFT[3] == -30 and alignedFrame.statusText.justify == "LEFT",
-    "a status to the right must start at the visible name")
-statusSettings.anchorTarget = "FRAME"
-AlignedStatus()
-assert(alignedFrame.statusText.justify == "CENTER", "leaving the name anchor restores status justification")
-statusSettings.anchorTarget = "NAME"
-statusSettings.outside.position, statusSettings.outside.align = "BOTTOM", "START"
-alignedFrame.name.textWidth = 0
-assert(AlignedStatus().TOPLEFT[3] == 0 and logs[#logs]:find("name text bounds", 1, true),
-    "unavailable measurements must use the name frame and report the fallback")
-rawset(_G, "issecretvalue", function(value) return value == "<secret>" end)
-alignedFrame.name.textWidth = "<secret>"
-assert(AlignedStatus().TOPLEFT[3] == 0, "restricted measurements must not be used in arithmetic")
-rawset(_G, "issecretvalue", nil)
-alignedFrame.name.textWidth = 40
-AlignedStatus()
-statusSettings.placementMode = "BLIZZARD"
-AlignedStatus()
-assert(alignedFrame.statusText.justify == "CENTER"
-    and alignedFrame.statusText.points.BOTTOMLEFT and alignedFrame.statusText.points.BOTTOMRIGHT,
-    "following Edit Mode restores status justification and Blizzard placement")
-statusSettings.placementMode = "CUSTOM"
-statusSettings.outside = { verticalPadding = 4, horizontalPadding = 7 }
-local pinnedFrame = { name = Text(), statusText = Text() }
-pinnedFrame.statusText.size, pinnedFrame.statusText.height = 12, 0
-statusSettings.outside.position, statusSettings.outside.align = "BOTTOM", "MIDDLE"
-statusSettings.fontScale = 0.5
-FoxFrames:UpdateTextElement(pinnedFrame, "statusText", "profile.partyFrame.statusText")
-assert(pinnedFrame.statusText.size == 6 and pinnedFrame.statusText.height == 0
-    and pinnedFrame.statusText.points.TOP[1] == pinnedFrame.name
-    and pinnedFrame.statusText.points.TOP[4] == -4,
-    "font scaling must leave status height untouched and preserve name padding")
-statusSettings.fontScale = 1
-FoxFrames:UpdateTextElement(pinnedFrame, "statusText", "profile.partyFrame.statusText")
-assert(pinnedFrame.statusText.height == 0 and pinnedFrame.statusText.points.TOP[4] == -4,
-    "restoring the font must leave automatic height and name padding unchanged")
-statusSettings.outside.position, statusSettings.outside.align = "RIGHT", "END"
-nameSettings.placementMode = "CUSTOM"
-Update("name")
-Update("statusText")
-nameSettings.placementMode = "BLIZZARD"
-Update("name")
-assert(frame.statusText.points.BOTTOMLEFT and frame.statusText.points.BOTTOMLEFT[1] == frame.name,
-    "restoring the name's Blizzard layout must preserve status anchoring to it")
-statusSettings.placementMode = "BLIZZARD"
-Update("statusText")
-assert(frame.statusText.points.BOTTOMLEFT and frame.statusText.points.BOTTOMRIGHT
-    and frame.statusText.points.BOTTOMLEFT[1] == frame,
-    "Follow Edit Mode must restore Blizzard's status anchors")
-local statusOnly = Text()
-statusSettings.placementMode = "CUSTOM"
-FoxFrames:UpdateTextElement({ statusText = statusOnly }, "statusText", "profile.partyFrame.statusText")
-assert(not next(statusOnly.points) and logs[#logs]:find("player name is unavailable", 1, true),
-    "missing name must be reported without inventing another anchor")
-statusSettings.placementMode = "BLIZZARD"
-statusSettings.anchorTarget = "FRAME"
 
 local unreadable = Text()
 unreadable.GetTextColor = nil

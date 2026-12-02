@@ -121,18 +121,12 @@ setupHook(scaledFrame)
 assert(scaledFrame.statusText._ffLastFontSize == nil and refreshed[1] == "name" and refreshed[2] == "statusText",
     "a Blizzard layout refresh must establish a new status font baseline")
 refreshed = {}
-addon.DB.storage = { GetValuesTableAtPath = function() return { placementMode = "CUSTOM", anchorTarget = "NAME" } end }
 nameHook(scaledFrame)
-assert(refreshed[1] == "name" and refreshed[2] == "statusText",
-    "name changes must realign status text anchored to the name")
+assert(#refreshed == 1 and refreshed[1] == "name",
+    "name changes must not reposition independently anchored status text")
 refreshed = {}
 nameHook({})
 assert(#refreshed == 0, "unmanaged name updates must not update status text")
-addon.DB.storage = { GetValuesTableAtPath = function() return { placementMode = "BLIZZARD", anchorTarget = "NAME" } end }
-nameHook(scaledFrame)
-assert(#refreshed == 1 and refreshed[1] == "name",
-    "following Edit Mode must not unnecessarily reposition status after a name update")
-addon.DB.storage = nil
 FoxFrames.UpdateTextElement = originalUpdateText
 
 events.GROUP_ROSTER_UPDATE(FoxFrames, "GROUP_ROSTER_UPDATE")
