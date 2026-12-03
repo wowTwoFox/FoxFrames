@@ -1,5 +1,6 @@
 .vscode/
 FoxFramesDev.toc
+builds/
 .DS_Store
 .AppleDouble
 .LSOverride
