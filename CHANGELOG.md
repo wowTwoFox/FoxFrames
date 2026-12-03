@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- Remove legacy settings components and the LibEQOL dependency.
+- Simplify position text placement and settings previews.
+- Update licensing documentation and improve lint coverage.
+
 ## 1.4.0
 
 - Compact editor sidebars and align settings content padding.

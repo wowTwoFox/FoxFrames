@@ -48,16 +48,11 @@ None required separately; the addon embeds its libraries.
 
 ## Release
 
-- Version: 1.4.0
+- Version: 1.4.1
 - Release type: Beta
 
-## 1.4.0 Changelog
+## 1.4.1 Changelog
 
-- Compact editor sidebars and align settings content padding.
-- Unify Settings and the position editor.
-- Add standalone minimap access to position editing and Settings.
-- Add position controls for player name and status text, including role-icon placement controls.
-- Update FoxFrames artwork and icons to blue and gold fox designs.
-- Show the standard party-frame warning above the first Party settings section with a larger gold heading and wrapped text aligned with the section title.
-- Removed the empty Main heading from the FoxFrames settings page.
-- Grouped shared raid and raid-style party appearance settings under Raid Frames.
+- Remove legacy settings components and the LibEQOL dependency.
+- Simplify position text placement and settings previews.
+- Update licensing documentation and improve lint coverage.
