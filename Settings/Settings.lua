@@ -68,7 +68,7 @@ function Page:Create(parent)
         function(value)
             addon.GlobalsDB.db.global.showMinimapButton = value
             addon.MinimapButton:UpdateVisibility()
-        end, "Show the FoxFrames Edit Positions button on the minimap.")
+        end, "Show the FoxFrames Editor button on the minimap.")
 
     local player = Section("Player Frame")
     Dropdown(player, "Show Player Frame", {
@@ -97,44 +97,6 @@ function Page:Create(parent)
     StoredCheckbox(party, "Allow Any Anchoring", "profile.partyFrame.allowAnyAnchoring",
         function() FF:SetAllowAnyAnchoring() end,
         "Allows other anchor points. Re-anchor the party frames after changing this setting.")
-
-    local raid = Section("Raid Frames")
-    Checkbox(raid, "Use Class Colors", function() return BlizzardSettings:GetClassColorSetting() end,
-        function(value) BlizzardSettings:SetClassColorSetting(value) end,
-        "Use class colors on health bars in raids and raid-style parties.")
-    local texturePath = "profile.partyFrame.healthBar.texture"
-    local customPath = "profile.partyFrame.healthBar.useCustomTexture"
-    local textures = addon.SettingsCommon:GetTextures()
-    StoredCheckbox(raid, "Use Custom Health Bar Texture", customPath, function()
-        local path = DB.storage:GetValueAtPath(texturePath)
-        if DB.storage:GetValueAtPath(customPath) and (type(path) ~= "string" or path == "") then
-            if not DB.storage:SetValue(texturePath, textures[1].path) then
-                FF:Print("Could not save " .. texturePath .. ".")
-            end
-        end
-        FF:UpdateFrames()
-    end, "Use a custom health bar texture in raids and raid-style parties.")
-    local textureChoices = { values = {}, labels = {} }
-    for _, texture in ipairs(textures) do
-        textureChoices.values[#textureChoices.values + 1] = texture.path
-        textureChoices.labels[texture.path] = texture.name
-    end
-    local textureRow, textureButton = Dropdown(raid, "Health Bar Texture", textureChoices,
-        function()
-            local path = DB.storage:GetValueAtPath(texturePath)
-            return type(path) == "string" and path ~= "" and path or textures[1].path
-        end, function(value) Write(texturePath, value, function() FF:UpdateFrames() end) end)
-    self.updates[#self.updates + 1] = function()
-        local enabled = DB.storage:GetValueAtPath(customPath) == true
-        textureButton:SetEnabled(enabled)
-        textureRow:SetAlpha(enabled and 1 or 0.4)
-    end
-    for _, role in ipairs({
-        { "Tank", "showTankRoleIcon" }, { "Healer", "showHealerRoleIcon" }, { "DPS", "showDPSRoleIcon" },
-    }) do
-        StoredCheckbox(raid, "Show " .. role[1] .. " Role Icon", "profile.partyFrame.roleIcons." .. role[2],
-            function() FF:UpdateFrames() end, "Show this role icon in raids and raid-style parties.")
-    end
 
     local profiles = Section("Manage Profiles")
     local profileChoices = { values = {}, labels = {} }

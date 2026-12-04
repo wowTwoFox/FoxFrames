@@ -13,7 +13,7 @@ end
 
 function Quickbar:TogglePositionEditor()
     if InCombatLockdown() then
-        FF:Print("FoxFrames position editor cannot be opened or closed during combat.")
+        FF:Print("FoxFrames editor cannot be opened or closed during combat.")
     elseif addon.PositionEditor and type(addon.PositionEditor.Open) == "function" then
         if addon.PositionEditor.Frame and addon.PositionEditor.Frame:IsShown()
             and addon.PositionEditor.activeTab == "positions" then
@@ -22,15 +22,15 @@ function Quickbar:TogglePositionEditor()
             addon.PositionEditor:Open("name")
         end
     else
-        FF:Print("FoxFrames position editor is unavailable.")
+        FF:Print("FoxFrames editor is unavailable.")
     end
 end
 
 local actionNames = {
     {
         id = "editPositions",
-        name = "FoxFrames Edit Positions",
-        description = "Open or close the FoxFrames position editor.",
+        name = "FoxFrames Editor",
+        description = "Open or close the FoxFrames editor.",
         icon = "Interface\\AddOns\\" .. addonName .. "\\Assets\\foxframes-health-mana-bars.png",
         onClick = function() Quickbar:TogglePositionEditor() end,
         isAvailable = function() return not InCombatLockdown() end,

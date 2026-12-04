@@ -142,7 +142,7 @@ FoxFrames:OpenSettings()
 assert(calls.open)
 addon.FramesSettings:Create(Widget())
 assert(sections.General and sections["Player Frame"] and sections["Party Frames"]
-    and sections["Raid Frames"] and sections["Manage Profiles"])
+    and not sections["Raid Frames"] and sections["Manage Profiles"])
 controls["Show Minimap Button"].change(false)
 assert(calls.minimap and not addon.GlobalsDB.db.global.showMinimapButton)
 controls["Show Player Frame"].change("solo")
@@ -159,34 +159,8 @@ assert(addon.FramesSettings.warning.shown)
 raidStyle = true
 addon.FramesSettings:Refresh()
 assert(not addon.FramesSettings.warning.shown)
-controls["Use Class Colors"].change(true)
-assert(calls.classColor)
-assert(not controls["Health Bar Texture"].button.enabled)
-controls["Use Custom Health Bar Texture"].change(true)
-assert(values["profile.partyFrame.healthBar.texture"] == "Interface\\RaidFrame\\Raid-Bar-Hp-Fill"
-    and controls["Health Bar Texture"].button.enabled)
-controls["Health Bar Texture"].change("Interface\\Buttons\\WHITE8X8")
-assert(values["profile.partyFrame.healthBar.texture"] == "Interface\\Buttons\\WHITE8X8")
-controls["Health Bar Texture"].change(textures[3].path)
-assert(values["profile.partyFrame.healthBar.texture"] == textures[3].path
-    and controls["Health Bar Texture"].choices.labels[textures[3].path] == textures[3].name)
-controls["Health Bar Texture"].change(textures[14].path)
-assert(values["profile.partyFrame.healthBar.texture"] == textures[14].path
-    and controls["Health Bar Texture"].choices.labels[textures[14].path] == textures[14].name)
-controls["Health Bar Texture"].change(textures[15].path)
-assert(values["profile.partyFrame.healthBar.texture"] == textures[15].path
-    and controls["Health Bar Texture"].choices.labels[textures[15].path] == textures[15].name)
-controls["Health Bar Texture"].change(textures[16].path)
-assert(values["profile.partyFrame.healthBar.texture"] == textures[16].path
-    and controls["Health Bar Texture"].choices.labels[textures[16].path] == textures[16].name)
-for i = 23, #textures do
-    controls["Health Bar Texture"].change(textures[i].path)
-    assert(values["profile.partyFrame.healthBar.texture"] == textures[i].path
-        and controls["Health Bar Texture"].choices.labels[textures[i].path] == textures[i].name,
-        "each class texture must be selectable and saved")
-end
-controls["Show Tank Role Icon"].change(false)
-assert(not values["profile.partyFrame.roleIcons.showTankRoleIcon"] and calls.frames)
+assert(not controls["Use Class Colors"] and not controls["Health Bar Texture"]
+    and not controls["Show Tank Role Icon"], "raid controls must be available only in the editor")
 failPath = "profile.partyFrame.showInSolo"
 controls["Show In Solo"].change(false)
 assert(values[failPath] and calls.error and controls["Show In Solo"].value)

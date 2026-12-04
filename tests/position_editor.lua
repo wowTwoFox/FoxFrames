@@ -15,6 +15,7 @@ rawset(_G, "ButtonFrameTemplate_HideAttic", function(frame) frame.atticHidden = 
 rawset(_G, "MinimalSliderWithSteppersMixin", { Label = { Right = "right" }, Event = { OnValueChanged = "changed" } })
 rawset(_G, "CreateMinimalSliderFormatter", function(_, formatter) return formatter end)
 local cursorX, cursorY = 0, 0
+local missingSelectionCenter = false
 rawset(_G, "GetCursorPosition", function() return cursorX, cursorY end)
 
 local function Widget(parent)
@@ -71,6 +72,12 @@ local function Widget(parent)
     function w:SetPortraitToAsset(asset) self.portrait = asset end
     function w:SetHeaderText(text) self.title = text end
     function w:UpdateCollapsedState(value) self.collapsed = value end
+    function w:ShowSelected()
+        if self.template == "EditModeSystemSelectionBaseTemplate" then
+            self.TopEdge = self:CreateTexture()
+            if not missingSelectionCenter then self.Center = self:CreateTexture() end
+        end
+    end
     function w:SetText(value) self.text = value end
     function w:SetWordWrap() end
     function w:GetText() return self.text end
@@ -89,8 +96,21 @@ local function Widget(parent)
     function w:SetAtlas() end
     function w:SetTexture(value) self.texture = value end
     function w:SetStatusBarTexture(value) self.texture = value end
-    function w:GetStatusBarTexture() return { GetTexture = function() return self.texture end } end
-    function w:SetStatusBarColor() end
+    function w:GetStatusBarTexture()
+        if not self.barTexture then
+            self.barTexture = {
+                GetTexture = function() return self.texture end,
+                GetHorizTile = function() return false end,
+                GetVertTile = function() return false end,
+                SetTexture = function() end,
+                SetHorizTile = function() end,
+                SetVertTile = function() end,
+                SetTexCoord = function() end,
+            }
+        end
+        return self.barTexture
+    end
+    function w:SetStatusBarColor(...) self.barColor = { ... } end
     function w:SetMinMaxValues() end
     function w:SetValue(value) self.value = value end
     function w:SetAlpha(alpha) self.alpha = alpha end
@@ -184,11 +204,19 @@ end
 addon.DB.storage = {
     GetValueAtPath = function(_, path) local parent, key = Parent(path); return parent[key] end,
     GetBooleanAtPath = function(_, path) local parent, key = Parent(path); return parent[key] == true end,
+    GetStringAtPath = function(_, path) local parent, key = Parent(path); return parent[key] end,
     GetValuesTableAtPath = function(_, path) local parent, key = Parent(path); return parent[key] end,
     SetValue = function(_, path, value) local parent, key = Parent(path); parent[key] = value; return true end,
 }
 local refreshes = 0
-addon.SettingsCommon = { RefreshSettingsLayout = function() refreshes = refreshes + 1 end }
+assert(loadfile("Settings/SettingsCommon.lua"))("FoxFrames", addon)
+addon.SettingsCommon.RefreshSettingsLayout = function() refreshes = refreshes + 1 end
+local classColors = false
+rawset(_G, "BlizzardSettings", {
+    GetClassColorSetting = function() return classColors end,
+    SetClassColorSetting = function(_, value) classColors = value end,
+    GetUseRaidStylePartyFrames = function() return true end,
+})
 addon.FramesSettings = {
     Create = function(self, parent) self.parent = parent end,
     Refresh = function(self) self.refreshes = (self.refreshes or 0) + 1 end,
@@ -257,7 +285,7 @@ assert(editor.SettingsPanel.points[1][1] == "TOPLEFT", "prefer the right when bo
 editor.Frame.rect = nil
 editor:UpdateSettingsPosition()
 assert(editor.Tabs.settings.template == "LargeSideTabButtonTemplate"
-    and editor.Tabs.settings.tooltipText == "Settings" and editor.Tabs.positions.tooltipText == "Positions Editor")
+    and editor.Tabs.settings.tooltipText == "Settings" and editor.Tabs.positions.tooltipText == "Editor")
 assert(editor.Tabs.settings.Icon.texture == "Interface\\AddOns\\FoxFrames\\Assets\\settings-tab.png"
     and editor.Tabs.positions.Icon.texture == "Interface\\AddOns\\FoxFrames\\Assets\\positions-tab.png")
 assert(editor.Frame.clampInsets[2] == 43 and editor.Tabs.settings.points[1][1] == "TOPLEFT"
@@ -303,6 +331,11 @@ assert(editor.Canvas.width == 360 and editor.Canvas.height == 230 and editor.Moc
     "the smaller preview is centered in the main window")
 assert(editor.MockFrame.healthBar.value == 0.82 and editor.MockFrame.powerBar.value == 0.64,
     "preview bars must use the FoxAuras sample values")
+assert(editor.MockFrame.powerBar.texture == "Interface\\Buttons\\WHITE8X8",
+    "the preview power bar must use a flat color")
+assert(editor.MockFrame.statusText.color[1] == 0.6 and editor.MockFrame.statusText.color[2] == 0.6
+    and editor.MockFrame.statusText.color[3] == 0.6 and editor.MockFrame.name.color[1] == 1,
+    "default preview status text must be grey without changing the player name")
 assert(editor.SettingsScroll.points[1][4] == 4 and editor.SettingsScroll.points[1][5] == -4
     and editor.SettingsScroll.points[2][4] == -28,
     "settings viewport must have equal top and left insets")
@@ -339,6 +372,56 @@ local function Choose(dropdown, label)
     assert(options[label], "missing dropdown option " .. label).select()
     return options
 end
+editor.healthBarOverlay.scripts.OnClick()
+assert(editor.selected == "healthBar" and editor.healthBarOverlay.Highlight:IsShown()
+    and editor.SettingsPanel.title == "Health Bar Settings" and editor.healthBarSection.Frame:IsShown()
+    and not editor.placementSection.Frame:IsShown() and not editor.TargetRow:IsShown(),
+    "clicking the health bar must select its settings")
+assert(#editor.healthBarOverlay.Highlight.children == 4 and #editor.nameOverlay.Highlight.children == 5,
+    "health bar selection must have an outline without the text highlight's background fill")
+assert(not editor.healthBarOverlay.dragButton and not editor.healthBarOverlay.scripts.OnDragStart
+    and editor.healthBarOverlay:GetFrameLevel() < editor.nameOverlay:GetFrameLevel(),
+    "the health bar must not drag or cover selectable text")
+local healthOptions = Choose(editor.ElementDropdown, "Health Bar")
+assert(healthOptions["Health Bar"], "the health bar must be selectable from the dropdown")
+assert(not editor.TextureDropdown.enabled and editor.TextureRow.alpha == 0.4)
+editor.ClassColors:SetChecked(true)
+editor.ClassColors.scripts.OnClick(editor.ClassColors)
+assert(classColors and editor.MockFrame.healthBar.barColor[1] == 0.2
+    and editor.MockFrame.healthBar.barColor[2] == 0.4, "class colors must change Blizzard and the preview")
+editor.ClassColors:SetChecked(false)
+editor.ClassColors.scripts.OnClick(editor.ClassColors)
+assert(not classColors and editor.MockFrame.healthBar.barColor[2] == 1,
+    "turning class colors off must update the preview")
+editor.CustomTexture:SetChecked(true)
+editor.CustomTexture.scripts.OnClick(editor.CustomTexture)
+local textures = addon.SettingsCommon:GetTextures()
+assert(values.profile.partyFrame.healthBar.texture == textures[1].path
+    and editor.TextureDropdown.enabled and editor.MockFrame.healthBar.texture == textures[1].path,
+    "enabling textures must select and preview the default without live frames")
+for _, texture in ipairs(textures) do
+    Choose(editor.TextureDropdown, texture.name)
+    assert(values.profile.partyFrame.healthBar.texture == texture.path
+        and editor.MockFrame.healthBar.texture == texture.path
+        and editor.MockFrame.powerBar.texture == "Interface\\Buttons\\WHITE8X8",
+        "selected textures must affect the health bar but not the flat power bar")
+end
+local originalSet = addon.DB.storage.SetValue
+addon.DB.storage.SetValue = function(_, path, value)
+    if path == "profile.partyFrame.healthBar.useCustomTexture" then return false end
+    return originalSet(addon.DB.storage, path, value)
+end
+editor.CustomTexture:SetChecked(false)
+editor.CustomTexture.scripts.OnClick(editor.CustomTexture)
+assert(values.profile.partyFrame.healthBar.useCustomTexture and editor.CustomTexture:GetChecked()
+    and messages[#messages]:find("Could not save", 1, true), "failed writes must be reported and reverted in the UI")
+addon.DB.storage.SetValue = originalSet
+editor.CustomTexture:SetChecked(false)
+editor.CustomTexture.scripts.OnClick(editor.CustomTexture)
+assert(not values.profile.partyFrame.healthBar.useCustomTexture and not editor.TextureDropdown.enabled
+    and editor.MockFrame.healthBar.texture == "Interface\\TargetingFrame\\UI-StatusBar",
+    "disabling the custom texture must restore the preview")
+editor:Select("name")
 Choose(editor.modeRow.button, "Custom")
 assert(name.placementMode == "CUSTOM", "mode dropdown must write to the existing profile")
 assert(editor.anchorRow.button.enabled and editor.verticalRow.slider.enabled)
@@ -450,9 +533,11 @@ editor.MockFrame.name:SetSize(10, 10)
 cursorX, cursorY = 100 * 3.25, 146 * 3.25
 editor:StartDrag("name", editor.nameOverlay)
 assert(editor.dragElement == "name" and editor.DragCopy:IsShown())
-assert(not editor.TargetDropdown.enabled and editor.PinPreview:IsShown() and editor.PlacementGhost:IsShown())
+assert(not editor.TargetDropdown.enabled and not editor.PowerBar.enabled
+    and editor.PinPreview:IsShown() and editor.PlacementGhost:IsShown())
 editor:StopDrag()
-assert(not editor.dragElement and not editor.DragCopy:IsShown() and editor.TargetDropdown.enabled)
+assert(not editor.dragElement and not editor.DragCopy:IsShown() and editor.TargetDropdown.enabled
+    and editor.PowerBar.enabled)
 assert(name.inside.position == "TOP" and name.inside.align == "START", "drop must persist snapped slot")
 
 editor:StartDrag("name", editor.nameOverlay)
@@ -482,7 +567,7 @@ real.statusText:SetFont("live-status", 18, "THICKOUTLINE")
 real.statusText._ffBaseFontSize, real.statusText._ffLastFontSize = 12, 18
 real.statusText:SetJustifyV("TOP")
 real.statusText:SetText("156")
-real.statusText:SetTextColor(0.6, 0.6, 0.6, 1)
+real.statusText:SetTextColor(1, 1, 1, 1)
 real.statusText:SetPoint("BOTTOM", real.healthBar, "BOTTOM", 0, 5)
 status.placementMode = "BLIZZARD"
 status.fontScale = 1.5
@@ -548,7 +633,20 @@ assert(editor.MockFrame.statusText.font == "live-status" and editor.MockFrame.st
     and editor.MockFrame.statusText.flags == "THICKOUTLINE"
     and editor.MockFrame.statusText:GetJustifyV() == "MIDDLE" and editor.MockFrame.statusText:GetText() == "100%"
     and editor.MockFrame.statusText.color[1] == 0.6,
-    "preview must use sample status text with live color and font without scaling it twice")
+    "preview must use grey sample status text and the live font without scaling it twice")
+status.colorMode = "CUSTOM"
+status.color = { r = 0.2, g = 0.4, b = 0.8 }
+editor:Refresh()
+assert(editor.MockFrame.statusText.color[1] == 0.2 and editor.MockFrame.statusText.color[3] == 0.8,
+    "custom status text color must override the preview default")
+status.colorMode = "CLASS"
+editor:Refresh()
+assert(editor.MockFrame.statusText.color[1] == 0.2 and editor.MockFrame.statusText.color[3] == 0.8,
+    "class status text color must override the preview default")
+status.colorMode = "DEFAULT"
+editor:Refresh()
+assert(editor.MockFrame.statusText.color[1] == 0.6 and editor.MockFrame.statusText.color[2] == 0.6,
+    "returning to default must restore the grey preview color")
 assert(status.previewBaseFontSize == 12, "persist the live unscaled status font size")
 real.statusText:SetFont("live-status", 14, "THICKOUTLINE")
 editor:Refresh()
@@ -653,7 +751,23 @@ real.statusText.GetText, real.statusText.GetFont = getText, getFont
 rawset(_G, "issecretvalue", nil)
 function real:GetPowerBarUsedHeight() return 0 end
 editor:Refresh()
-assert(not editor.MockFrame.powerBar:IsShown(), "preview must hide a live frame's unused power bar")
+assert(editor.MockFrame.powerBar:IsShown() and editor.MockFrame.powerBarUsedHeight == 6,
+    "the preview toggle must show a sample power bar even when the live frame has none")
+local writes, frameUpdates = 0, 0
+local originalWrite, originalUpdate = addon.DB.storage.SetValue, FoxFrames.UpdateFrames
+addon.DB.storage.SetValue = function(...) writes = writes + 1; return originalWrite(...) end
+FoxFrames.UpdateFrames = function(...) frameUpdates = frameUpdates + 1; return originalUpdate(...) end
+editor.PowerBar:SetChecked(false)
+editor.PowerBar.scripts.OnClick(editor.PowerBar)
+assert(not editor.MockFrame.powerBar:IsShown() and editor.MockFrame.powerBarUsedHeight == 0
+    and editor.MockFrame.healthBar.points[2][5] == 1,
+    "hiding the preview power bar must expand the health bar")
+editor.PowerBar:SetChecked(true)
+editor.PowerBar.scripts.OnClick(editor.PowerBar)
+assert(editor.MockFrame.powerBar:IsShown() and editor.MockFrame.powerBarUsedHeight == 6
+    and editor.MockFrame.healthBar.points[2][5] == 7 and writes == 0 and frameUpdates == 0,
+    "showing the preview power bar must not save settings or update live frames")
+addon.DB.storage.SetValue, FoxFrames.UpdateFrames = originalWrite, originalUpdate
 addon.Blizzard.GetFrames = function() return {} end
 editor:Refresh()
 assert(editor.MockFrame.width == 110 and editor.MockFrame.height == 46,
@@ -681,13 +795,8 @@ for _, scale in ipairs({ 0.5, 1, 2, 1.5 }) do
 end
 addon.DB.db = { GetProfiles = function() return { "Layout: Test" } end }
 addon.DB.storage.GetCurrentProfile = function() return "Layout: Test" end
-addon.SettingsCommon.GetTextures = function() return { { path = "raid", name = "Raid" } } end
 addon.GlobalsDB = { db = { global = {} } }
 addon.MinimapButton = { GetShowPreference = function() return true end, UpdateVisibility = function() end }
-rawset(_G, "BlizzardSettings", {
-    GetUseRaidStylePartyFrames = function() return true end,
-    GetClassColorSetting = function() return false end,
-})
 assert(loadfile("Settings/Settings.lua"))("FoxFrames", addon)
 addon.FramesSettings:Create(editor.GeneralSettingsPage)
 FoxFrames:OpenSettings()
@@ -696,4 +805,23 @@ assert(editor.activeTab == "settings" and addon.FramesSettings.Content
 editor:Open("name")
 assert(editor.activeTab == "positions" and editor.PositionPage:IsShown(),
     "returning from the real settings page must restore the position editor")
+rawset(_G, "EditModeSystemSelectionBaseMixin", {})
+assert(loadfile("Settings/PositionEditor.lua"))("FoxFrames", addon)
+local nativeEditor = addon.PositionEditor
+nativeEditor:Open("healthBar")
+assert(nativeEditor.healthBarOverlay.Highlight:IsShown()
+    and nativeEditor.healthBarOverlay.Highlight.template == "EditModeSystemSelectionBaseTemplate"
+    and nativeEditor.healthBarOverlay.Highlight.TopEdge:IsShown()
+    and not nativeEditor.healthBarOverlay.Highlight.Center:IsShown()
+    and nativeEditor.nameOverlay.Highlight.Center:IsShown()
+    and nativeEditor.nameOverlay.Highlight.template == "EditModeSystemSelectionBaseTemplate",
+    "health bar selection must retain Blizzard's glow without its center, leaving other selections unchanged")
+missingSelectionCenter = true
+assert(loadfile("Settings/PositionEditor.lua"))("FoxFrames", addon)
+local fallbackEditor = addon.PositionEditor
+fallbackEditor:Open("healthBar")
+assert(fallbackEditor.healthBarOverlay.Highlight:IsShown()
+    and not fallbackEditor.healthBarOverlay.Highlight.template
+    and #fallbackEditor.healthBarOverlay.Highlight.children == 4,
+    "a missing native center must fall back to an unfilled outline")
 print("Position editor tests passed")

@@ -27,8 +27,9 @@ Bundled libraries retain their own licenses and attribution; see
 - Settings profiles that switch automatically with your Edit Mode layout.
 
 The health-bar texture selector offers the built-in Raid and Flat textures and
-translucent Fox gradient, astral, nature, and class-themed textures. Enable **Use Custom Health Bar
-Texture** in **Raid Frames** to try them on raid and raid-style party frames.
+translucent Fox gradient, astral, nature, and class-themed textures. Select the
+health bar in the **Editor** and enable **Use Custom Health Bar Texture** to try
+them on raid and raid-style party frames.
 Bundled smooth gradients and glow textures use 256x128 RGBA images;
 patterned textures use 256x64.
 All textures use the native status-bar rendering, with no extra clipping frames,
@@ -56,21 +57,22 @@ logins, reloads, or profile changes. Forever data, Blizzard settings, Edit Mode
 layouts, and other addons' data are not changed. Old settings are no longer migrated.
 
 Open the **Fox Frames** window with `/ff`. Use its right-hand tabs to switch
-between **Settings** and **Positions Editor**. Left-click the draggable minimap button to toggle
-Edit Positions; **Show Minimap Button** controls its visibility.
+between **Settings** and **Editor**. Left-click the draggable minimap button to toggle
+the Editor; **Show Minimap Button** controls its visibility.
 The setting is always available. If no preference has been saved, the button
 defaults to shown without FoxBar and hidden when a compatible FoxBar is
 available. Any saved preference is honored, so you can enable the minimap
 button alongside FoxBar.
 On the main page, **Player Frame** controls the
 standalone player frame. **Party Frames** contains solo visibility, the party
-title, and anchoring controls. **Raid Frames** groups class colors, the custom
-health bar texture, and role icons. Those settings apply to both raid frames and
-raid-style party frames, not standard party frames.
+title, and anchoring controls. In the **Editor**, select the health bar to edit
+class colors and the custom health bar texture. Those settings apply to both
+raid frames and raid-style party frames, not standard party frames. Class colors
+change Blizzard's setting, rather than a FoxFrames profile setting.
 
 Player name and status text use **Follow Edit Mode** by default, leaving their
 positioning to Blizzard, including its role-icon and aura-layout adjustments. Choose
-**Custom** in the **Positions Editor** to place the player name inside the unit frame
+**Custom** in the **Editor** to place the player name inside the unit frame
 or health bar, or place status text at the top, middle, or bottom of either.
 Select a text in the preview to edit its expandable
 **Placement** and **Text** groups. Text settings apply independently of placement: font scale is
@@ -81,18 +83,24 @@ Blizzard's unit-frame setup or changing its health and heal-prediction update st
 Padding can be set from
 -10 to 40 pixels; negative padding moves text past the selected edge. Status-text
 vertical padding applies to the top and bottom positions.
-Use **Positions Editor** to select either text in the preview and drag it to a snapped
+Use **Editor** to select either text in the preview and drag it to a snapped
 position. Both texts can use the unit frame or health bar as their drag frame;
 status text snaps vertically within the chosen frame. The selected element's settings open in a side
 window; close it to clear the selection. Text following Edit Mode cannot be dragged;
 choose Custom in the editor first. The editor also exposes the existing text settings.
-Enable **Show role icon** in the editor preview to select the role icon and toggle
+Enable **Show preview role icon** to select the role icon and toggle
 Tank, Healer, and DPS visibility. The role icon itself remains positioned by Blizzard
-and cannot be dragged.
+and cannot be dragged. This preview toggle does not change role-icon visibility.
+Use **Selected item** to select the health bar or other items when they overlap.
+Changes apply immediately to frames and the preview. The preview's resource bar
+uses a flat color; health-bar texture choices do not affect it. **Show preview
+resource bar** controls only the preview and can show a sample even when the live
+frame has no resource bar.
 Opening the window closes Blizzard Settings; drag its title bar to move the window.
 In Follow Edit Mode, the preview uses Blizzard's full-width status-text anchors.
 Status text font scale changes only the text, not its container or selection bounds.
-The preview matches readable live text metrics and shows sample status text. Each layout
+The preview matches readable live text metrics and shows sample status text in grey
+when its color is set to Default. Each layout
 profile remembers the last readable unscaled status font size for use when the live font
 is unavailable; other unavailable metrics use preview defaults.
 
@@ -102,11 +110,11 @@ The built-in FoxFrames toolbar has been removed. Install FoxBar for a
 separate customizable toolbar; its arrangement is not migrated from FoxFrames.
 
 If the optional FoxBar addon is enabled, FoxFrames contributes a
-standalone Edit Positions action, and FoxAuras contributes a
+standalone Editor action, and FoxAuras contributes a
 standalone Buff Organizer action. Add actions to the toolbar using the Quickbar organizer
-(`/foxbar`); actions are not added automatically. The Edit Positions
+(`/foxbar`); actions are not added automatically. The Editor
 shortcut is unavailable during combat.
-Quickbar marks Edit Positions active while that tab is visible.
+Quickbar marks Editor active while that tab is visible.
 
 ## Auras (FoxAuras addon)
 
@@ -168,9 +176,9 @@ experimental settings are no longer used, and existing Blizzard buff visibility
 preferences are not changed.
 
 `/foxframes` works as an alias for `/ff`.
-The Fox Frames window also has a **Positions Editor** tab for positioning and
-styling name and status text and configuring role icons. The minimap and FoxBar
-Edit Positions shortcuts open that tab.
+The Fox Frames window also has an **Editor** tab for positioning and styling
+name and status text and configuring health bars and role icons. The minimap and
+FoxBar Editor shortcuts open that tab.
 
 ## Supported clients
 

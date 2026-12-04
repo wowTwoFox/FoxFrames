@@ -79,7 +79,7 @@ local tooltip = {}
 function tooltip:SetText(text) self.text = text end
 function tooltip:AddLine(text) self.line = text end
 object.OnTooltipShow(tooltip)
-assert(tooltip.text == "FoxFrames" and tooltip.line:find("Edit Positions", 1, true)
+assert(tooltip.text == "FoxFrames" and tooltip.line:find("Editor", 1, true)
     and tooltip.line:find("Drag to move", 1, true))
 
 global.showMinimapButton = false

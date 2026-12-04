@@ -20,7 +20,7 @@ function MinimapButton:Initialize()
         end,
         OnTooltipShow = function(tooltip)
             tooltip:SetText("FoxFrames")
-            tooltip:AddLine("Click to toggle Edit Positions. Drag to move.", 1, 1, 1)
+            tooltip:AddLine("Click to toggle Editor. Drag to move.", 1, 1, 1)
         end,
     })
     dbIcon:Register(addonName, dataObject, global.minimap)

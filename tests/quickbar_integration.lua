@@ -76,6 +76,7 @@ assert(count == 1, "FoxFrames should register only the edit-position action")
 assert(not next(_G.FoxBarAPI.groups), "FoxFrames should not register a Quickbar group")
 
 local editPositions = actions["FoxFrames:editPositions"]
+assert(editPositions.name == "FoxFrames Editor", "the shortcut should use the editor name")
 assert(editPositions.icon == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-health-mana-bars.png")
 assert(not editPositions.isActive() and editPositions.isAvailable())
 editPositions.onClick()

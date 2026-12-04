@@ -39,9 +39,9 @@ local function GetPlayerName()
     return assert(UnitName("player"), "FoxFrames: player name unavailable")
 end
 
-local function CreateBar(parent, r, g, b, value)
+local function CreateBar(parent, r, g, b, value, texture)
     local bar = CreateFrame("StatusBar", nil, parent)
-    bar:SetStatusBarTexture(DEFAULT_BAR_TEXTURE)
+    bar:SetStatusBarTexture(texture)
     bar:SetStatusBarColor(r, g, b)
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(value)
@@ -60,8 +60,8 @@ function PreviewUnitFrame:Create(parent)
     frame.Background:SetColorTexture(0, 0, 0, 1)
 
     local classColor = GetPlayerClassColor()
-    frame.healthBar = CreateBar(frame, classColor.r, classColor.g, classColor.b, 0.82)
-    frame.powerBar = CreateBar(frame, 0.1, 0.35, 0.85, 0.64)
+    frame.healthBar = CreateBar(frame, classColor.r, classColor.g, classColor.b, 0.82, DEFAULT_BAR_TEXTURE)
+    frame.powerBar = CreateBar(frame, 0, 0, 0.75, 0.64, "Interface\\Buttons\\WHITE8X8")
     frame.name = frame.healthBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     frame.name:SetText(GetPlayerName())
 
@@ -104,7 +104,7 @@ function PreviewUnitFrame:Create(parent)
 end
 
 -- Only layout and texture come from live frames; the bars always show sample values.
-function PreviewUnitFrame:MatchRealFrame(frame)
+function PreviewUnitFrame:MatchRealFrame(frame, showPowerBar)
     local width, height, texture = DEFAULT_WIDTH, DEFAULT_HEIGHT, DEFAULT_BAR_TEXTURE
     local real = Blizzard:GetFrames()[1]
     frame.layoutSource = real
@@ -128,6 +128,11 @@ function PreviewUnitFrame:MatchRealFrame(frame)
             if powerOk and IsUsableSize(realPowerHeight) then powerHeight = realPowerHeight
             elseif powerOk and not (issecretvalue and issecretvalue(realPowerHeight)) and realPowerHeight == 0 then powerHeight = 0 end
         end
+    end
+    if showPowerBar == false then
+        powerHeight = 0
+    elseif showPowerBar == true and powerHeight <= 1 then
+        powerHeight = DEFAULT_POWER_HEIGHT
     end
     powerHeight = math.min(math.max(powerHeight, 0), math.max(height - 3, 0))
     frame.powerBarUsedHeight = powerHeight

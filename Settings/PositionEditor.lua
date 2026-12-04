@@ -7,7 +7,7 @@ local CollapsibleSection, PreviewUnitFrame = addon.CollapsibleSection, addon.Pre
 local Editor = {}
 addon.PositionEditor = Editor
 
-local elements = { name = true, statusText = true, roleIcon = true }
+local elements = { name = true, statusText = true, roleIcon = true, healthBar = true }
 local draggableElements = { name = true, statusText = true }
 local insidePoints = {
     TOP = { START = "TOPLEFT", MIDDLE = "TOP", END = "TOPRIGHT" },
@@ -22,8 +22,9 @@ local choices = {
     insideAlign = { values = { "START", "MIDDLE", "END" }, labels = { START = "Left", MIDDLE = "Center", END = "Right" } },
     color = { values = { "DEFAULT", "CLASS", "CUSTOM" }, labels = { DEFAULT = "Default", CLASS = "Class Color", CUSTOM = "Custom" } },
     element = {
-        values = { "name", "statusText" },
-        labels = { [""] = "Select an item", name = "Player Name", statusText = "Status Text", roleIcon = "Role Icon" },
+        values = { "name", "statusText", "healthBar" },
+        labels = { [""] = "Select an item", name = "Player Name", statusText = "Status Text",
+            roleIcon = "Role Icon", healthBar = "Health Bar" },
     },
 }
 
@@ -32,13 +33,15 @@ local roleIconSettings = {
     { role = "HEALER", key = "showHealerRoleIcon", label = "Show Healer Role Icon" },
     { role = "DAMAGER", key = "showDPSRoleIcon", label = "Show DPS Role Icon" },
 }
+local texturePath = "profile.partyFrame.healthBar.texture"
+local customTexturePath = "profile.partyFrame.healthBar.useCustomTexture"
 
 local function RoleIconPath(setting)
     return "profile.partyFrame.roleIcons." .. setting.key
 end
 
 local function ElementChoices(editor)
-    local values = { "name", "statusText" }
+    local values = { "name", "statusText", "healthBar" }
     if editor.RoleIcon and editor.RoleIcon:GetChecked() then
         values[#values + 1] = "roleIcon"
     end
@@ -170,11 +173,23 @@ local function MakeOverlay(parent, editor, element, region, bounds)
         highlight.UpdateLabelVisibility = function() end
         highlight.CheckShowInstructionalTooltip = function() end
         highlight:ShowSelected()
-    else
+        if element == "healthBar" then
+            if highlight.Center then
+                highlight.Center:Hide()
+            else
+                Utils:Log("Health bar selection glow has no center; using outline")
+                highlight:Hide()
+                highlight = nil
+            end
+        end
+    end
+    if not highlight then
         highlight = CreateFrame("Frame", nil, button)
-        local background = highlight:CreateTexture(nil, "BACKGROUND")
-        background:SetAllPoints()
-        background:SetColorTexture(0.04, 0.25, 0.6, 0.35)
+        if element ~= "healthBar" then
+            local background = highlight:CreateTexture(nil, "BACKGROUND")
+            background:SetAllPoints()
+            background:SetColorTexture(0.04, 0.25, 0.6, 0.35)
+        end
         for _, edge in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
             local line = highlight:CreateTexture(nil, "OVERLAY")
             line:SetColorTexture(0.25, 0.65, 1, 0.85)
@@ -248,6 +263,7 @@ function Editor:StartDrag(element, source)
     self.TargetDropdown:SetEnabled(false)
     self.ElementDropdown:SetEnabled(false)
     self.RoleIcon:SetEnabled(false)
+    self.PowerBar:SetEnabled(false)
     self.otherOverlay = element == "name" and self.statusOverlay or self.nameOverlay
     self.otherAlpha = self.otherOverlay:GetAlpha()
     self.otherOverlay:SetAlpha(self.otherAlpha * 0.25)
@@ -327,6 +343,7 @@ function Editor:RestoreDrag()
     if self.TargetDropdown then self.TargetDropdown:SetEnabled(true) end
     if self.ElementDropdown then self.ElementDropdown:SetEnabled(true) end
     if self.RoleIcon then self.RoleIcon:SetEnabled(true) end
+    if self.PowerBar then self.PowerBar:SetEnabled(true) end
     self.dragElement, self.dragTarget, self.dragSource, self.otherOverlay = nil, nil, nil, nil
 end
 
@@ -345,6 +362,7 @@ local function MakeMock(parent)
     mock._ffPositionEditorPreview = true
     mock.statusText = mock.healthBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     mock.statusText:SetText("100%")
+    mock.statusText:SetTextColor(0.6, 0.6, 0.6)
     mock.roleIcon:Hide()
     for _, element in ipairs({ "name", "statusText" }) do
         local region = mock[element]
@@ -476,7 +494,7 @@ end
 
 local function MatchDefaultTextColor(region, source, element)
     local r, g, b, a = unpack(region._ffPreviewDefaultColor)
-    if source then
+    if source and element ~= "statusText" then
         local ok, sr, sg, sb, sa = pcall(source.GetTextColor, source)
         if not ok then
             Utils:Log("Could not read live text color for preview", element, sr)
@@ -536,7 +554,7 @@ function Editor:Create()
     local previous
     for _, info in ipairs({
         { "settings", "Settings", "Interface\\AddOns\\" .. addonName .. "\\Assets\\settings-tab.png" },
-        { "positions", "Positions Editor", "Interface\\AddOns\\" .. addonName .. "\\Assets\\positions-tab.png" },
+        { "positions", "Editor", "Interface\\AddOns\\" .. addonName .. "\\Assets\\positions-tab.png" },
     }) do
         local id, label, texture = info[1], info[2], info[3]
         local tab = CreateFrame("Frame", nil, frame, "LargeSideTabButtonTemplate")
@@ -569,6 +587,7 @@ function Editor:Create()
     self.nameOverlay = MakeOverlay(canvas, self, "name", mock.name, self.NameBounds)
     self.statusOverlay = MakeOverlay(canvas, self, "statusText", mock.statusText, self.StatusBounds)
     self.roleIconOverlay = MakeOverlay(canvas, self, "roleIcon", mock.roleIcon.Texture, mock.roleIcon.Texture)
+    self.healthBarOverlay = MakeOverlay(canvas, self, "healthBar", mock.healthBar, mock.healthBar)
     self.DragCopy = CreateTextCopy(mock)
     self.PlacementGhost = CreateTextCopy(mock)
     self.PlacementGhost:SetFrameLevel(mock:GetFrameLevel() + 60)
@@ -595,8 +614,8 @@ function Editor:Create()
 
     local controls = CreateFrame("Frame", nil, positionPage)
     controls:SetPoint("TOP", mock, "BOTTOM", 0, -16)
-    controls:SetSize(360, 102)
-    local _, column = Row(controls, "Show role icon", 0)
+    controls:SetSize(360, 136)
+    local _, column = Row(controls, "Show preview role icon", 0, 150)
     local _, role = FormRows:CreateCheckbox(column, function(checked)
         mock.roleIcon:SetShown(checked)
         if not checked and self.selected == "roleIcon" then
@@ -606,15 +625,19 @@ function Editor:Create()
     end)
     role:SetChecked(false)
     self.RoleIcon = role
+    _, column = Row(controls, "Show preview resource bar", 34, 150)
+    local _, power = FormRows:CreateCheckbox(column, function() self:Refresh() end)
+    power:SetChecked(true)
+    self.PowerBar = power
     local elementRow
-    elementRow, column = Row(controls, "Selected item", 34)
+    elementRow, column = Row(controls, "Selected item", 68)
     self.ElementRow = elementRow
     self.ElementDropdown, self.UpdateElementDropdown = Dropdown(column, function()
         return ElementChoices(self)
     end,
         function() return self.selected end, function(value) self:Select(value) end)
     local targetRow
-    targetRow, column = Row(controls, "Drag frame", 68)
+    targetRow, column = Row(controls, "Drag frame", 102)
     self.TargetRow = targetRow
     self.TargetDropdown, self.UpdateTargetDropdown = Dropdown(column, choices.target,
         function() return self.target end, function(value) self.target = value; self:Refresh() end)
@@ -689,6 +712,8 @@ function Editor:CreateSettings(panel)
     self.textSection = CollapsibleSection:Create(content, "Text", function() self:LayoutSettings() end)
     self.roleIconsSection = CollapsibleSection:Create(content, "Role Icon Visibility",
         function() self:LayoutSettings() end)
+    self.healthBarSection = CollapsibleSection:Create(content, "Health Bar",
+        function() self:LayoutSettings() end)
     self.placementHeader, self.textHeader = self.placementSection.Header, self.textSection.Header
     self.roleIcons = {}
     for index, setting in ipairs(roleIconSettings) do
@@ -705,6 +730,54 @@ function Editor:CreateSettings(panel)
         end)
         self.roleIcons[roleSetting.role] = { row = row, update = update, checkbox = checkbox }
     end
+    local healthRows = {}
+    self.healthRows = healthRows
+    local function HealthCheckbox(label, description, onToggle)
+        local row, _, column = FormRows:CreateSettingsRow(self.healthBarSection.Content, label, 0, -12, 160, description)
+        local update, checkbox = FormRows:CreateCheckbox(column, onToggle)
+        healthRows[#healthRows + 1] = row
+        return update, checkbox
+    end
+    self.UpdateClassColors, self.ClassColors = HealthCheckbox("Use Class Colors",
+        "Change Blizzard's class color setting for raids and raid-style parties.", function(checked)
+            BlizzardSettings:SetClassColorSetting(checked)
+            self:Refresh()
+        end)
+    local textures = addon.SettingsCommon:GetTextures()
+    self.UpdateCustomTexture, self.CustomTexture = HealthCheckbox("Use Custom Health Bar Texture",
+        "Use a custom texture in raids and raid-style parties.", function(checked)
+            if not DB.storage:SetValue(customTexturePath, checked) then
+                FF:Print("Could not save " .. customTexturePath .. ".")
+                self:Refresh()
+                return
+            end
+            local path = DB.storage:GetValueAtPath(texturePath)
+            if checked and (type(path) ~= "string" or path == "") then
+                if not DB.storage:SetValue(texturePath, textures[1].path) then
+                    FF:Print("Could not save " .. texturePath .. ".")
+                end
+            end
+            FF:UpdateFrames("editor health bar settings")
+        end)
+    local textureChoices = { values = {}, labels = {} }
+    for _, texture in ipairs(textures) do
+        textureChoices.values[#textureChoices.values + 1] = texture.path
+        textureChoices.labels[texture.path] = texture.name
+    end
+    local textureRow, _, textureColumn = FormRows:CreateSettingsRow(self.healthBarSection.Content,
+        "Health Bar Texture", 0, -12, 160)
+    healthRows[#healthRows + 1] = textureRow
+    self.TextureRow = textureRow
+    self.TextureDropdown, self.UpdateTextureDropdown = Dropdown(textureColumn, textureChoices,
+        function() return DB.storage:GetValueAtPath(texturePath) end, function(value)
+            if not DB.storage:SetValue(texturePath, value) then
+                FF:Print("Could not save " .. texturePath .. ".")
+                self:Refresh()
+                return
+            end
+            FF:UpdateFrames("editor health bar settings")
+        end)
+    self.defaultTexture = textures[1].path
     local section = self.placementSection
     local function Current(key)
         return DB.storage:GetValueAtPath(Path(self.selected, key))
@@ -778,9 +851,11 @@ function Editor:LayoutSettings()
     local width = ScrollContent:GetContentWidth(content:GetWidth())
     local y = padding
     local roleIconSelected = self.selected == "roleIcon"
-    self.placementSection.Frame:SetShown(not roleIconSelected)
-    self.textSection.Frame:SetShown(not roleIconSelected)
+    local healthBarSelected = self.selected == "healthBar"
+    self.placementSection.Frame:SetShown(not roleIconSelected and not healthBarSelected)
+    self.textSection.Frame:SetShown(not roleIconSelected and not healthBarSelected)
     self.roleIconsSection.Frame:SetShown(roleIconSelected)
+    self.healthBarSection.Frame:SetShown(healthBarSelected)
     if roleIconSelected then
         local sectionY = 0
         for _, setting in ipairs(roleIconSettings) do
@@ -790,6 +865,14 @@ function Editor:LayoutSettings()
             sectionY = sectionY + 34
         end
         y = y + self.roleIconsSection:Layout(content, y, width, sectionY, padding)
+    elseif healthBarSelected then
+        local sectionY = 0
+        for _, row in ipairs(self.healthRows) do
+            row:SetShown(true)
+            row:SetRowOffset(sectionY)
+            sectionY = sectionY + 34
+        end
+        y = y + self.healthBarSection:Layout(content, y, width, sectionY, padding)
     else
         for _, group in ipairs({
             { self.placementSection, { self.modeRow, self.anchorRow, self.positionRow, self.alignRow,
@@ -830,7 +913,15 @@ function Editor:Refresh()
         self.selected = "name"
     end
     local mock = self.MockFrame
-    PreviewUnitFrame:MatchRealFrame(mock)
+    PreviewUnitFrame:MatchRealFrame(mock, self.PowerBar:GetChecked() and true or false)
+    local texture = DB:GetHealthBarTexture()
+    if texture then FF:ApplyHealthBarTexture(mock.healthBar, texture) end
+    if BlizzardSettings:GetClassColorSetting() then
+        local r, g, b = addon.Blizzard:GetClassColorForUnit("player")
+        if r and g and b then mock.healthBar:SetStatusBarColor(r, g, b) end
+    else
+        mock.healthBar:SetStatusBarColor(0, 1, 0)
+    end
     mock:SetScale(math.min(2.9, 320 / mock:GetWidth(), 200 / mock:GetHeight()))
     mock:updateAllSetupFunc()
     for _, element in ipairs({ "name", "statusText" }) do
@@ -875,6 +966,7 @@ function Editor:Refresh()
     local roleIconShown = self.RoleIcon:GetChecked() and true or false
     self.roleIconOverlay:SetShown(roleIconShown)
     self.roleIconOverlay.Highlight:SetShown(roleIconShown and self.selected == "roleIcon")
+    self.healthBarOverlay.Highlight:SetShown(self.selected == "healthBar")
     self.TargetRow:SetShown(self.selected == "name" or self.selected == "statusText")
     local targetEnabled = self.selected ~= "statusText" or Settings("statusText").placementMode == "CUSTOM"
     self.TargetDropdown:SetEnabled(targetEnabled)
@@ -883,9 +975,11 @@ function Editor:Refresh()
     self.nameOverlay:SetFrameLevel(level + (self.selected == "name" and 30 or 10))
     self.statusOverlay:SetFrameLevel(level + (self.selected == "statusText" and 30 or 10))
     self.roleIconOverlay:SetFrameLevel(level + (self.selected == "roleIcon" and 30 or 10))
+    self.healthBarOverlay:SetFrameLevel(level + 5)
     self.nameOverlay.Highlight:SetFrameLevel(self.nameOverlay:GetFrameLevel() + 1)
     self.statusOverlay.Highlight:SetFrameLevel(self.statusOverlay:GetFrameLevel() + 1)
     self.roleIconOverlay.Highlight:SetFrameLevel(self.roleIconOverlay:GetFrameLevel() + 1)
+    self.healthBarOverlay.Highlight:SetFrameLevel(self.healthBarOverlay:GetFrameLevel() + 1)
     if not self.selected then
         self.SettingsPanel:Hide()
         return
@@ -897,6 +991,17 @@ function Editor:Refresh()
         for _, setting in ipairs(roleIconSettings) do
             self.roleIcons[setting.role].update(DB:GetShowRoleIcon(setting.role))
         end
+        self:LayoutSettings()
+        return
+    end
+    if self.selected == "healthBar" then
+        self.UpdateClassColors(BlizzardSettings:GetClassColorSetting())
+        local enabled = DB.storage:GetValueAtPath(customTexturePath) == true
+        self.UpdateCustomTexture(enabled)
+        local path = DB.storage:GetValueAtPath(texturePath)
+        self.UpdateTextureDropdown(type(path) == "string" and path ~= "" and path or self.defaultTexture)
+        self.TextureDropdown:SetEnabled(enabled)
+        self.TextureRow:SetAlpha(enabled and 1 or 0.4)
         self:LayoutSettings()
         return
     end
