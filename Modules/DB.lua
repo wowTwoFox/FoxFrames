@@ -149,6 +149,11 @@ function Object:GetHealthBarTexture()
     if type(texture) ~= "string" or texture == "" then
         return nil
     end
+    local bundledPrefix = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\"
+    if texture:sub(1, #bundledPrefix) == bundledPrefix then
+        return "Interface\\AddOns\\" .. addonName .. "\\Assets\\HealthBars\\"
+            .. texture:sub(#bundledPrefix + 1)
+    end
     return texture
 end
 

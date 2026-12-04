@@ -107,8 +107,35 @@ FoxFrames.SetupFrames = function() calls.setup = true end
 rawset(_G, "LibStub", function() error("texture choices must not use a shared media library") end)
 assert(loadfile("Settings/SettingsCommon.lua"))("FoxFrames", addon)
 local textures = addon.SettingsCommon:GetTextures()
-assert(#textures == 2 and textures[1].name == "Raid" and textures[2].name == "Flat",
-    "texture choices must contain only the built-in textures")
+assert(#textures == 35 and textures[1].name == "Raid" and textures[2].name == "Flat",
+    "texture choices must retain the built-in textures and include the Fox textures")
+local gradientTextures = {
+    ["satin.tga"] = true, ["glow.tga"] = true, ["soft-edge.tga"] = true,
+    ["silk.tga"] = true, ["grain.tga"] = true, ["glass.tga"] = true,
+    ["astral-center-glow.tga"] = true, ["astral-star-glow.tga"] = true,
+}
+for i = 3, #textures do
+    local filename = textures[i].path:match("HealthBars\\([^\\]+)$")
+    assert(filename, "bundled texture path must use the stable FoxFrames asset directory")
+    local file = assert(io.open("Assets/HealthBars/" .. filename, "rb"))
+    local header = file:read(18)
+    file:close()
+    assert(header and #header == 18, "bundled texture must have a complete TGA header")
+    local width = header:byte(13) + header:byte(14) * 256
+    local height = header:byte(15) + header:byte(16) * 256
+    local expectedHeight = gradientTextures[filename] and 128 or 64
+    assert(width == 256 and height == expectedHeight,
+        filename .. " must be 256x" .. expectedHeight)
+end
+local devAddon = { Utils = {}, Constants = {} }
+assert(loadfile("Modules/DB.lua"))("FoxFramesDev", devAddon)
+devAddon.DB.storage = {
+    GetBooleanAtPath = function() return true end,
+    GetStringAtPath = function() return textures[3].path end,
+}
+assert(devAddon.DB:GetHealthBarTexture()
+    == textures[3].path:gsub("AddOns\\FoxFrames\\", "AddOns\\FoxFramesDev\\"),
+    "bundled textures must resolve in the Dev addon directory")
 
 assert(loadfile("Settings/Settings.lua"))("FoxFrames", addon)
 FoxFrames:OpenSettings()
@@ -140,6 +167,24 @@ assert(values["profile.partyFrame.healthBar.texture"] == "Interface\\RaidFrame\\
     and controls["Health Bar Texture"].button.enabled)
 controls["Health Bar Texture"].change("Interface\\Buttons\\WHITE8X8")
 assert(values["profile.partyFrame.healthBar.texture"] == "Interface\\Buttons\\WHITE8X8")
+controls["Health Bar Texture"].change(textures[3].path)
+assert(values["profile.partyFrame.healthBar.texture"] == textures[3].path
+    and controls["Health Bar Texture"].choices.labels[textures[3].path] == textures[3].name)
+controls["Health Bar Texture"].change(textures[14].path)
+assert(values["profile.partyFrame.healthBar.texture"] == textures[14].path
+    and controls["Health Bar Texture"].choices.labels[textures[14].path] == textures[14].name)
+controls["Health Bar Texture"].change(textures[15].path)
+assert(values["profile.partyFrame.healthBar.texture"] == textures[15].path
+    and controls["Health Bar Texture"].choices.labels[textures[15].path] == textures[15].name)
+controls["Health Bar Texture"].change(textures[16].path)
+assert(values["profile.partyFrame.healthBar.texture"] == textures[16].path
+    and controls["Health Bar Texture"].choices.labels[textures[16].path] == textures[16].name)
+for i = 23, #textures do
+    controls["Health Bar Texture"].change(textures[i].path)
+    assert(values["profile.partyFrame.healthBar.texture"] == textures[i].path
+        and controls["Health Bar Texture"].choices.labels[textures[i].path] == textures[i].name,
+        "each class texture must be selectable and saved")
+end
 controls["Show Tank Role Icon"].change(false)
 assert(not values["profile.partyFrame.roleIcons.showTankRoleIcon"] and calls.frames)
 failPath = "profile.partyFrame.showInSolo"

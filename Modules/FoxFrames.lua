@@ -374,6 +374,58 @@ function FF:SlashCommand(input)
     end
 end
 
+local function IsTiledHealthBarTexture(texture)
+    if type(texture) ~= "string" then return false end
+    local directory = "Interface\\AddOns\\" .. addonName .. "\\Assets\\HealthBars\\"
+    local naturePrefix = directory .. "nature-"
+    if texture:sub(1, #naturePrefix) == naturePrefix then return true end
+    local classPrefix = directory .. "class-"
+    if texture:sub(1, #classPrefix) == classPrefix then return true end
+    local prefix = directory .. "astral-"
+    return texture:sub(1, #prefix) == prefix
+        and texture ~= prefix .. "center-glow.tga"
+        and texture ~= prefix .. "star-glow.tga"
+end
+
+function FF:ConfigureHealthBarTextureTiling(healthBar, texture)
+    local tiled = IsTiledHealthBarTexture(texture)
+    if not tiled and not healthBar._ffOriginalTextureTiling then return true end
+    local ok, err = pcall(function()
+        local region = healthBar:GetStatusBarTexture()
+        if tiled then
+            if not healthBar._ffOriginalTextureTiling then
+                healthBar._ffOriginalTextureTiling = { region:GetHorizTile(), region:GetVertTile() }
+            end
+            assert(region:SetTexture(texture, "MIRROR", "MIRROR") ~= false,
+                "could not set repeating health bar texture")
+            region:SetHorizTile(true)
+            region:SetVertTile(true)
+        else
+            local original = healthBar._ffOriginalTextureTiling
+            region:SetHorizTile(original[1])
+            region:SetVertTile(original[2])
+            region:SetTexCoord(0, 1, 0, 1)
+            healthBar._ffOriginalTextureTiling = nil
+        end
+    end)
+    if not ok then
+        Utils:Log("ERROR: could not configure health bar texture tiling", err)
+    end
+    return ok
+end
+
+function FF:ApplyHealthBarTexture(healthBar, texture)
+    if not IsTiledHealthBarTexture(texture) and not self:ConfigureHealthBarTextureTiling(healthBar, nil) then
+        return false
+    end
+    local ok, applied = pcall(healthBar.SetStatusBarTexture, healthBar, texture)
+    if not ok or applied == false then
+        Utils:Log("ERROR: could not apply health bar texture", texture)
+        return false
+    end
+    return self:ConfigureHealthBarTextureTiling(healthBar, texture)
+end
+
 function FF:UpdateHealthBarTexture(healthBar)
     if not healthBar then
         Utils:Log("Health bar missing on frame")
@@ -384,8 +436,11 @@ function FF:UpdateHealthBarTexture(healthBar)
     if not texture then
         local originalTexture = healthBar._ffOriginalTexturePath
         if originalTexture then
-            pcall(healthBar.SetStatusBarTexture, healthBar, originalTexture)
-            healthBar._ffOriginalTexturePath = nil
+            if self:ApplyHealthBarTexture(healthBar, originalTexture) then
+                healthBar._ffOriginalTexturePath = nil
+            end
+        else
+            self:ConfigureHealthBarTextureTiling(healthBar, nil)
         end
         return
     end
@@ -397,10 +452,7 @@ function FF:UpdateHealthBarTexture(healthBar)
         end
     end
 
-    local ok = pcall(healthBar.SetStatusBarTexture, healthBar, texture)
-    if not ok then
-        Utils:Log("ERROR: could not apply health bar texture", texture)
-    end
+    self:ApplyHealthBarTexture(healthBar, texture)
 end
 
 function FF:UpdateTextures(frame)

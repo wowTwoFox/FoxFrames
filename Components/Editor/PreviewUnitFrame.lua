@@ -132,7 +132,7 @@ function PreviewUnitFrame:MatchRealFrame(frame)
     powerHeight = math.min(math.max(powerHeight, 0), math.max(height - 3, 0))
     frame.powerBarUsedHeight = powerHeight
     frame:SetSize(width, height)
-    frame.healthBar:SetStatusBarTexture(texture)
+    FoxFrames:ApplyHealthBarTexture(frame.healthBar, texture)
     frame.healthBar:ClearAllPoints()
     frame.healthBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
     frame.healthBar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1 + powerHeight)

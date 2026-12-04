@@ -92,6 +92,72 @@ FoxFrames:SlashCommand("buffs settings show")
 assert(messages[#messages]:find("removed", 1, true), "experimental settings cannot be re-enabled")
 addon.DB.GetHealthBarTexture = function() return nil end
 FoxFrames:UpdateFrame({ IsShown = function() return false end, healthBar = {} })
+local region = { path = "original", horizontal = false, vertical = true, alpha = 0.65 }
+function region:GetAlpha() return self.alpha end
+function region:SetAlpha() error("native health textures must not be made transparent") end
+function region:GetHorizTile() return self.horizontal end
+function region:GetVertTile() return self.vertical end
+function region:SetHorizTile(value) self.horizontal = value end
+function region:SetVertTile(value) self.vertical = value end
+function region:SetTexCoord(...) self.coords = { ... } end
+function region:SetTexture(path, horizontal, vertical)
+    self.path, self.wrapHorizontal, self.wrapVertical = path, horizontal, vertical
+    return true
+end
+local bar = {}
+function bar:GetStatusBarTexture() return region end
+function bar.HookScript() error("native texture rendering must not install resize hooks") end
+function bar.CreateTexture() error("native texture rendering must not add overlays") end
+function bar.CreateMaskTexture() error("native texture rendering must not add masks") end
+rawset(_G, "CreateFrame", function() error("native texture rendering must not add clipping frames") end)
+local astral = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\astral-starfield.tga"
+local streaks = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\astral-streaks.tga"
+function bar:SetStatusBarTexture(path) region.path = path end
+addon.Utils.EnsureTexturePath = function() return region.path end
+local selected = astral
+addon.DB.GetHealthBarTexture = function() return selected end
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(region.path == astral and region.horizontal and region.vertical and region.alpha == 0.65)
+selected = streaks
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(region.path == streaks and region.horizontal and region.vertical,
+    "streaks must retain native-size rendering rather than stretching")
+selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\astral-center-glow.tga"
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(not region.horizontal and region.vertical and region.alpha == 0.65,
+    "smooth gradients must retain native rendering")
+selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\nature-canopy.tga"
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(region.path == selected and region.horizontal and region.vertical and region.alpha == 0.65)
+selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-mage.tga"
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(region.path == selected and region.horizontal and region.vertical and region.alpha == 0.65)
+selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\astral-center-glow.tga"
+region:SetTexCoord(0, 0.4, 0, 0.6)
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(not region.horizontal and region.vertical and region.coords[2] == 1 and region.coords[4] == 1,
+    "switching to center glow must clear cropped coordinates")
+selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\astral-star-glow.tga"
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(region.path == selected and not region.horizontal and region.vertical and region.alpha == 0.65,
+    "Star Glow must render its combined image directly, without hiding the native fill")
+selected = astral
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(region.path == astral and region.horizontal and region.vertical and region.alpha == 0.65)
+selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\satin.tga"
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(not region.horizontal and region.vertical and region.alpha == 0.65,
+    "switching to gradients must preserve native opacity")
+selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\astral-star-glow.tga"
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(region.path == selected and region.alpha == 0.65,
+    "reselecting Star Glow must keep the combined native image visible")
+selected = nil
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(region.path == "original" and not region.horizontal and region.vertical)
+assert(region.alpha == 0.65,
+    "disabling custom textures must restore the original native rendering")
+addon.DB.GetHealthBarTexture = function() return nil end
 FoxFrames:SetAllowAnyAnchoring()
 assert(PartyFrame.alwaysUseTopLeftAnchor == false
     and CompactRaidFrameContainer.alwaysUseTopLeftAnchor == false,
