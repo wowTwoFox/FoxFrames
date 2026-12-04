@@ -10,6 +10,8 @@ FoxFrames customizes Blizzard's party and raid frames while keeping their famili
 - Use settings profiles that switch with your Edit Mode layout
 - Configure player, party, and raid frame settings
 
+Choose between Raid and Flat health-bar textures.
+
 ## Getting Started
 
 Open the settings with `/ff` or `/foxframes`.
@@ -31,7 +33,3 @@ On the first Retail startup with this update, FoxFrames resets its saved addon d
 - `/ff reset <setting>` - Restore a setting to its default
 - `/ff export` - Show settings in a copyable window
 - `/ff export diff` - Show settings that differ from their defaults
-
-## Beta Notice
-
-Version 1.4.1 is a beta release. Test your preferred party and raid layouts and client-specific behavior in game.

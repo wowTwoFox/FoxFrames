@@ -34,7 +34,7 @@ Select the corresponding game versions available on CurseForge.
 
 ## Release Type
 
-Beta
+Release
 
 ## License and Distribution
 
@@ -48,11 +48,5 @@ None required separately; the addon embeds its libraries.
 
 ## Release
 
-- Version: 1.4.1
-- Release type: Beta
-
-## 1.4.1 Changelog
-
-- Remove legacy settings components and the LibEQOL dependency.
-- Simplify position text placement and settings previews.
-- Update licensing documentation and improve lint coverage.
+- Version: 1.4.2
+- Release type: Release

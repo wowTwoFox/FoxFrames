@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.2
+
+- Stable release.
+- Support local development installations and FoxBarDev integration.
+- Remove LibSharedMedia integration; the health-bar texture selector offers Raid and Flat.
+
 ## 1.4.1
 
 - Remove legacy settings components and the LibEQOL dependency.

@@ -26,6 +26,10 @@ Bundled libraries retain their own licenses and attribution; see
 - Edit player name and status text placement, and toggle role icon visibility per role.
 - Settings profiles that switch automatically with your Edit Mode layout.
 
+The health-bar texture selector offers the built-in Raid and Flat textures.
+Previously saved texture paths are preserved, but textures supplied by another
+addon remain available only while that addon provides their files.
+
 FoxFrames follows your Edit Mode settings for icon sizes and aura layout.
 Blizzard's built-in party and raid aura countdown text remains hidden.
 
@@ -157,8 +161,8 @@ Edit Positions shortcuts open that tab.
 ## Supported clients
 
 The TOC targets Retail 12.0.1, 12.0.5, 12.1.5, and 12.1.7 (Interface `120001`,
-`120005`, `120105`, `120107`), and Forever (Interface `16001`). These clients and their
-Blizzard UI APIs have not yet been verified in game.
+`120005`, `120105`, `120107`), and Forever (Interface `16001`). Blizzard UI
+APIs may differ between clients.
 
 ## Development
 

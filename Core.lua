@@ -166,8 +166,6 @@ function FF:OnInitialize()
 
     self.DEFAULT_SETTINGS = DB.DEFAULT_SETTINGS
 
-    -- Register Custom Textures with LSM if available
-
     -- Register slash commands
     self:RegisterChatCommand("ff", "SlashCommand")
     self:RegisterChatCommand("foxframes", "SlashCommand")
