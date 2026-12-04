@@ -71,8 +71,8 @@ local classTextureOptions = {
 local classTextureSuffixes, defaultClassTexturePaths = {}, {}
 for _, class in ipairs(classTextureOptions) do
     classTextureSuffixes[class.token] = class.suffix
-    defaultClassTexturePaths[class.token] = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-"
-        .. class.suffix .. ".tga"
+    local filename = "class-" .. class.suffix .. ".tga"
+    defaultClassTexturePaths[class.token] = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\" .. filename
 end
 
 local defaultSettings = {

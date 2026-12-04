@@ -47,7 +47,9 @@ star overlay. Centered left/right cropping is not applied.
 Nature textures include Canopy, Water, Moss, Wood Grain, Vines, and Fern.
 Each of the 13 classes has a selectable themed pattern. The nine Forever classes
 also have two additional patterns inspired by class motifs such as Shaman totems
-and Warrior swords. These tint with the health-bar color.
+and Warrior swords. These tint with the health-bar color. Both clients default
+to each class's base pattern; the icon-inspired Shaman and Warrior textures
+remain optional variants.
 Previously saved texture paths are preserved, but textures supplied by another
 addon remain available only while that addon provides their files.
 

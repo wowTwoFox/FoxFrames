@@ -154,8 +154,18 @@ for _, class in ipairs({
         assert(not portrait and not iconInspired, class .. " must not yet have new variants")
     end
 end
-local devAddon = { Utils = {}, Constants = {} }
+local devAddon = { Utils = {}, Constants = {}, ClientFlavor = { isForever = false } }
 assert(loadfile("Modules/DB.lua"))("FoxFramesDev", devAddon)
+local retailClassTextures = devAddon.DB.DEFAULT_SETTINGS.partyFrame.healthBar.classTextures
+local foreverAddon = { Utils = {}, Constants = {}, ClientFlavor = { isForever = true } }
+assert(loadfile("Modules/DB.lua"))("FoxFramesForever", foreverAddon)
+local foreverClassTextures = foreverAddon.DB.DEFAULT_SETTINGS.partyFrame.healthBar.classTextures
+for _, class in ipairs(devAddon.DB.CLASS_TEXTURES) do
+    local expected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-" .. class.suffix .. ".tga"
+    assert(retailClassTextures[class.token] == expected
+        and foreverClassTextures[class.token] == expected,
+        class.name .. " must use its base pattern on both clients")
+end
 local foreverClassCount = 0
 for _, class in ipairs(devAddon.DB.CLASS_TEXTURES) do
     if class.availableOnForever then foreverClassCount = foreverClassCount + 1 end
