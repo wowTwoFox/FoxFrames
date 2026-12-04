@@ -162,17 +162,24 @@ Blizzard UI APIs have not yet been verified in game.
 
 ## Development
 
-After moving the local FoxFrames, FoxBar, and FoxAuras projects into
-`~/Developer/wow_addons`, update their Retail and Forever AddOns symlinks with:
+From the FoxFrames repository, generate its Dev TOC and update its Retail and
+Forever AddOns symlinks with:
 
 ```
-python3 ~/Developer/wow_addons/scripts/link_addons.py
+python3 scripts/link_dev.py
 ```
 
-The script does not move projects. It checks for missing projects and unexpected
-links before changing anything and can be rerun safely. It expects WoW under
-`/Applications/World of Warcraft`; use `--developer-dir` or `--wow-dir` to override
-those locations. Reload the game UI after updating the links.
+The script generates a git-ignored Dev TOC from `FoxFrames.toc` and creates
+`FoxFramesDev` links for both clients. It removes old production-named links
+only when they point to the local project; installed addon folders are left
+untouched. It checks for unexpected links before changing anything and can be
+rerun safely. It expects WoW under `/Applications/World of Warcraft`; use
+`--wow-dir` to override that location. FoxBar and FoxAuras each have their own
+`scripts/link_dev.py`.
+
+After changing the production TOC, rerun the script to refresh the Dev TOC.
+Restart WoW if the new Dev addon is not yet listed; Lua changes only need a UI reload.
+Dev TOCs are local development files and must not be included in release packages.
 
 Run `python3 scripts/check_release.py` before releasing FoxFrames. It checks that every file in
 `FoxFrames.toc` exists, that no source file is missing from the TOC, and that
@@ -192,7 +199,5 @@ Run `lua tests/settings_main.lua` for the main settings controls. FoxAuras has i
 tests and release checks in `../FoxAuras`. In-game testing is still needed for Blizzard's
 actual APIs.
 
-The source folder is named `FoxFrames`. The linker uses `FoxFramesDev` as the Retail
-AddOns symlink name to distinguish it from an installed release; Forever uses
-`FoxFrames`. The Retail alias loads `FoxFramesDev.toc` (gitignored).
-Enable only one copy at a time, since both use the same saved variables.
+Enable only one copy of each addon at a time; development and release copies
+use the same global names and can conflict.

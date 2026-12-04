@@ -102,7 +102,7 @@ assert(events.ADDON_LOADED and #messages == 0, "Quickbar is optional")
 events.ADDON_LOADED("ADDON_LOADED", "AnotherAddon")
 assert(events.ADDON_LOADED, "unrelated addons must not trigger registration")
 rawset(_G, "FoxBarAPI", newAPI(true))
-events.ADDON_LOADED("ADDON_LOADED", "FoxBar")
+events.ADDON_LOADED("ADDON_LOADED", "FoxBarDev")
 assert(not events.ADDON_LOADED)
 assert(addon.MinimapButton.initialized and addon.MinimapButton.updated,
     "late FoxBar loading should initialize and update minimap visibility")

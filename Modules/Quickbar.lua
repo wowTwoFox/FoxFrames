@@ -68,7 +68,7 @@ end
 function addon:SetupQuickbar()
     if RegisterActions() then return end
     FF:RegisterEvent("ADDON_LOADED", function(_, loadedAddon)
-        if loadedAddon == "FoxBar" then
+        if loadedAddon == "FoxBar" or loadedAddon == "FoxBarDev" then
             FF:UnregisterEvent("ADDON_LOADED")
             if not RegisterActions() then
                 FF:Print("FoxBar loaded without its API; shortcuts were not registered.")
