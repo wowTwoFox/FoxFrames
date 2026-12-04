@@ -29,7 +29,8 @@ Bundled libraries retain their own licenses and attribution; see
 The health-bar texture selector offers the built-in Raid and Flat textures and
 translucent Fox gradient, astral, nature, and class-themed textures. Select the
 health bar in the **Editor** and enable **Use Custom Health Bar Texture** to try
-them on raid and raid-style party frames.
+them on raid and raid-style party frames. Scroll the texture picker to browse
+the full list.
 Bundled smooth gradients and glow textures use 256x128 RGBA images;
 patterned textures use 256x64.
 All textures use the native status-bar rendering, with no extra clipping frames,
@@ -39,8 +40,9 @@ including Center Glow, and Astral Star Glow retain their stretched fitting.
 Astral Star Glow combines subtle stars and the glow in one image, with no separate
 star overlay. Centered left/right cropping is not applied.
 Nature textures include Canopy, Water, Moss, Wood Grain, Vines, and Fern.
-Each of the 13 classes has a selectable themed pattern, from Mage crystals to
-Evoker scales. These tint with the health-bar color; selecting one does not
+Each of the 13 classes has a selectable themed pattern. The nine Forever classes
+also have two additional patterns inspired by class motifs such as Shaman totems
+and Warrior swords. These tint with the health-bar color; selecting one does not
 automatically match textures to unit classes.
 Previously saved texture paths are preserved, but textures supplied by another
 addon remain available only while that addon provides their files.

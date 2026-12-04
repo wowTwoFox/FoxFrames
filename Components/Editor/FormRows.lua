@@ -103,7 +103,8 @@ function FormRows:CreateSlider(column, range, onChange)
 end
 
 -- Single-select dropdown (radio menu). options = { values = { ... }, labels = { [value] = text } }. isSelected(value) and onSelect(value) are
--- called while the menu is used; options.refresh can update choices before opening. The dropdown is returned second.
+-- called while the menu is used; options.refresh can update choices before opening. options.scrollHeight
+-- limits the menu height. The dropdown is returned second.
 function FormRows:CreateSingleSelectDropdown(column, options, isSelected, onSelect)
     local dropdown = CreateFrame("DropdownButton", nil, column, "WowStyle1DropdownTemplate")
     dropdown:SetPoint("LEFT", column, "LEFT")
@@ -112,6 +113,7 @@ function FormRows:CreateSingleSelectDropdown(column, options, isSelected, onSele
     dropdown:SetDefaultText("")
     dropdown:SetupMenu(function(_, rootDescription)
         if options.refresh then options.refresh() end
+        if options.scrollHeight then rootDescription:SetScrollMode(options.scrollHeight) end
         for _, value in ipairs(options.values) do
             rootDescription:CreateRadio(options.labels[value], function()
                 return isSelected(value)

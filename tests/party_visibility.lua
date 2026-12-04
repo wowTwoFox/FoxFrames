@@ -132,6 +132,14 @@ assert(region.path == selected and region.horizontal and region.vertical and reg
 selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-mage.tga"
 FoxFrames:UpdateHealthBarTexture(bar)
 assert(region.path == selected and region.horizontal and region.vertical and region.alpha == 0.65)
+selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-shaman-portrait.tga"
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(region.path == selected and region.horizontal and region.vertical and region.alpha == 0.65,
+    "portrait-inspired class textures must retain native-size rendering")
+selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-shaman-icon-inspired.tga"
+FoxFrames:UpdateHealthBarTexture(bar)
+assert(region.path == selected and region.horizontal and region.vertical and region.alpha == 0.65,
+    "icon-inspired class textures must retain native-size rendering")
 selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\astral-center-glow.tga"
 region:SetTexCoord(0, 0.4, 0, 0.6)
 FoxFrames:UpdateHealthBarTexture(bar)

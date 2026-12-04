@@ -381,9 +381,13 @@ assert(not editor:ApplySlot("name", "NAME", "TOP", "START"), "name cannot anchor
 local name = values.profile.partyFrame.name
 local function Choose(dropdown, label)
     local options = {}
-    dropdown.menu(dropdown, { CreateRadio = function(_, text, selected, select)
-        options[text] = { selected = selected, select = select }
-    end })
+    dropdown.scrollHeight = nil
+    dropdown.menu(dropdown, {
+        SetScrollMode = function(_, height) dropdown.scrollHeight = height end,
+        CreateRadio = function(_, text, selected, select)
+            options[text] = { selected = selected, select = select }
+        end,
+    })
     assert(options[label], "missing dropdown option " .. label).select()
     return options
 end
@@ -398,7 +402,8 @@ assert(not editor.healthBarOverlay.dragButton and not editor.healthBarOverlay.sc
     and editor.healthBarOverlay:GetFrameLevel() < editor.nameOverlay:GetFrameLevel(),
     "the health bar must not drag or cover selectable text")
 local healthOptions = Choose(editor.ElementDropdown, "Health Bar")
-assert(healthOptions["Health Bar"], "the health bar must be selectable from the dropdown")
+assert(healthOptions["Health Bar"] and not editor.ElementDropdown.scrollHeight,
+    "the health bar must be selectable without changing the short dropdown")
 assert(not editor.TextureDropdown.enabled and editor.TextureRow.alpha == 0.4)
 editor.ClassColors:SetChecked(true)
 editor.ClassColors.scripts.OnClick(editor.ClassColors)
@@ -416,10 +421,12 @@ assert(values.profile.partyFrame.healthBar.texture == textures[1].path
     "enabling textures must select and preview the default without live frames")
 for _, texture in ipairs(textures) do
     Choose(editor.TextureDropdown, texture.name)
-    assert(values.profile.partyFrame.healthBar.texture == texture.path
+    assert(editor.TextureDropdown.scrollHeight and editor.TextureDropdown.scrollHeight > 0
+        and editor.TextureDropdown.scrollHeight <= 400
+        and values.profile.partyFrame.healthBar.texture == texture.path
         and editor.MockFrame.healthBar.texture == texture.path
         and editor.MockFrame.powerBar.texture == "Interface\\Buttons\\WHITE8X8",
-        "selected textures must affect the health bar but not the flat power bar")
+        "the scrollable texture picker must select health textures without affecting the flat power bar")
 end
 local originalSet = addon.DB.storage.SetValue
 addon.DB.storage.SetValue = function(_, path, value)

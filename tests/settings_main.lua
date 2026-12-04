@@ -107,7 +107,7 @@ FoxFrames.SetupFrames = function() calls.setup = true end
 rawset(_G, "LibStub", function() error("texture choices must not use a shared media library") end)
 assert(loadfile("Settings/SettingsCommon.lua"))("FoxFrames", addon)
 local textures = addon.SettingsCommon:GetTextures()
-assert(#textures == 35 and textures[1].name == "Raid" and textures[2].name == "Flat",
+assert(#textures == 53 and textures[1].name == "Raid" and textures[2].name == "Flat",
     "texture choices must retain the built-in textures and include the Fox textures")
 local gradientTextures = {
     ["satin.tga"] = true, ["glow.tga"] = true, ["soft-edge.tga"] = true,
@@ -126,6 +126,33 @@ for i = 3, #textures do
     local expectedHeight = gradientTextures[filename] and 128 or 64
     assert(width == 256 and height == expectedHeight,
         filename .. " must be 256x" .. expectedHeight)
+end
+local foreverClasses = {
+    druid = true, hunter = true, mage = true, paladin = true, priest = true,
+    rogue = true, shaman = true, warlock = true, warrior = true,
+}
+for _, class in ipairs({
+    "death-knight", "demon-hunter", "druid", "evoker", "hunter", "mage", "monk",
+    "paladin", "priest", "rogue", "shaman", "warlock", "warrior",
+}) do
+    local original, portrait, iconInspired
+    for _, texture in ipairs(textures) do
+        local filename = texture.path:match("HealthBars\\([^\\]+)$")
+        if filename == "class-" .. class .. ".tga" then original = texture end
+        if filename == "class-" .. class .. "-portrait.tga" then portrait = texture end
+        if filename == "class-" .. class .. "-icon-inspired.tga" then iconInspired = texture end
+    end
+    assert(original, class .. " must retain its original texture")
+    if foreverClasses[class] then
+        assert(portrait and original.name ~= portrait.name,
+            class .. " must have a selectable portrait-inspired variant")
+        assert(iconInspired and iconInspired.name ~= portrait.name and iconInspired.name ~= original.name,
+            class .. " must have a distinct selectable icon-inspired variant")
+        assert(not iconInspired.name:lower():find("icon[%s%-]+inspired"),
+            class .. " texture label must not say icon-inspired")
+    else
+        assert(not portrait and not iconInspired, class .. " must not yet have new variants")
+    end
 end
 local devAddon = { Utils = {}, Constants = {} }
 assert(loadfile("Modules/DB.lua"))("FoxFramesDev", devAddon)

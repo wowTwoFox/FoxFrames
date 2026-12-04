@@ -80,14 +80,32 @@ function SettingsCommon:GetTextures()
         path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-druid.tga",
         name = "Fox Class Druid",
     }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-druid-portrait.tga",
+        name = "Fox Class Druid Claw",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-druid-icon-inspired.tga",
+        name = "Fox Class Druid Claw II",
+    }, {
         path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-evoker.tga",
         name = "Fox Class Evoker",
     }, {
         path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-hunter.tga",
         name = "Fox Class Hunter",
     }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-hunter-portrait.tga",
+        name = "Fox Class Hunter Bow",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-hunter-icon-inspired.tga",
+        name = "Fox Class Hunter Bow II",
+    }, {
         path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-mage.tga",
         name = "Fox Class Mage",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-mage-portrait.tga",
+        name = "Fox Class Mage Frost",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-mage-icon-inspired.tga",
+        name = "Fox Class Mage Crystal Staff",
     }, {
         path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-monk.tga",
         name = "Fox Class Monk",
@@ -95,20 +113,56 @@ function SettingsCommon:GetTextures()
         path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-paladin.tga",
         name = "Fox Class Paladin",
     }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-paladin-portrait.tga",
+        name = "Fox Class Paladin Hammer",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-paladin-icon-inspired.tga",
+        name = "Fox Class Paladin Hammer II",
+    }, {
         path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-priest.tga",
         name = "Fox Class Priest",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-priest-portrait.tga",
+        name = "Fox Class Priest Staff",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-priest-icon-inspired.tga",
+        name = "Fox Class Priest Scepter",
     }, {
         path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-rogue.tga",
         name = "Fox Class Rogue",
     }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-rogue-portrait.tga",
+        name = "Fox Class Rogue Daggers",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-rogue-icon-inspired.tga",
+        name = "Fox Class Rogue Dagger",
+    }, {
         path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-shaman.tga",
         name = "Fox Class Shaman",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-shaman-portrait.tga",
+        name = "Fox Class Shaman Totem",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-shaman-icon-inspired.tga",
+        name = "Fox Class Shaman Totem II",
     }, {
         path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-warlock.tga",
         name = "Fox Class Warlock",
     }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-warlock-portrait.tga",
+        name = "Fox Class Warlock Cursed Hand",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-warlock-icon-inspired.tga",
+        name = "Fox Class Warlock Cursed Hand II",
+    }, {
         path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-warrior.tga",
         name = "Fox Class Warrior",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-warrior-portrait.tga",
+        name = "Fox Class Warrior Sword",
+    }, {
+        path = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-warrior-icon-inspired.tga",
+        name = "Fox Class Warrior Sword II",
     }}
 end
 

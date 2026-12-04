@@ -127,7 +127,7 @@ local function Dropdown(column, options, current, onSelect)
     local available = {}
     local function RefreshChoices()
         local selected = type(options) == "function" and options() or options
-        available.values, available.labels = selected.values, selected.labels
+        available.values, available.labels, available.scrollHeight = selected.values, selected.labels, selected.scrollHeight
     end
     available.refresh = RefreshChoices
     RefreshChoices()
@@ -779,7 +779,7 @@ function Editor:CreateSettings(panel)
             end
             FF:UpdateFrames("editor health bar settings")
         end)
-    local textureChoices = { values = {}, labels = {} }
+    local textureChoices = { values = {}, labels = {}, scrollHeight = 320 }
     for _, texture in ipairs(textures) do
         textureChoices.values[#textureChoices.values + 1] = texture.path
         textureChoices.labels[texture.path] = texture.name
