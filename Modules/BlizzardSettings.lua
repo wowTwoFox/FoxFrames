@@ -55,4 +55,27 @@ function Object:SetClassColorSetting(enabled)
     end
 end
 
+local function ResourceBarCVar(healersOnly)
+    return healersOnly and "raidFramesDisplayOnlyHealerPowerBars" or "raidFramesDisplayPowerBars"
+end
+
+function Object:GetResourceBarSetting(healersOnly)
+    if not C_CVar or type(C_CVar.GetCVar) ~= "function" then return nil end
+    local value = C_CVar.GetCVar(ResourceBarCVar(healersOnly))
+    if value == "1" then return true end
+    if value == "0" then return false end
+    return nil
+end
+
+function Object:CanSetResourceBarSetting(healersOnly)
+    return C_CVar and type(C_CVar.SetCVar) == "function" and self:GetResourceBarSetting(healersOnly) ~= nil
+end
+
+function Object:SetResourceBarSetting(healersOnly, enabled)
+    if type(enabled) ~= "boolean" or (InCombatLockdown and InCombatLockdown())
+        or not self:CanSetResourceBarSetting(healersOnly) then return false end
+    C_CVar.SetCVar(ResourceBarCVar(healersOnly), enabled and "1" or "0")
+    return self:GetResourceBarSetting(healersOnly) == enabled
+end
+
 BlizzardSettings = Object:New()

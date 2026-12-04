@@ -108,7 +108,7 @@ function PreviewUnitFrame:MatchRealFrame(frame, showPowerBar)
     local width, height, texture = DEFAULT_WIDTH, DEFAULT_HEIGHT, DEFAULT_BAR_TEXTURE
     local real = Blizzard:GetFrames()[1]
     frame.layoutSource = real
-    local powerHeight = DEFAULT_POWER_HEIGHT
+    local powerHeight = frame.lastPowerBarHeight or DEFAULT_POWER_HEIGHT
     if real then
         local ok, realWidth, realHeight = pcall(function()
             return real:GetWidth(), real:GetHeight()
@@ -125,14 +125,18 @@ function PreviewUnitFrame:MatchRealFrame(frame, showPowerBar)
         end
         if real.GetPowerBarUsedHeight then
             local powerOk, realPowerHeight = pcall(real.GetPowerBarUsedHeight, real)
-            if powerOk and IsUsableSize(realPowerHeight) then powerHeight = realPowerHeight
-            elseif powerOk and not (issecretvalue and issecretvalue(realPowerHeight)) and realPowerHeight == 0 then powerHeight = 0 end
+            if powerOk and IsUsableSize(realPowerHeight) then
+                powerHeight = realPowerHeight
+                if realPowerHeight > 1 then frame.lastPowerBarHeight = realPowerHeight end
+            elseif powerOk and not (issecretvalue and issecretvalue(realPowerHeight)) and realPowerHeight == 0 then
+                powerHeight = 0
+            end
         end
     end
     if showPowerBar == false then
         powerHeight = 0
     elseif showPowerBar == true and powerHeight <= 1 then
-        powerHeight = DEFAULT_POWER_HEIGHT
+        powerHeight = frame.lastPowerBarHeight or DEFAULT_POWER_HEIGHT
     end
     powerHeight = math.min(math.max(powerHeight, 0), math.max(height - 3, 0))
     frame.powerBarUsedHeight = powerHeight

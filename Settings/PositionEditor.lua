@@ -7,7 +7,7 @@ local CollapsibleSection, PreviewUnitFrame = addon.CollapsibleSection, addon.Pre
 local Editor = {}
 addon.PositionEditor = Editor
 
-local elements = { name = true, statusText = true, roleIcon = true, healthBar = true }
+local elements = { name = true, statusText = true, roleIcon = true, healthBar = true, resourceBar = true }
 local draggableElements = { name = true, statusText = true }
 local insidePoints = {
     TOP = { START = "TOPLEFT", MIDDLE = "TOP", END = "TOPRIGHT" },
@@ -22,9 +22,9 @@ local choices = {
     insideAlign = { values = { "START", "MIDDLE", "END" }, labels = { START = "Left", MIDDLE = "Center", END = "Right" } },
     color = { values = { "DEFAULT", "CLASS", "CUSTOM" }, labels = { DEFAULT = "Default", CLASS = "Class Color", CUSTOM = "Custom" } },
     element = {
-        values = { "name", "statusText", "healthBar" },
+        values = { "name", "statusText", "healthBar", "resourceBar" },
         labels = { [""] = "Select an item", name = "Player Name", statusText = "Status Text",
-            roleIcon = "Role Icon", healthBar = "Health Bar" },
+            roleIcon = "Role Icon", healthBar = "Health Bar", resourceBar = "Resource Bar" },
     },
 }
 
@@ -41,7 +41,7 @@ local function RoleIconPath(setting)
 end
 
 local function ElementChoices(editor)
-    local values = { "name", "statusText", "healthBar" }
+    local values = { "name", "statusText", "healthBar", "resourceBar" }
     if editor.RoleIcon and editor.RoleIcon:GetChecked() then
         values[#values + 1] = "roleIcon"
     end
@@ -162,6 +162,7 @@ end
 local function MakeOverlay(parent, editor, element, region, bounds)
     local button = CreateFrame("Button", nil, parent)
     local highlight
+    local barSelected = element == "healthBar" or element == "resourceBar"
     if rawget(_G, "EditModeSystemSelectionBaseMixin") then
         highlight = CreateFrame("Frame", nil, button, "EditModeSystemSelectionBaseTemplate")
         highlight:EnableMouse(false)
@@ -173,11 +174,11 @@ local function MakeOverlay(parent, editor, element, region, bounds)
         highlight.UpdateLabelVisibility = function() end
         highlight.CheckShowInstructionalTooltip = function() end
         highlight:ShowSelected()
-        if element == "healthBar" then
+        if barSelected then
             if highlight.Center then
                 highlight.Center:Hide()
             else
-                Utils:Log("Health bar selection glow has no center; using outline")
+                Utils:Log("Bar selection glow has no center; using outline", element)
                 highlight:Hide()
                 highlight = nil
             end
@@ -185,7 +186,7 @@ local function MakeOverlay(parent, editor, element, region, bounds)
     end
     if not highlight then
         highlight = CreateFrame("Frame", nil, button)
-        if element ~= "healthBar" then
+        if not barSelected then
             local background = highlight:CreateTexture(nil, "BACKGROUND")
             background:SetAllPoints()
             background:SetColorTexture(0.04, 0.25, 0.6, 0.35)
@@ -588,6 +589,7 @@ function Editor:Create()
     self.statusOverlay = MakeOverlay(canvas, self, "statusText", mock.statusText, self.StatusBounds)
     self.roleIconOverlay = MakeOverlay(canvas, self, "roleIcon", mock.roleIcon.Texture, mock.roleIcon.Texture)
     self.healthBarOverlay = MakeOverlay(canvas, self, "healthBar", mock.healthBar, mock.healthBar)
+    self.resourceBarOverlay = MakeOverlay(canvas, self, "resourceBar", mock.powerBar, mock.powerBar)
     self.DragCopy = CreateTextCopy(mock)
     self.PlacementGhost = CreateTextCopy(mock)
     self.PlacementGhost:SetFrameLevel(mock:GetFrameLevel() + 60)
@@ -656,6 +658,22 @@ function Editor:Create()
     end)
     self.SettingsPanel = panel
     self:CreateSettings(panel.Inset)
+    local resourceEvents = CreateFrame("Frame", nil, frame)
+    self.ResourceEvents = resourceEvents
+    resourceEvents:RegisterEvent("CVAR_UPDATE")
+    resourceEvents:RegisterEvent("PLAYER_REGEN_DISABLED")
+    resourceEvents:RegisterEvent("PLAYER_REGEN_ENABLED")
+    resourceEvents:SetScript("OnEvent", function(_, event, name)
+        if self.selected ~= "resourceBar" then return end
+        if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+            self:Refresh()
+        elseif event == "CVAR_UPDATE" and type(name) == "string" then
+            name = name:lower()
+            if name == "raidframesdisplaypowerbars" or name == "raidframesdisplayonlyhealerpowerbars" then
+                self:Refresh()
+            end
+        end
+    end)
     frame:SetScript("OnShow", function() self:Refresh() end)
     frame:SetScript("OnUpdate", function()
         if self.movingWindow then self:UpdateSettingsPosition() end
@@ -713,6 +731,8 @@ function Editor:CreateSettings(panel)
     self.roleIconsSection = CollapsibleSection:Create(content, "Role Icon Visibility",
         function() self:LayoutSettings() end)
     self.healthBarSection = CollapsibleSection:Create(content, "Health Bar",
+        function() self:LayoutSettings() end)
+    self.resourceBarSection = CollapsibleSection:Create(content, "Resource Bar",
         function() self:LayoutSettings() end)
     self.placementHeader, self.textHeader = self.placementSection.Header, self.textSection.Header
     self.roleIcons = {}
@@ -778,6 +798,30 @@ function Editor:CreateSettings(panel)
             FF:UpdateFrames("editor health bar settings")
         end)
     self.defaultTexture = textures[1].path
+    self.resourceRows = {}
+    for _, setting in ipairs({
+        { key = "all", healersOnly = false, label = "Show Resource Bars",
+            description = "Change Blizzard's resource bar visibility for raids and raid-style parties." },
+        { key = "healers", healersOnly = true, label = "Healers Only",
+            description = "Show resource bars only for healers when resource bars are enabled." },
+    }) do
+        local option = setting
+        local row, _, column = FormRows:CreateSettingsRow(self.resourceBarSection.Content,
+            option.label, 0, option.healersOnly and 4 or -12, 160, option.description)
+        local update, checkbox = FormRows:CreateCheckbox(column, function(checked)
+            if InCombatLockdown and InCombatLockdown() then
+                FF:Print("Leave combat before changing resource bar settings.")
+            elseif not BlizzardSettings:SetResourceBarSetting(option.healersOnly, checked) then
+                FF:Print("Could not change Blizzard's resource bar setting.")
+            end
+            self:Refresh()
+        end)
+        self.resourceRows[option.key] = { row = row, update = update, checkbox = checkbox }
+    end
+    self.resourceUnavailableRow = FormRows:CreateSettingsRow(self.resourceBarSection.Content,
+        "Blizzard setting unavailable", 0, -12, 220)
+    self.resourceCombatRow = FormRows:CreateSettingsRow(self.resourceBarSection.Content,
+        "Leave combat to change settings", 0, -12, 220)
     local section = self.placementSection
     local function Current(key)
         return DB.storage:GetValueAtPath(Path(self.selected, key))
@@ -852,10 +896,12 @@ function Editor:LayoutSettings()
     local y = padding
     local roleIconSelected = self.selected == "roleIcon"
     local healthBarSelected = self.selected == "healthBar"
-    self.placementSection.Frame:SetShown(not roleIconSelected and not healthBarSelected)
-    self.textSection.Frame:SetShown(not roleIconSelected and not healthBarSelected)
+    local resourceBarSelected = self.selected == "resourceBar"
+    self.placementSection.Frame:SetShown(not roleIconSelected and not healthBarSelected and not resourceBarSelected)
+    self.textSection.Frame:SetShown(not roleIconSelected and not healthBarSelected and not resourceBarSelected)
     self.roleIconsSection.Frame:SetShown(roleIconSelected)
     self.healthBarSection.Frame:SetShown(healthBarSelected)
+    self.resourceBarSection.Frame:SetShown(resourceBarSelected)
     if roleIconSelected then
         local sectionY = 0
         for _, setting in ipairs(roleIconSettings) do
@@ -873,6 +919,28 @@ function Editor:LayoutSettings()
             sectionY = sectionY + 34
         end
         y = y + self.healthBarSection:Layout(content, y, width, sectionY, padding)
+    elseif resourceBarSelected then
+        local sectionY = 0
+        for _, key in ipairs({ "all", "healers" }) do
+            local row = self.resourceRows[key].row
+            row:SetShown(true)
+            row:SetRowOffset(sectionY)
+            sectionY = sectionY + 34
+        end
+        local unavailable = not BlizzardSettings:CanSetResourceBarSetting(false)
+            or not BlizzardSettings:CanSetResourceBarSetting(true)
+        self.resourceUnavailableRow:SetShown(unavailable)
+        if unavailable then
+            self.resourceUnavailableRow:SetRowOffset(sectionY)
+            sectionY = sectionY + 34
+        end
+        local inCombat = InCombatLockdown and InCombatLockdown()
+        self.resourceCombatRow:SetShown(inCombat and true or false)
+        if inCombat then
+            self.resourceCombatRow:SetRowOffset(sectionY)
+            sectionY = sectionY + 34
+        end
+        y = y + self.resourceBarSection:Layout(content, y, width, sectionY, padding)
     else
         for _, group in ipairs({
             { self.placementSection, { self.modeRow, self.anchorRow, self.positionRow, self.alignRow,
@@ -967,6 +1035,9 @@ function Editor:Refresh()
     self.roleIconOverlay:SetShown(roleIconShown)
     self.roleIconOverlay.Highlight:SetShown(roleIconShown and self.selected == "roleIcon")
     self.healthBarOverlay.Highlight:SetShown(self.selected == "healthBar")
+    local resourceBarShown = mock.powerBar:IsShown()
+    self.resourceBarOverlay:SetShown(resourceBarShown)
+    self.resourceBarOverlay.Highlight:SetShown(resourceBarShown and self.selected == "resourceBar")
     self.TargetRow:SetShown(self.selected == "name" or self.selected == "statusText")
     local targetEnabled = self.selected ~= "statusText" or Settings("statusText").placementMode == "CUSTOM"
     self.TargetDropdown:SetEnabled(targetEnabled)
@@ -976,10 +1047,12 @@ function Editor:Refresh()
     self.statusOverlay:SetFrameLevel(level + (self.selected == "statusText" and 30 or 10))
     self.roleIconOverlay:SetFrameLevel(level + (self.selected == "roleIcon" and 30 or 10))
     self.healthBarOverlay:SetFrameLevel(level + 5)
+    self.resourceBarOverlay:SetFrameLevel(level + 5)
     self.nameOverlay.Highlight:SetFrameLevel(self.nameOverlay:GetFrameLevel() + 1)
     self.statusOverlay.Highlight:SetFrameLevel(self.statusOverlay:GetFrameLevel() + 1)
     self.roleIconOverlay.Highlight:SetFrameLevel(self.roleIconOverlay:GetFrameLevel() + 1)
     self.healthBarOverlay.Highlight:SetFrameLevel(self.healthBarOverlay:GetFrameLevel() + 1)
+    self.resourceBarOverlay.Highlight:SetFrameLevel(self.resourceBarOverlay:GetFrameLevel() + 1)
     if not self.selected then
         self.SettingsPanel:Hide()
         return
@@ -1002,6 +1075,22 @@ function Editor:Refresh()
         self.UpdateTextureDropdown(type(path) == "string" and path ~= "" and path or self.defaultTexture)
         self.TextureDropdown:SetEnabled(enabled)
         self.TextureRow:SetAlpha(enabled and 1 or 0.4)
+        self:LayoutSettings()
+        return
+    end
+    if self.selected == "resourceBar" then
+        local shown = BlizzardSettings:GetResourceBarSetting(false)
+        for _, option in ipairs({
+            { key = "all", healersOnly = false }, { key = "healers", healersOnly = true },
+        }) do
+            local item = self.resourceRows[option.key]
+            local enabled = BlizzardSettings:CanSetResourceBarSetting(option.healersOnly)
+                and not (InCombatLockdown and InCombatLockdown())
+                and (not option.healersOnly or shown == true)
+            item.update(BlizzardSettings:GetResourceBarSetting(option.healersOnly))
+            item.checkbox:SetEnabled(enabled)
+            item.row:SetAlpha(enabled and 1 or 0.4)
+        end
         self:LayoutSettings()
         return
     end

@@ -8,7 +8,8 @@ rawset(_G, "UnitClass", function() return "Mage", "MAGE" end)
 rawset(_G, "RAID_CLASS_COLORS", { MAGE = { r = 0.2, g = 0.4, b = 0.8 } })
 rawset(_G, "GetMicroIconForRole", function() return "roleicon-tiny-healer" end)
 rawset(_G, "CreateColor", function(...) return { ... } end)
-rawset(_G, "InCombatLockdown", function() return false end)
+local inCombat = false
+rawset(_G, "InCombatLockdown", function() return inCombat end)
 rawset(_G, "ButtonFrameTemplate_HideButtonBar", function() end)
 rawset(_G, "ButtonFrameTemplate_HidePortrait", function(frame) frame.portraitHidden = true end)
 rawset(_G, "ButtonFrameTemplate_HideAttic", function(frame) frame.atticHidden = true end)
@@ -116,6 +117,10 @@ local function Widget(parent)
     function w:SetAlpha(alpha) self.alpha = alpha end
     function w:GetAlpha() return self.alpha end
     function w:RegisterForDrag(button) self.dragButton = button end
+    function w:RegisterEvent(event)
+        self.registeredEvents = self.registeredEvents or {}
+        self.registeredEvents[event] = true
+    end
     function w:SetScript(name, callback) self.scripts[name] = callback end
     function w:SetCustomOnMouseUpHandler(callback) self.mouseUp = callback end
     function w:HookScript(name, callback) self.scripts[name] = callback end
@@ -212,10 +217,19 @@ local refreshes = 0
 assert(loadfile("Settings/SettingsCommon.lua"))("FoxFrames", addon)
 addon.SettingsCommon.RefreshSettingsLayout = function() refreshes = refreshes + 1 end
 local classColors = false
+local resourceSettings = { [false] = true, [true] = false }
+local resourceAvailable, resourceWriteFails = true, false
 rawset(_G, "BlizzardSettings", {
     GetClassColorSetting = function() return classColors end,
     SetClassColorSetting = function(_, value) classColors = value end,
     GetUseRaidStylePartyFrames = function() return true end,
+    GetResourceBarSetting = function(_, healer) if resourceAvailable then return resourceSettings[healer] end end,
+    CanSetResourceBarSetting = function() return resourceAvailable end,
+    SetResourceBarSetting = function(_, healer, value)
+        if not resourceAvailable or resourceWriteFails then return false end
+        resourceSettings[healer] = value
+        return true
+    end,
 })
 addon.FramesSettings = {
     Create = function(self, parent) self.parent = parent end,
@@ -333,6 +347,7 @@ assert(editor.MockFrame.healthBar.value == 0.82 and editor.MockFrame.powerBar.va
     "preview bars must use the FoxAuras sample values")
 assert(editor.MockFrame.powerBar.texture == "Interface\\Buttons\\WHITE8X8",
     "the preview power bar must use a flat color")
+assert(editor.MockFrame.powerBarUsedHeight == 6, "the preview must use the default before discovering a live height")
 assert(editor.MockFrame.statusText.color[1] == 0.6 and editor.MockFrame.statusText.color[2] == 0.6
     and editor.MockFrame.statusText.color[3] == 0.6 and editor.MockFrame.name.color[1] == 1,
     "default preview status text must be grey without changing the player name")
@@ -421,6 +436,69 @@ editor.CustomTexture.scripts.OnClick(editor.CustomTexture)
 assert(not values.profile.partyFrame.healthBar.useCustomTexture and not editor.TextureDropdown.enabled
     and editor.MockFrame.healthBar.texture == "Interface\\TargetingFrame\\UI-StatusBar",
     "disabling the custom texture must restore the preview")
+editor.resourceBarOverlay.scripts.OnClick()
+assert(editor.ResourceEvents.registeredEvents.CVAR_UPDATE
+    and editor.ResourceEvents.registeredEvents.PLAYER_REGEN_DISABLED
+    and editor.ResourceEvents.registeredEvents.PLAYER_REGEN_ENABLED,
+    "resource controls must listen for CVar and combat changes")
+assert(editor.selected == "resourceBar" and editor.resourceBarOverlay.Highlight:IsShown()
+    and editor.SettingsPanel.title == "Resource Bar Settings" and editor.resourceBarSection.Frame:IsShown()
+    and not editor.placementSection.Frame:IsShown() and not editor.TargetRow:IsShown()
+    and not editor.resourceBarOverlay.dragButton, "the preview resource bar must select its own settings")
+local allResources = editor.resourceRows.all.checkbox
+local healersOnly = editor.resourceRows.healers.checkbox
+assert(editor.resourceRows.healers.row.points[1][4] > editor.resourceRows.all.row.points[1][4]
+    and editor.resourceRows.healers.row.points[2][4] == editor.resourceRows.all.row.points[2][4],
+    "the healer-only label must be indented while the checkboxes remain aligned")
+assert(allResources:GetChecked() and healersOnly.enabled and not healersOnly:GetChecked())
+healersOnly:SetChecked(true)
+healersOnly.scripts.OnClick(healersOnly)
+assert(resourceSettings[true] and healersOnly:GetChecked(), "healer visibility must change Blizzard's setting")
+allResources:SetChecked(false)
+allResources.scripts.OnClick(allResources)
+assert(not resourceSettings[false] and resourceSettings[true] and not healersOnly.enabled
+    and healersOnly:GetChecked() and editor.MockFrame.powerBar:IsShown(),
+    "disabling live resource bars must preserve the healer setting and leave the preview visible")
+allResources:SetChecked(true)
+allResources.scripts.OnClick(allResources)
+assert(resourceSettings[false] and healersOnly.enabled and healersOnly:GetChecked())
+resourceWriteFails = true
+allResources:SetChecked(false)
+allResources.scripts.OnClick(allResources)
+assert(resourceSettings[false] and allResources:GetChecked()
+    and messages[#messages]:find("Could not change", 1, true), "failed writes must be reported and restored")
+resourceWriteFails = false
+resourceSettings[false] = false
+editor.ResourceEvents.scripts.OnEvent(editor.ResourceEvents, "CVAR_UPDATE", "RAIDFRAMESDISPLAYPOWERBARS")
+assert(not allResources:GetChecked() and not healersOnly.enabled, "external CVar changes must refresh controls")
+resourceSettings[false] = true
+resourceAvailable = false
+editor:Refresh()
+assert(not allResources.enabled and not healersOnly.enabled and editor.resourceUnavailableRow:IsShown(),
+    "unavailable Blizzard settings must be disabled and explained")
+resourceAvailable = true
+inCombat = true
+editor.ResourceEvents.scripts.OnEvent(editor.ResourceEvents, "PLAYER_REGEN_DISABLED")
+assert(not allResources.enabled and not healersOnly.enabled and editor.resourceCombatRow:IsShown(),
+    "resource controls must be disabled and explained during combat")
+allResources:SetChecked(false)
+allResources.scripts.OnClick(allResources)
+assert(resourceSettings[false] and allResources:GetChecked()
+    and messages[#messages]:find("Leave combat", 1, true), "combat must block resource setting changes")
+inCombat = false
+editor.ResourceEvents.scripts.OnEvent(editor.ResourceEvents, "PLAYER_REGEN_ENABLED")
+assert(allResources.enabled and healersOnly.enabled and not editor.resourceCombatRow:IsShown(),
+    "resource controls must recover after combat")
+editor.PowerBar:SetChecked(false)
+editor.PowerBar.scripts.OnClick(editor.PowerBar)
+assert(not editor.resourceBarOverlay:IsShown() and editor.selected == "resourceBar"
+    and editor.SettingsPanel:IsShown(), "hiding the preview must not close live resource settings")
+local resourceOptions = Choose(editor.ElementDropdown, "Resource Bar")
+assert(resourceOptions["Resource Bar"] and editor.selected == "resourceBar",
+    "resource settings must remain selectable while the preview bar is hidden")
+editor.PowerBar:SetChecked(true)
+editor.PowerBar.scripts.OnClick(editor.PowerBar)
+assert(editor.resourceBarOverlay:IsShown() and editor.resourceBarOverlay.Highlight:IsShown())
 editor:Select("name")
 Choose(editor.modeRow.button, "Custom")
 assert(name.placementMode == "CUSTOM", "mode dropdown must write to the existing profile")
@@ -751,8 +829,8 @@ real.statusText.GetText, real.statusText.GetFont = getText, getFont
 rawset(_G, "issecretvalue", nil)
 function real:GetPowerBarUsedHeight() return 0 end
 editor:Refresh()
-assert(editor.MockFrame.powerBar:IsShown() and editor.MockFrame.powerBarUsedHeight == 6,
-    "the preview toggle must show a sample power bar even when the live frame has none")
+assert(editor.MockFrame.powerBar:IsShown() and editor.MockFrame.powerBarUsedHeight == 9,
+    "the preview must retain the last live power bar height when the live bar is hidden")
 local writes, frameUpdates = 0, 0
 local originalWrite, originalUpdate = addon.DB.storage.SetValue, FoxFrames.UpdateFrames
 addon.DB.storage.SetValue = function(...) writes = writes + 1; return originalWrite(...) end
@@ -762,16 +840,20 @@ editor.PowerBar.scripts.OnClick(editor.PowerBar)
 assert(not editor.MockFrame.powerBar:IsShown() and editor.MockFrame.powerBarUsedHeight == 0
     and editor.MockFrame.healthBar.points[2][5] == 1,
     "hiding the preview power bar must expand the health bar")
+function real:GetPowerBarUsedHeight() return 12 end
+editor:Refresh()
+function real:GetPowerBarUsedHeight() return 0 end
 editor.PowerBar:SetChecked(true)
 editor.PowerBar.scripts.OnClick(editor.PowerBar)
-assert(editor.MockFrame.powerBar:IsShown() and editor.MockFrame.powerBarUsedHeight == 6
-    and editor.MockFrame.healthBar.points[2][5] == 7 and writes == 0 and frameUpdates == 0,
-    "showing the preview power bar must not save settings or update live frames")
+assert(editor.MockFrame.powerBar:IsShown() and editor.MockFrame.powerBarUsedHeight == 12
+    and editor.MockFrame.healthBar.points[2][5] == 13 and writes == 0 and frameUpdates == 0,
+    "the latest live height must be retained while the preview is hidden without updating live frames")
 addon.DB.storage.SetValue, FoxFrames.UpdateFrames = originalWrite, originalUpdate
 addon.Blizzard.GetFrames = function() return {} end
 editor:Refresh()
 assert(editor.MockFrame.width == 110 and editor.MockFrame.height == 46,
     "preview must fall back when a live frame is unavailable")
+assert(editor.MockFrame.powerBarUsedHeight == 12, "the last live power bar height must survive a missing live frame")
 assert(editor.MockFrame.healthBar.texture == "Interface\\TargetingFrame\\UI-StatusBar",
     "preview fallback must match FoxAuras when no live texture is available")
 assert(editor.MockFrame.statusText:GetText() == "100%" and editor.MockFrame.statusText.font == "font",
@@ -816,6 +898,8 @@ assert(nativeEditor.healthBarOverlay.Highlight:IsShown()
     and nativeEditor.nameOverlay.Highlight.Center:IsShown()
     and nativeEditor.nameOverlay.Highlight.template == "EditModeSystemSelectionBaseTemplate",
     "health bar selection must retain Blizzard's glow without its center, leaving other selections unchanged")
+assert(not nativeEditor.resourceBarOverlay.Highlight.Center:IsShown(),
+    "the resource bar glow must also leave its texture unobscured")
 missingSelectionCenter = true
 assert(loadfile("Settings/PositionEditor.lua"))("FoxFrames", addon)
 local fallbackEditor = addon.PositionEditor

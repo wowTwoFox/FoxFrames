@@ -42,7 +42,7 @@ read_globals = {
     "GetChatWindowInfo",
     "ChatFontNormal",
     "LibStub",
-    "C_AddOns", "C_ClassColor", "C_EditMode", "C_PvP", "C_Timer", "C_UnitAuras",
+    "C_AddOns", "C_ClassColor", "C_CVar", "C_EditMode", "C_PvP", "C_Timer", "C_UnitAuras",
     "CompactPartyFrame", "CompactRaidFrameManager", "CompactRaidFrameManager_SetSetting",
     "DEFAULT_CHAT_FRAME", "EditModeManagerFrame", "Enum", "EventRegistry", "PlayerFrame", "RAID_CLASS_COLORS",
     "Settings", "SettingsInbound", "SettingsPanel", "HideUIPanel", "ShowUIPanel",

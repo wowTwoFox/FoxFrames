@@ -69,6 +69,10 @@ title, and anchoring controls. In the **Editor**, select the health bar to edit
 class colors and the custom health bar texture. Those settings apply to both
 raid frames and raid-style party frames, not standard party frames. Class colors
 change Blizzard's setting, rather than a FoxFrames profile setting.
+Select the resource bar to change Blizzard's resource-bar visibility and
+healer-only settings for those frames. These are Blizzard settings, not
+FoxFrames profile settings; PvP frame settings remain separate. Resource-bar
+settings are disabled during combat.
 
 Player name and status text use **Follow Edit Mode** by default, leaving their
 positioning to Blizzard, including its role-icon and aura-layout adjustments. Choose
@@ -95,7 +99,8 @@ Use **Selected item** to select the health bar or other items when they overlap.
 Changes apply immediately to frames and the preview. The preview's resource bar
 uses a flat color; health-bar texture choices do not affect it. **Show preview
 resource bar** controls only the preview and can show a sample even when the live
-frame has no resource bar.
+frame has no resource bar. The resource bar remains selectable from **Selected
+item** even when its preview is hidden.
 Opening the window closes Blizzard Settings; drag its title bar to move the window.
 In Follow Edit Mode, the preview uses Blizzard's full-width status-text anchors.
 Status text font scale changes only the text, not its container or selection bounds.
