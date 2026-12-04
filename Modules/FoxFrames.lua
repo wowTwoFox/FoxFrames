@@ -426,13 +426,17 @@ function FF:ApplyHealthBarTexture(healthBar, texture)
     return self:ConfigureHealthBarTextureTiling(healthBar, texture)
 end
 
-function FF:UpdateHealthBarTexture(healthBar)
+function FF:UpdateHealthBarTexture(healthBar, unit)
     if not healthBar then
         Utils:Log("Health bar missing on frame")
         return
     end
 
-    local texture = DB:GetHealthBarTexture()
+    local classToken
+    if DB:GetHealthBarTextureMode() == DB.HEALTH_BAR_TEXTURE_MODES.CLASS then
+        classToken = Blizzard:GetClassTokenForUnit(unit)
+    end
+    local texture = DB:GetHealthBarTexture(classToken)
     if not texture then
         local originalTexture = healthBar._ffOriginalTexturePath
         if originalTexture then
@@ -456,7 +460,7 @@ function FF:UpdateHealthBarTexture(healthBar)
 end
 
 function FF:UpdateTextures(frame)
-    self:UpdateHealthBarTexture(frame.healthBar)
+    self:UpdateHealthBarTexture(frame.healthBar, frame.unit or frame.displayedUnit)
 end
 
 local function GetTextElementSettings(path)

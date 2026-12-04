@@ -315,5 +315,16 @@ assert(addon.Blizzard:IsManagedFrame(secretFrame) and not addon.Blizzard:IsManag
 assert(addon.Blizzard:GetClassColorForUnit("<secret>") == nil
     and addon.Blizzard:GetClassColorForUnit("player") == nil,
     "restricted unit or class tokens must not be used as class-color lookup keys")
+rawset(_G, "C_ClassColor", nil)
+rawset(_G, "RAID_CLASS_COLORS", { MAGE = { r = 0.2, g = 0.4, b = 0.8 } })
+rawset(_G, "UnitClass", function(unit)
+    if unit == "player" then return "Mage", "MAGE" end
+end)
+local r, g, b = addon.Blizzard:GetClassColorForClassToken("MAGE")
+assert(r == 0.2 and g == 0.4 and b == 0.8
+    and addon.Blizzard:GetClassTokenForUnit("player") == "MAGE"
+    and addon.Blizzard:GetClassColorForUnit("player") == 0.2
+    and addon.Blizzard:GetClassColorForClassToken("<secret>") == nil,
+    "preview class color lookup must support known classes and reject restricted tokens")
 
 print("Text Follow Edit Mode tests passed")

@@ -28,9 +28,14 @@ Bundled libraries retain their own licenses and attribution; see
 
 The health-bar texture selector offers the built-in Raid and Flat textures and
 translucent Fox gradient, astral, nature, and class-themed textures. Select the
-health bar in the **Editor** and enable **Use Custom Health Bar Texture** to try
-them on raid and raid-style party frames. Scroll the texture picker to browse
-the full list.
+health bar in the **Editor** and choose **Blizzard**, **Class Textures**, or
+**Custom**. Class Textures matches each raid or raid-style party member to their
+class pattern, using Fox Grain when their class cannot be resolved. Choose
+Custom to browse the full texture picker. In Class Textures mode, the Editor
+opens a separate **Class Textures** section with a picker for each class,
+limited to that class's patterns. Its preview-class dropdown lets you check
+the selected pattern for each class. Forever shows only its available classes
+and class-texture options.
 Bundled smooth gradients and glow textures use 256x128 RGBA images;
 patterned textures use 256x64.
 All textures use the native status-bar rendering, with no extra clipping frames,
@@ -42,8 +47,7 @@ star overlay. Centered left/right cropping is not applied.
 Nature textures include Canopy, Water, Moss, Wood Grain, Vines, and Fern.
 Each of the 13 classes has a selectable themed pattern. The nine Forever classes
 also have two additional patterns inspired by class motifs such as Shaman totems
-and Warrior swords. These tint with the health-bar color; selecting one does not
-automatically match textures to unit classes.
+and Warrior swords. These tint with the health-bar color.
 Previously saved texture paths are preserved, but textures supplied by another
 addon remain available only while that addon provides their files.
 

@@ -177,7 +177,12 @@ end)
 
 local addon = { Constants = {}, ClientFlavor = { isForever = false }, Blizzard = {
     GetFrames = function() return {} end,
+    GetClassTokenForUnit = function(_, unit) return unit == "player" and "MAGE" end,
     GetClassColorForUnit = function() return 0.2, 0.4, 0.8 end,
+    GetClassColorForClassToken = function(_, classToken)
+        if classToken == "DRUID" then return 0.1, 0.5, 0.1 end
+        if classToken == "MAGE" then return 0.2, 0.4, 0.8 end
+    end,
 } }
 assert(loadfile("Modules/Utils.lua"))("FoxFrames", addon)
 local logs = {}
@@ -404,7 +409,7 @@ assert(not editor.healthBarOverlay.dragButton and not editor.healthBarOverlay.sc
 local healthOptions = Choose(editor.ElementDropdown, "Health Bar")
 assert(healthOptions["Health Bar"] and not editor.ElementDropdown.scrollHeight,
     "the health bar must be selectable without changing the short dropdown")
-assert(not editor.TextureDropdown.enabled and editor.TextureRow.alpha == 0.4)
+assert(not editor.TextureDropdown.enabled and not editor.TextureRow:IsShown())
 editor.ClassColors:SetChecked(true)
 editor.ClassColors.scripts.OnClick(editor.ClassColors)
 assert(classColors and editor.MockFrame.healthBar.barColor[1] == 0.2
@@ -413,12 +418,61 @@ editor.ClassColors:SetChecked(false)
 editor.ClassColors.scripts.OnClick(editor.ClassColors)
 assert(not classColors and editor.MockFrame.healthBar.barColor[2] == 1,
     "turning class colors off must update the preview")
-editor.CustomTexture:SetChecked(true)
-editor.CustomTexture.scripts.OnClick(editor.CustomTexture)
 local textures = addon.SettingsCommon:GetTextures()
+Choose(editor.TextureModeDropdown, "Class Textures")
+assert(values.profile.partyFrame.healthBar.textureMode == "CLASS"
+    and not editor.TextureRow:IsShown()
+    and editor.classTextureSection.Frame:IsShown()
+    and editor.MockFrame.healthBar.texture
+        == "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-mage.tga",
+    "class mode must preview the player's class texture without live frames")
+assert(#editor.classTextureSettings == #addon.DB.CLASS_TEXTURES,
+    "class mode must provide one texture picker for every class")
+for _, setting in ipairs(editor.classTextureSettings) do
+    assert(setting.row:IsShown(), setting.class.name .. " texture picker must be visible in class mode")
+end
+local mageSetting
+for _, setting in ipairs(editor.classTextureSettings) do
+    if setting.class.token == "MAGE" then mageSetting = setting end
+end
+editor.ClassColors:SetChecked(true)
+editor.ClassColors.scripts.OnClick(editor.ClassColors)
+Choose(editor.PreviewClassDropdown, "Druid")
+assert(editor.MockFrame.healthBar.texture
+    == "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-druid.tga"
+    and editor.MockFrame.healthBar.barColor[1] == 0.1
+    and editor.MockFrame.healthBar.barColor[2] == 0.5,
+    "the preview class dropdown must update both the class texture and class color")
+local mageOptions = Choose(mageSetting.dropdown, "Fox Class Mage Frost")
+assert(mageOptions["Fox Class Mage"] and mageOptions["Fox Class Mage Frost"]
+    and mageOptions["Fox Class Mage Crystal Staff"] and not mageOptions["Fox Class Druid"],
+    "each class picker must offer only textures for that class")
+assert(values.profile.partyFrame.healthBar.classTextures.MAGE
+    == "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-mage-portrait.tga"
+    and editor.PreviewClassDropdown.label == "Mage"
+    and editor.MockFrame.healthBar.texture
+        == "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-mage-portrait.tga"
+    and editor.MockFrame.healthBar.barColor[1] == 0.2,
+    "choosing a class texture must save it and switch the preview to that class")
+Choose(editor.PreviewClassDropdown, "Druid")
+assert(editor.MockFrame.healthBar.texture
+    == "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-druid.tga"
+    and editor.MockFrame.healthBar.barColor[1] == 0.1
+    and editor.MockFrame.healthBar.barColor[2] == 0.5,
+    "the preview class dropdown must update both the class texture and class color")
+Choose(editor.PreviewClassDropdown, "Mage")
+assert(editor.MockFrame.healthBar.texture
+    == "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-mage-portrait.tga",
+    "the preview class dropdown must use the selected texture for that class")
+editor.ClassColors:SetChecked(false)
+editor.ClassColors.scripts.OnClick(editor.ClassColors)
+Choose(editor.TextureModeDropdown, "Custom")
 assert(values.profile.partyFrame.healthBar.texture == textures[1].path
-    and editor.TextureDropdown.enabled and editor.MockFrame.healthBar.texture == textures[1].path,
-    "enabling textures must select and preview the default without live frames")
+    and values.profile.partyFrame.healthBar.textureMode == "CUSTOM"
+    and editor.TextureDropdown.enabled and editor.TextureRow:IsShown()
+    and not editor.classTextureSection.Frame:IsShown()
+    and editor.MockFrame.healthBar.texture == textures[1].path,
+    "custom mode must select and preview the default texture")
 for _, texture in ipairs(textures) do
     Choose(editor.TextureDropdown, texture.name)
     assert(editor.TextureDropdown.scrollHeight and editor.TextureDropdown.scrollHeight > 0
@@ -430,19 +484,19 @@ for _, texture in ipairs(textures) do
 end
 local originalSet = addon.DB.storage.SetValue
 addon.DB.storage.SetValue = function(_, path, value)
-    if path == "profile.partyFrame.healthBar.useCustomTexture" then return false end
+    if path == "profile.partyFrame.healthBar.textureMode" then return false end
     return originalSet(addon.DB.storage, path, value)
 end
-editor.CustomTexture:SetChecked(false)
-editor.CustomTexture.scripts.OnClick(editor.CustomTexture)
-assert(values.profile.partyFrame.healthBar.useCustomTexture and editor.CustomTexture:GetChecked()
+Choose(editor.TextureModeDropdown, "Blizzard")
+assert(values.profile.partyFrame.healthBar.textureMode == "CUSTOM"
+    and editor.TextureRow:IsShown()
     and messages[#messages]:find("Could not save", 1, true), "failed writes must be reported and reverted in the UI")
 addon.DB.storage.SetValue = originalSet
-editor.CustomTexture:SetChecked(false)
-editor.CustomTexture.scripts.OnClick(editor.CustomTexture)
-assert(not values.profile.partyFrame.healthBar.useCustomTexture and not editor.TextureDropdown.enabled
+Choose(editor.TextureModeDropdown, "Blizzard")
+assert(values.profile.partyFrame.healthBar.textureMode == "BLIZZARD"
+    and not editor.TextureDropdown.enabled and not editor.TextureRow:IsShown()
     and editor.MockFrame.healthBar.texture == "Interface\\TargetingFrame\\UI-StatusBar",
-    "disabling the custom texture must restore the preview")
+    "Blizzard mode must restore the native preview texture")
 editor.resourceBarOverlay.scripts.OnClick()
 assert(editor.ResourceEvents.registeredEvents.CVAR_UPDATE
     and editor.ResourceEvents.registeredEvents.PLAYER_REGEN_DISABLED

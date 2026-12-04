@@ -46,6 +46,35 @@ local textColorModes = {
     CUSTOM = "CUSTOM",
 }
 
+local healthBarTextureModes = {
+    BLIZZARD = "BLIZZARD",
+    CLASS = "CLASS",
+    CUSTOM = "CUSTOM",
+}
+
+local classTextureOptions = {
+    { token = "DEATHKNIGHT", suffix = "death-knight", name = "Death Knight", availableOnForever = false },
+    { token = "DEMONHUNTER", suffix = "demon-hunter", name = "Demon Hunter", availableOnForever = false },
+    { token = "DRUID", suffix = "druid", name = "Druid", availableOnForever = true },
+    { token = "EVOKER", suffix = "evoker", name = "Evoker", availableOnForever = false },
+    { token = "HUNTER", suffix = "hunter", name = "Hunter", availableOnForever = true },
+    { token = "MAGE", suffix = "mage", name = "Mage", availableOnForever = true },
+    { token = "MONK", suffix = "monk", name = "Monk", availableOnForever = false },
+    { token = "PALADIN", suffix = "paladin", name = "Paladin", availableOnForever = true },
+    { token = "PRIEST", suffix = "priest", name = "Priest", availableOnForever = true },
+    { token = "ROGUE", suffix = "rogue", name = "Rogue", availableOnForever = true },
+    { token = "SHAMAN", suffix = "shaman", name = "Shaman", availableOnForever = true },
+    { token = "WARLOCK", suffix = "warlock", name = "Warlock", availableOnForever = true },
+    { token = "WARRIOR", suffix = "warrior", name = "Warrior", availableOnForever = true },
+}
+
+local classTextureSuffixes, defaultClassTexturePaths = {}, {}
+for _, class in ipairs(classTextureOptions) do
+    classTextureSuffixes[class.token] = class.suffix
+    defaultClassTexturePaths[class.token] = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-"
+        .. class.suffix .. ".tga"
+end
+
 local defaultSettings = {
     playerFrame = {
         showType = playerFrameShowTypes.NEVER,
@@ -80,8 +109,10 @@ local defaultSettings = {
             color = { r = 1, g = 1, b = 1 },
         },
         healthBar = {
+            textureMode = "",
             useCustomTexture = false,
             texture = "",
+            classTextures = defaultClassTexturePaths,
         },
         showTitle = false,
         roleIcons = {
@@ -139,16 +170,46 @@ function Object:GetShowRoleIcon(role)
     return value == true
 end
 
-function Object:GetHealthBarTexture()
-    local useCustom = self.storage:GetBooleanAtPath("profile.partyFrame.healthBar.useCustomTexture")
-    if useCustom ~= true then
+function Object:GetHealthBarTextureMode()
+    local mode = self.storage:GetStringAtPath("profile.partyFrame.healthBar.textureMode")
+    if mode == healthBarTextureModes.BLIZZARD or mode == healthBarTextureModes.CLASS
+        or mode == healthBarTextureModes.CUSTOM then
+        return mode
+    end
+
+    if self.storage:GetBooleanAtPath("profile.partyFrame.healthBar.useCustomTexture") == true then
+        return healthBarTextureModes.CUSTOM
+    end
+    return healthBarTextureModes.BLIZZARD
+end
+
+function Object:GetHealthBarTexture(classToken)
+    local mode = self:GetHealthBarTextureMode()
+    if mode == healthBarTextureModes.BLIZZARD then
         return nil
     end
 
-    local texture = self.storage:GetStringAtPath("profile.partyFrame.healthBar.texture")
-    if type(texture) ~= "string" or texture == "" then
-        return nil
+    local texture
+    if mode == healthBarTextureModes.CLASS then
+        if (issecretvalue and issecretvalue(classToken)) or type(classToken) ~= "string" then
+            classToken = nil
+        end
+        local suffix = classTextureSuffixes[classToken]
+        if suffix then
+            texture = self.storage:GetStringAtPath(
+                "profile.partyFrame.healthBar.classTextures." .. classToken)
+            if type(texture) ~= "string" or texture == "" then
+                texture = defaultClassTexturePaths[classToken]
+            end
+        else
+            texture = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\grain.tga"
+        end
+    elseif mode == healthBarTextureModes.CUSTOM then
+        texture = self.storage:GetStringAtPath("profile.partyFrame.healthBar.texture")
     end
+
+    if type(texture) ~= "string" or texture == "" then return nil end
+
     local bundledPrefix = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\"
     if texture:sub(1, #bundledPrefix) == bundledPrefix then
         return "Interface\\AddOns\\" .. addonName .. "\\Assets\\HealthBars\\"
@@ -237,6 +298,8 @@ db.POSITIONS = positions
 db.ALIGNMENTS = alignments
 db.TEXT_PLACEMENT_MODES = textPlacementModes
 db.TEXT_COLOR_MODES = textColorModes
+db.HEALTH_BAR_TEXTURE_MODES = healthBarTextureModes
+db.CLASS_TEXTURES = classTextureOptions
 
 if addon then
     addon.DB = db

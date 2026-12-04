@@ -9,6 +9,7 @@ local messages = {}
 local combat = false
 local parentSize = { width = 4, height = 2 }
 local layoutUpdates = 0
+local textureMode = "BLIZZARD"
 
 FoxFrames = {
     Print = function(_, message) messages[#messages + 1] = message end,
@@ -29,10 +30,13 @@ local addon = {
     },
     Blizzard = {
         InSoloMode = function() return solo end,
+        GetClassTokenForUnit = function(_, unit) return unit == "party1" and "MAGE" end,
     },
     DB = {
+        HEALTH_BAR_TEXTURE_MODES = { CLASS = "CLASS" },
         GetShowInSolo = function() return showInSolo end,
         GetAllowAnyAnchoring = function() return allowAnyAnchoring end,
+        GetHealthBarTextureMode = function() return textureMode end,
     },
     GlobalsDB = { db = { global = {} } },
 }
@@ -115,7 +119,11 @@ local streaks = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\astral-streak
 function bar:SetStatusBarTexture(path) region.path = path end
 addon.Utils.EnsureTexturePath = function() return region.path end
 local selected = astral
-addon.DB.GetHealthBarTexture = function() return selected end
+local selectedClassToken
+addon.DB.GetHealthBarTexture = function(_, classToken)
+    selectedClassToken = classToken
+    return selected
+end
 FoxFrames:UpdateHealthBarTexture(bar)
 assert(region.path == astral and region.horizontal and region.vertical and region.alpha == 0.65)
 selected = streaks
@@ -152,6 +160,12 @@ assert(region.path == selected and not region.horizontal and region.vertical and
 selected = astral
 FoxFrames:UpdateHealthBarTexture(bar)
 assert(region.path == astral and region.horizontal and region.vertical and region.alpha == 0.65)
+textureMode = "CLASS"
+selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-mage.tga"
+FoxFrames:UpdateTextures({ healthBar = bar, unit = "party1" })
+assert(selectedClassToken == "MAGE" and region.path == selected,
+    "class mode must select the texture for each frame's unit class")
+textureMode = "BLIZZARD"
 selected = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\satin.tga"
 FoxFrames:UpdateHealthBarTexture(bar)
 assert(not region.horizontal and region.vertical and region.alpha == 0.65,

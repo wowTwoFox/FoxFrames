@@ -156,13 +156,57 @@ for _, class in ipairs({
 end
 local devAddon = { Utils = {}, Constants = {} }
 assert(loadfile("Modules/DB.lua"))("FoxFramesDev", devAddon)
+local foreverClassCount = 0
+for _, class in ipairs(devAddon.DB.CLASS_TEXTURES) do
+    if class.availableOnForever then foreverClassCount = foreverClassCount + 1 end
+end
+assert(foreverClassCount == 9,
+    "class option metadata must exclude Retail-only classes from Forever pickers")
+local devTextureMode
+local devCustomTexture = textures[3].path
+local legacyCustomTexture = true
+local devClassTextures = {}
 devAddon.DB.storage = {
-    GetBooleanAtPath = function() return true end,
-    GetStringAtPath = function() return textures[3].path end,
+    GetBooleanAtPath = function(_, path)
+        if path == "profile.partyFrame.healthBar.useCustomTexture" then return legacyCustomTexture end
+    end,
+    GetStringAtPath = function(_, path)
+        if path == "profile.partyFrame.healthBar.textureMode" then return devTextureMode or "" end
+        if path == "profile.partyFrame.healthBar.texture" then return devCustomTexture end
+        local classToken = path:match("^profile%.partyFrame%.healthBar%.classTextures%.([A-Z]+)$")
+        if classToken then
+            return devClassTextures[classToken]
+                or devAddon.DB.DEFAULT_SETTINGS.partyFrame.healthBar.classTextures[classToken]
+        end
+    end,
 }
+assert(devAddon.DB.DEFAULT_SETTINGS.partyFrame.healthBar.textureMode == ""
+    and devAddon.DB:GetHealthBarTextureMode() == "CUSTOM",
+    "the default mode must preserve profiles that used the old custom-texture toggle")
 assert(devAddon.DB:GetHealthBarTexture()
-    == textures[3].path:gsub("AddOns\\FoxFrames\\", "AddOns\\FoxFramesDev\\"),
+    == devCustomTexture:gsub("AddOns\\FoxFrames\\", "AddOns\\FoxFramesDev\\"),
     "bundled textures must resolve in the Dev addon directory")
+legacyCustomTexture = false
+assert(devAddon.DB:GetHealthBarTextureMode() == "BLIZZARD",
+    "the old disabled toggle must migrate to Blizzard mode")
+legacyCustomTexture = true
+devTextureMode = "CLASS"
+assert(devAddon.DB:GetHealthBarTexture("MAGE")
+    == "Interface\\AddOns\\FoxFramesDev\\Assets\\HealthBars\\class-mage.tga"
+    and devAddon.DB:GetHealthBarTexture(nil)
+    == "Interface\\AddOns\\FoxFramesDev\\Assets\\HealthBars\\grain.tga",
+    "class textures must resolve by class and use the generic Fox pattern when class is unknown")
+devClassTextures.MAGE = "Interface\\AddOns\\FoxFrames\\Assets\\HealthBars\\class-mage-portrait.tga"
+assert(devAddon.DB:GetHealthBarTexture("MAGE")
+    == "Interface\\AddOns\\FoxFramesDev\\Assets\\HealthBars\\class-mage-portrait.tga",
+    "class mode must apply the saved per-class texture choice")
+devTextureMode = "BLIZZARD"
+assert(devAddon.DB:GetHealthBarTexture("MAGE") == nil,
+    "Blizzard mode must leave the native health-bar texture unchanged")
+devTextureMode = "CUSTOM"
+assert(devAddon.DB:GetHealthBarTexture()
+    == devCustomTexture:gsub("AddOns\\FoxFrames\\", "AddOns\\FoxFramesDev\\"),
+    "custom mode must keep the selected texture")
 
 assert(loadfile("Settings/Settings.lua"))("FoxFrames", addon)
 FoxFrames:OpenSettings()

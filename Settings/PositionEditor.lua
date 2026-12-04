@@ -2,6 +2,7 @@ local addonName, addon = ...
 
 local FF = assert(FoxFrames)
 local DB, Utils = addon.DB, addon.Utils
+local Blizzard = addon.Blizzard
 local FormRows, ScrollContent = addon.FormRows, addon.ScrollContent
 local CollapsibleSection, PreviewUnitFrame = addon.CollapsibleSection, addon.PreviewUnitFrame
 local Editor = {}
@@ -34,7 +35,32 @@ local roleIconSettings = {
     { role = "DAMAGER", key = "showDPSRoleIcon", label = "Show DPS Role Icon" },
 }
 local texturePath = "profile.partyFrame.healthBar.texture"
-local customTexturePath = "profile.partyFrame.healthBar.useCustomTexture"
+local textureModePath = "profile.partyFrame.healthBar.textureMode"
+local textureModeChoices = {
+    values = { "BLIZZARD", "CLASS", "CUSTOM" },
+    labels = { BLIZZARD = "Blizzard", CLASS = "Class Textures", CUSTOM = "Custom" },
+}
+
+local function IsClassAvailable(class)
+    return not addon.ClientFlavor.isForever or class.availableOnForever
+end
+
+local function GetClassTextureOwner(path)
+    if type(path) ~= "string" then return nil end
+    local filename = path:match("HealthBars\\([^\\]+)$")
+    if not filename then return nil end
+    for _, class in ipairs(DB.CLASS_TEXTURES) do
+        local stem = "class-" .. class.suffix
+        if filename == stem .. ".tga" or filename:sub(1, #stem + 1) == stem .. "-" then
+            return class
+        end
+    end
+end
+
+local function IsTextureAvailable(texture)
+    local class = GetClassTextureOwner(texture.path)
+    return not class or IsClassAvailable(class)
+end
 
 local function RoleIconPath(setting)
     return "profile.partyFrame.roleIcons." .. setting.key
@@ -616,7 +642,7 @@ function Editor:Create()
 
     local controls = CreateFrame("Frame", nil, positionPage)
     controls:SetPoint("TOP", mock, "BOTTOM", 0, -16)
-    controls:SetSize(360, 136)
+    controls:SetSize(360, 170)
     local _, column = Row(controls, "Show preview role icon", 0, 150)
     local _, role = FormRows:CreateCheckbox(column, function(checked)
         mock.roleIcon:SetShown(checked)
@@ -631,15 +657,32 @@ function Editor:Create()
     local _, power = FormRows:CreateCheckbox(column, function() self:Refresh() end)
     power:SetChecked(true)
     self.PowerBar = power
+    local classChoices = { values = {}, labels = {} }
+    for _, class in ipairs(DB.CLASS_TEXTURES) do
+        if IsClassAvailable(class) then
+            classChoices.values[#classChoices.values + 1] = class.token
+            classChoices.labels[class.token] = class.name
+        end
+    end
+    self.previewClassToken = Blizzard:GetClassTokenForUnit("player")
+    if not classChoices.labels[self.previewClassToken] then
+        self.previewClassToken = classChoices.values[1]
+    end
+    _, column = Row(controls, "Preview class", 68)
+    self.PreviewClassDropdown, self.UpdatePreviewClassDropdown = Dropdown(column, classChoices,
+        function() return self.previewClassToken end, function(value)
+            self.previewClassToken = value
+            self:Refresh()
+        end)
     local elementRow
-    elementRow, column = Row(controls, "Selected item", 68)
+    elementRow, column = Row(controls, "Selected item", 102)
     self.ElementRow = elementRow
     self.ElementDropdown, self.UpdateElementDropdown = Dropdown(column, function()
         return ElementChoices(self)
     end,
         function() return self.selected end, function(value) self:Select(value) end)
     local targetRow
-    targetRow, column = Row(controls, "Drag frame", 102)
+    targetRow, column = Row(controls, "Drag frame", 136)
     self.TargetRow = targetRow
     self.TargetDropdown, self.UpdateTargetDropdown = Dropdown(column, choices.target,
         function() return self.target end, function(value) self.target = value; self:Refresh() end)
@@ -732,6 +775,8 @@ function Editor:CreateSettings(panel)
         function() self:LayoutSettings() end)
     self.healthBarSection = CollapsibleSection:Create(content, "Health Bar",
         function() self:LayoutSettings() end)
+    self.classTextureSection = CollapsibleSection:Create(content, "Class Textures",
+        function() self:LayoutSettings() end)
     self.resourceBarSection = CollapsibleSection:Create(content, "Resource Bar",
         function() self:LayoutSettings() end)
     self.placementHeader, self.textHeader = self.placementSection.Header, self.textSection.Header
@@ -764,28 +809,38 @@ function Editor:CreateSettings(panel)
             self:Refresh()
         end)
     local textures = addon.SettingsCommon:GetTextures()
-    self.UpdateCustomTexture, self.CustomTexture = HealthCheckbox("Use Custom Health Bar Texture",
-        "Use a custom texture in raids and raid-style parties.", function(checked)
-            if not DB.storage:SetValue(customTexturePath, checked) then
-                FF:Print("Could not save " .. customTexturePath .. ".")
+    local textureModeRow, _, textureModeColumn = FormRows:CreateSettingsRow(self.healthBarSection.Content,
+        "Health Bar Texture", 0, -12, 160, "Choose Blizzard's texture, a texture matched to each unit's class, or a custom texture.")
+    healthRows[#healthRows + 1] = textureModeRow
+    self.TextureModeDropdown, self.UpdateTextureModeDropdown = Dropdown(textureModeColumn, textureModeChoices,
+        function() return DB:GetHealthBarTextureMode() end, function(mode)
+            if mode == "CUSTOM" then
+                local path = DB.storage:GetValueAtPath(texturePath)
+                if type(path) ~= "string" or path == "" then
+                    if not DB.storage:SetValue(texturePath, textures[1].path) then
+                        FF:Print("Could not save " .. texturePath .. ".")
+                        self:Refresh()
+                        return
+                    end
+                end
+            end
+            if not DB.storage:SetValue(textureModePath, mode) then
+                FF:Print("Could not save " .. textureModePath .. ".")
                 self:Refresh()
                 return
-            end
-            local path = DB.storage:GetValueAtPath(texturePath)
-            if checked and (type(path) ~= "string" or path == "") then
-                if not DB.storage:SetValue(texturePath, textures[1].path) then
-                    FF:Print("Could not save " .. texturePath .. ".")
-                end
             end
             FF:UpdateFrames("editor health bar settings")
         end)
     local textureChoices = { values = {}, labels = {}, scrollHeight = 320 }
     for _, texture in ipairs(textures) do
-        textureChoices.values[#textureChoices.values + 1] = texture.path
-        textureChoices.labels[texture.path] = texture.name
+        if IsTextureAvailable(texture) then
+            textureChoices.values[#textureChoices.values + 1] = texture.path
+            textureChoices.labels[texture.path] = texture.name
+        end
     end
+    self.TextureChoices = textureChoices
     local textureRow, _, textureColumn = FormRows:CreateSettingsRow(self.healthBarSection.Content,
-        "Health Bar Texture", 0, -12, 160)
+        "Custom Texture", 0, -12, 160)
     healthRows[#healthRows + 1] = textureRow
     self.TextureRow = textureRow
     self.TextureDropdown, self.UpdateTextureDropdown = Dropdown(textureColumn, textureChoices,
@@ -797,6 +852,38 @@ function Editor:CreateSettings(panel)
             end
             FF:UpdateFrames("editor health bar settings")
         end)
+    self.classTextureSettings = {}
+    for _, class in ipairs(DB.CLASS_TEXTURES) do
+        if IsClassAvailable(class) then
+            local classTextureChoices = { values = {}, labels = {} }
+            for _, texture in ipairs(textures) do
+                local owner = GetClassTextureOwner(texture.path)
+                if owner and owner.token == class.token then
+                    classTextureChoices.values[#classTextureChoices.values + 1] = texture.path
+                    classTextureChoices.labels[texture.path] = texture.name
+                end
+            end
+
+            local setting = {
+                class = class,
+                path = "profile.partyFrame.healthBar.classTextures." .. class.token,
+            }
+            local row, _, column = FormRows:CreateSettingsRow(self.classTextureSection.Content,
+                class.name, 0, -12, 160)
+            setting.row = row
+            setting.dropdown, setting.update = Dropdown(column, classTextureChoices,
+                function() return DB.storage:GetStringAtPath(setting.path) end, function(value)
+                    if not DB.storage:SetValue(setting.path, value) then
+                        FF:Print("Could not save " .. setting.path .. ".")
+                        self:Refresh()
+                        return
+                    end
+                    self.previewClassToken = class.token
+                    FF:UpdateFrames("editor class texture settings")
+                end)
+            self.classTextureSettings[#self.classTextureSettings + 1] = setting
+        end
+    end
     self.defaultTexture = textures[1].path
     self.resourceRows = {}
     for _, setting in ipairs({
@@ -896,11 +983,13 @@ function Editor:LayoutSettings()
     local y = padding
     local roleIconSelected = self.selected == "roleIcon"
     local healthBarSelected = self.selected == "healthBar"
+    local classTextureMode = healthBarSelected and DB:GetHealthBarTextureMode() == "CLASS"
     local resourceBarSelected = self.selected == "resourceBar"
     self.placementSection.Frame:SetShown(not roleIconSelected and not healthBarSelected and not resourceBarSelected)
     self.textSection.Frame:SetShown(not roleIconSelected and not healthBarSelected and not resourceBarSelected)
     self.roleIconsSection.Frame:SetShown(roleIconSelected)
     self.healthBarSection.Frame:SetShown(healthBarSelected)
+    self.classTextureSection.Frame:SetShown(classTextureMode)
     self.resourceBarSection.Frame:SetShown(resourceBarSelected)
     if roleIconSelected then
         local sectionY = 0
@@ -913,12 +1002,25 @@ function Editor:LayoutSettings()
         y = y + self.roleIconsSection:Layout(content, y, width, sectionY, padding)
     elseif healthBarSelected then
         local sectionY = 0
+        local mode = DB:GetHealthBarTextureMode()
         for _, row in ipairs(self.healthRows) do
-            row:SetShown(true)
-            row:SetRowOffset(sectionY)
-            sectionY = sectionY + 34
+            local shown = row ~= self.TextureRow or mode == "CUSTOM"
+            row:SetShown(shown)
+            if shown then
+                row:SetRowOffset(sectionY)
+                sectionY = sectionY + 34
+            end
         end
         y = y + self.healthBarSection:Layout(content, y, width, sectionY, padding)
+        if classTextureMode then
+            local classSectionY = 0
+            for _, setting in ipairs(self.classTextureSettings) do
+                setting.row:SetShown(true)
+                setting.row:SetRowOffset(classSectionY)
+                classSectionY = classSectionY + 34
+            end
+            y = y + self.classTextureSection:Layout(content, y, width, classSectionY, padding)
+        end
     elseif resourceBarSelected then
         local sectionY = 0
         for _, key in ipairs({ "all", "healers" }) do
@@ -982,10 +1084,11 @@ function Editor:Refresh()
     end
     local mock = self.MockFrame
     PreviewUnitFrame:MatchRealFrame(mock, self.PowerBar:GetChecked() and true or false)
-    local texture = DB:GetHealthBarTexture()
+    local classToken = self.previewClassToken
+    local texture = DB:GetHealthBarTexture(classToken)
     if texture then FF:ApplyHealthBarTexture(mock.healthBar, texture) end
     if BlizzardSettings:GetClassColorSetting() then
-        local r, g, b = addon.Blizzard:GetClassColorForUnit("player")
+        local r, g, b = Blizzard:GetClassColorForClassToken(classToken)
         if r and g and b then mock.healthBar:SetStatusBarColor(r, g, b) end
     else
         mock.healthBar:SetStatusBarColor(0, 1, 0)
@@ -1027,6 +1130,7 @@ function Editor:Refresh()
             bounds:SetPoint(point, region, point)
         end
     end
+    self.UpdatePreviewClassDropdown(self.previewClassToken)
     self.UpdateElementDropdown(self.selected or "")
     self.UpdateTargetDropdown(self.target)
     self.nameOverlay.Highlight:SetShown(self.selected == "name")
@@ -1069,12 +1173,19 @@ function Editor:Refresh()
     end
     if self.selected == "healthBar" then
         self.UpdateClassColors(BlizzardSettings:GetClassColorSetting())
-        local enabled = DB.storage:GetValueAtPath(customTexturePath) == true
-        self.UpdateCustomTexture(enabled)
+        local mode = DB:GetHealthBarTextureMode()
+        self.UpdateTextureModeDropdown(mode)
         local path = DB.storage:GetValueAtPath(texturePath)
+        local textureOwner = GetClassTextureOwner(path)
+        if textureOwner and not IsClassAvailable(textureOwner) then
+            self.TextureChoices.labels[path] = textureOwner.name .. " texture (not available on this client)"
+        end
         self.UpdateTextureDropdown(type(path) == "string" and path ~= "" and path or self.defaultTexture)
-        self.TextureDropdown:SetEnabled(enabled)
-        self.TextureRow:SetAlpha(enabled and 1 or 0.4)
+        for _, setting in ipairs(self.classTextureSettings) do
+            setting.update(DB.storage:GetStringAtPath(setting.path))
+        end
+        self.TextureDropdown:SetEnabled(mode == "CUSTOM")
+        self.TextureRow:SetAlpha(1)
         self:LayoutSettings()
         return
     end

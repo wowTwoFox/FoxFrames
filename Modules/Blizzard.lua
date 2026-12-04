@@ -107,7 +107,7 @@ function Object:InSoloMode()
     return not IsInGroup()
 end
 
-function Object:GetClassColorForUnit(unit)
+function Object:GetClassTokenForUnit(unit)
     if type(unit) ~= "string" or (issecretvalue and issecretvalue(unit)) or unit == "" then
         return nil
     end
@@ -118,6 +118,13 @@ function Object:GetClassColorForUnit(unit)
 
     local _, classToken = UnitClass(unit)
     if (issecretvalue and issecretvalue(classToken)) or not classToken then
+        return nil
+    end
+    return classToken
+end
+
+function Object:GetClassColorForClassToken(classToken)
+    if type(classToken) ~= "string" or (issecretvalue and issecretvalue(classToken)) then
         return nil
     end
 
@@ -134,6 +141,10 @@ function Object:GetClassColorForUnit(unit)
     end
 
     return nil
+end
+
+function Object:GetClassColorForUnit(unit)
+    return self:GetClassColorForClassToken(self:GetClassTokenForUnit(unit))
 end
 
 local function GetBuiltInEditModeLayoutName(layoutIndex)
