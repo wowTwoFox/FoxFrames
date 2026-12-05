@@ -1,13 +1,13 @@
 local _, addon = ...
 
 local Blizzard = assert(addon.Blizzard, "FoxFrames: Blizzard missing (load order issue)")
-local PreviewUnitFrame = {}
+local PreviewUnitFrame = { BORDER_OUTSET = 3 }
 addon.PreviewUnitFrame = PreviewUnitFrame
 
 local DEFAULT_WIDTH, DEFAULT_HEIGHT = 110, 46
 local MAX_WIDTH, MAX_HEIGHT = 220, 72
 local DEFAULT_POWER_HEIGHT = 6
-local BORDER_OUTSET = 3
+local BORDER_OUTSET = PreviewUnitFrame.BORDER_OUTSET
 local DEFAULT_BAR_TEXTURE = "Interface\\TargetingFrame\\UI-StatusBar"
 local ROLE_TEXTURE = "Interface\\LFGFrame\\UI-LFG-ICON-ROLES"
 

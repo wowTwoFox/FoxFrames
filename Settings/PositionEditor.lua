@@ -8,6 +8,27 @@ local CollapsibleSection, PreviewUnitFrame = addon.CollapsibleSection, addon.Pre
 local Editor = {}
 addon.PositionEditor = Editor
 
+local PREVIEW_SCALE = 3
+local PREVIEW_HEIGHT = 200
+local PREVIEW_BORDER_OUTSET = PreviewUnitFrame.BORDER_OUTSET
+local PREVIEW_CONTROLS_HEIGHT = 102
+local SELECTION_CONTROLS_HEIGHT = 68
+
+local function LayoutPreviewOptions(editor)
+    local mock, canvas = editor.MockFrame, editor.Canvas
+    local previousScale = math.min(2.9, 320 / mock:GetWidth(), 200 / mock:GetHeight())
+    local previousControlsTop = 8 + 230 / 2 + 16 + mock:GetHeight() * previousScale / 2
+    local _, _, _, _, canvasTop = canvas:GetPoint(1)
+    local previewBottom = -canvasTop + (mock:GetHeight() + 2 * PREVIEW_BORDER_OUTSET) * editor.previewScale
+    local headerOffset = CollapsibleSection.HEADER_HEIGHT + CollapsibleSection.VERTICAL_PADDING
+    local top = math.max(previousControlsTop - headerOffset, previewBottom + 16)
+    local width = math.max(1, canvas:GetWidth())
+    local height = editor.PreviewSection:Layout(editor.PositionPage, top, width,
+        PREVIEW_CONTROLS_HEIGHT, ScrollContent.CONTENT_PADDING)
+    editor.SelectionSection:Layout(editor.PositionPage, top + height, width,
+        SELECTION_CONTROLS_HEIGHT, ScrollContent.CONTENT_PADDING)
+end
+
 local elements = { name = true, statusText = true, roleIcon = true, healthBar = true, resourceBar = true }
 local draggableElements = { name = true, statusText = true }
 local insidePoints = {
@@ -603,11 +624,13 @@ function Editor:Create()
     end
 
     local canvas = CreateFrame("Frame", nil, positionPage)
-    canvas:SetPoint("TOP", positionPage, "TOP", 0, -8)
-    canvas:SetSize(360, 230)
+    local topPadding = ScrollContent.TOP_INSET + ScrollContent.CONTENT_PADDING
+    canvas:SetPoint("TOPLEFT", positionPage, "TOPLEFT", ScrollContent.CONTENT_PADDING, -topPadding)
+    canvas:SetPoint("TOPRIGHT", positionPage, "TOPRIGHT", -ScrollContent.CONTENT_PADDING, -topPadding)
+    canvas:SetHeight(PREVIEW_HEIGHT)
     self.Canvas = canvas
     local mock = MakeMock(canvas)
-    mock:SetPoint("CENTER", canvas, "CENTER")
+    mock:SetPoint("TOP", canvas, "TOP", 0, -PREVIEW_BORDER_OUTSET)
     self.MockFrame = mock
     self.NameBounds = CreateFrame("Frame", nil, mock)
     self.StatusBounds = CreateFrame("Frame", nil, mock)
@@ -640,10 +663,15 @@ function Editor:Create()
     pin:Hide()
     self.PinPreview = pin
 
-    local controls = CreateFrame("Frame", nil, positionPage)
-    controls:SetPoint("TOP", mock, "BOTTOM", 0, -16)
-    controls:SetSize(360, 170)
-    local _, column = Row(controls, "Show preview role icon", 0, 150)
+    local section = CollapsibleSection:Create(positionPage, "Preview Options", function()
+        LayoutPreviewOptions(self)
+    end)
+    self.PreviewSection = section
+    local controls = CreateFrame("Frame", nil, section.Content)
+    controls:SetPoint("TOP", section.Header, "BOTTOM", 0, -CollapsibleSection.VERTICAL_PADDING)
+    controls:SetSize(360, PREVIEW_CONTROLS_HEIGHT)
+    self.PreviewControls = controls
+    local _, column = Row(controls, "Preview role icon", 0, 150)
     local _, role = FormRows:CreateCheckbox(column, function(checked)
         mock.roleIcon:SetShown(checked)
         if not checked and self.selected == "roleIcon" then
@@ -653,7 +681,7 @@ function Editor:Create()
     end)
     role:SetChecked(false)
     self.RoleIcon = role
-    _, column = Row(controls, "Show preview resource bar", 34, 150)
+    _, column = Row(controls, "Preview resource bar", 34, 150)
     local _, power = FormRows:CreateCheckbox(column, function() self:Refresh() end)
     power:SetChecked(true)
     self.PowerBar = power
@@ -674,15 +702,23 @@ function Editor:Create()
             self.previewClassToken = value
             self:Refresh()
         end)
+    local selectionSection = CollapsibleSection:Create(positionPage, "Selection", function()
+        LayoutPreviewOptions(self)
+    end)
+    self.SelectionSection = selectionSection
+    local selectionControls = CreateFrame("Frame", nil, selectionSection.Content)
+    selectionControls:SetPoint("TOP", selectionSection.Header, "BOTTOM", 0, -CollapsibleSection.VERTICAL_PADDING)
+    selectionControls:SetSize(360, SELECTION_CONTROLS_HEIGHT)
+    self.SelectionControls = selectionControls
     local elementRow
-    elementRow, column = Row(controls, "Selected item", 102)
+    elementRow, column = Row(selectionControls, "Selected item", 0)
     self.ElementRow = elementRow
     self.ElementDropdown, self.UpdateElementDropdown = Dropdown(column, function()
         return ElementChoices(self)
     end,
         function() return self.selected end, function(value) self:Select(value) end)
     local targetRow
-    targetRow, column = Row(controls, "Drag frame", 136)
+    targetRow, column = Row(selectionControls, "Drag frame", 34)
     self.TargetRow = targetRow
     self.TargetDropdown, self.UpdateTargetDropdown = Dropdown(column, choices.target,
         function() return self.target end, function(value) self.target = value; self:Refresh() end)
@@ -716,6 +752,9 @@ function Editor:Create()
                 self:Refresh()
             end
         end
+    end)
+    canvas:HookScript("OnSizeChanged", function()
+        if frame:IsShown() then self:Refresh() end
     end)
     frame:SetScript("OnShow", function() self:Refresh() end)
     frame:SetScript("OnUpdate", function()
@@ -1093,7 +1132,12 @@ function Editor:Refresh()
     else
         mock.healthBar:SetStatusBarColor(0, 1, 0)
     end
-    mock:SetScale(math.min(2.9, 320 / mock:GetWidth(), 200 / mock:GetHeight()))
+    local scale = math.min(PREVIEW_SCALE, math.max(1, self.Canvas:GetWidth())
+        / (mock:GetWidth() + 2 * PREVIEW_BORDER_OUTSET),
+        PREVIEW_HEIGHT / (mock:GetHeight() + 2 * PREVIEW_BORDER_OUTSET))
+    mock:SetScale(scale)
+    self.previewScale = scale
+    LayoutPreviewOptions(self)
     mock:updateAllSetupFunc()
     for _, element in ipairs({ "name", "statusText" }) do
         local region = mock[element]

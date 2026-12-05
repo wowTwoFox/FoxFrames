@@ -2,12 +2,12 @@ local _, addon = ...
 
 -- A collapsible area with a Blizzard list header, like the sections in Cooldown Manager's settings.
 -- The section owns its header, padding and collapse state; callers fill `Content` and report its height.
-local CollapsibleSection = {}
+local CollapsibleSection = { HEADER_HEIGHT = 26, VERTICAL_PADDING = 6 }
 CollapsibleSection.__index = CollapsibleSection
 
-local HEADER_HEIGHT = 26
+local HEADER_HEIGHT = CollapsibleSection.HEADER_HEIGHT
 local PADDING = 12
-local VERTICAL_PADDING = PADDING / 2
+local VERTICAL_PADDING = CollapsibleSection.VERTICAL_PADDING
 local HEADER_INSET = 0
 local CONTENT_RIGHT_INSET = 8
 

@@ -1,14 +1,17 @@
 local _, addon = ...
 
-local ScrollContent = {}
+local ScrollContent = {
+    CONTENT_PADDING = 12,
+    TOP_INSET = 4,
+}
 addon.ScrollContent = ScrollContent
 
-local CONTENT_PADDING = 12
+local CONTENT_PADDING = ScrollContent.CONTENT_PADDING
 local CONTENT_RIGHT_PADDING = 8
 local SCROLLBAR_TOP_PADDING = 10
 local SCROLLBAR_BOTTOM_PADDING = 6
 local RIGHT_INSET = 28
-local TOP_INSET = 4
+local TOP_INSET = ScrollContent.TOP_INSET
 
 function ScrollContent:GetContentPadding()
     return CONTENT_PADDING

@@ -30,6 +30,10 @@ local function Widget(parent)
     function w:SetHeight(height) self.height = height end
     function w:GetWidth()
         if self.allPoints then return self.allPoints:GetWidth() * self.allPoints:GetEffectiveScale() / self:GetEffectiveScale() end
+        if #self.points == 2 and self.points[1][1] == "TOPLEFT" and self.points[2][1] == "TOPRIGHT"
+            and self.points[1][2] == self.parent and self.points[2][2] == self.parent then
+            return self.parent:GetWidth() + self.points[2][4] - self.points[1][4]
+        end
         if self.statusBar and self.parent then return self.parent:GetWidth() - 2 end
         return self.width
     end
@@ -162,6 +166,7 @@ rawset(_G, "CreateFrame", function(frameType, _, parent, template)
     w.template = template
     if template == "ButtonFrameTemplate" then
         w.Inset = Widget(w)
+        w.Inset:SetWidth(380)
         w.TitleContainer = Widget(w)
         w.CloseButton = Widget(w)
     end
@@ -345,9 +350,53 @@ assert(settingsCloses == 2 and not settingsPanel:IsShown(), "reopening the visib
 assert(editor.Frame.template == "ButtonFrameTemplate" and editor.Frame.width == 399 and editor.Frame.height == 609)
 assert(editor.Frame.portrait == "Interface\\AddOns\\FoxFrames\\Assets\\foxframes-editor-icon.png",
     "the editor window must use the editor fox icon")
-assert(editor.Canvas.width == 360 and editor.Canvas.height == 230 and editor.MockFrame.scale == 2.9
-    and editor.Canvas.points[1][1] == "TOP" and editor.Canvas.points[1][3] == "TOP",
-    "the smaller preview is centered in the main window")
+assert(editor.Canvas:GetWidth() == 356 and editor.Canvas.height == 200
+    and editor.Canvas.points[1][1] == "TOPLEFT" and editor.Canvas.points[1][4] == 12
+    and editor.Canvas.points[1][5] == -16 and editor.Canvas.points[2][1] == "TOPRIGHT"
+    and editor.Canvas.points[2][4] == -12 and editor.Canvas.points[2][5] == -16
+    and editor.MockFrame.points[1][1] == "TOP" and editor.MockFrame.points[1][5] == -3
+    and editor.MockFrame.scale == 3,
+    "the preview border must be centered and align with the top of the section headers")
+local previewSection = editor.PreviewSection
+local selectionSection = editor.SelectionSection
+assert(previewSection.Frame.parent == editor.PositionPage and previewSection.Header.title == "Preview Options"
+    and previewSection.Header.template == "ListHeaderThreeSliceTemplate"
+    and editor.PreviewControls.parent == previewSection.Content
+    and editor.PreviewControls.points[1][2] == previewSection.Header
+    and previewSection.Frame.points[1][4] == 12 and previewSection.Frame.points[1][5] == -188
+    and previewSection.Content:IsShown(), "preview options must have an expandable header below the preview")
+assert(selectionSection.Frame.parent == editor.PositionPage and selectionSection.Header.title == "Selection"
+    and selectionSection.Header.template == "ListHeaderThreeSliceTemplate"
+    and editor.SelectionControls.parent == selectionSection.Content
+    and editor.ElementRow.parent == editor.SelectionControls and editor.TargetRow.parent == editor.SelectionControls
+    and editor.ElementRow.points[1][5] == 0 and editor.TargetRow.points[1][5] == -34
+    and selectionSection.Frame.points[1][5] == -328 and selectionSection.Content:IsShown(),
+    "selection controls must have their own section below preview options")
+previewSection.Header.scripts.OnClick()
+assert(not previewSection.expanded and not previewSection.Content:IsShown()
+    and selectionSection.Content:IsShown() and selectionSection.Frame.points[1][5] == -220,
+    "collapsing preview options must move the selection section up")
+previewSection.Header.scripts.OnClick()
+assert(previewSection.expanded and previewSection.Content:IsShown()
+    and selectionSection.Frame.points[1][5] == -328, "expanding restores the section layout")
+selectionSection.Header.scripts.OnClick()
+assert(not selectionSection.Content:IsShown() and previewSection.Content:IsShown(),
+    "selection must collapse independently of preview options")
+selectionSection.Header.scripts.OnClick()
+assert(selectionSection.Content:IsShown(), "expanding selection restores its controls")
+assert(editor.RoleIcon.parent.parent.children[1].text == "Preview role icon"
+    and editor.PowerBar.parent.parent.children[1].text == "Preview resource bar",
+    "preview controls must use concise labels")
+editor.Frame.Inset:SetWidth(400)
+editor.Canvas.scripts.OnSizeChanged(editor.Canvas)
+assert(editor.MockFrame.scale == 3, "the preview scale must not exceed 3x")
+assert(previewSection.Frame.points[1][5] == -188, "resizing within the scale cap must not move the section")
+editor.Frame.Inset:SetWidth(340)
+editor.Canvas.scripts.OnSizeChanged(editor.Canvas)
+assert(math.abs(editor.MockFrame.scale - 316 / 116) < 0.000001,
+    "the preview must scale down when it cannot fit at 3x")
+editor.Frame.Inset:SetWidth(380)
+editor.Canvas.scripts.OnSizeChanged(editor.Canvas)
 assert(editor.MockFrame.healthBar.value == 0.82 and editor.MockFrame.powerBar.value == 0.64,
     "preview bars must use the FoxAuras sample values")
 assert(editor.MockFrame.powerBar.texture == "Interface\\Buttons\\WHITE8X8",
@@ -713,8 +762,16 @@ status.fontScale = 1.5
 addon.Blizzard.GetFrames = function() return { real } end
 editor:Refresh()
 assert(editor.MockFrame.width == 180 and editor.MockFrame.height == 60
-    and math.abs(editor.MockFrame.scale - 320 / 180) < 0.000001,
+    and math.abs(editor.MockFrame.scale - 356 / 186) < 0.000001,
     "preview must match and scale the available live frame")
+assert(math.abs(previewSection.Frame.points[1][5] + 139 + 60 * (320 / 180) / 2 - 32) < 0.000001,
+    "the options must retain their original position when the header fits above them")
+real:SetSize(1, 60)
+editor:Refresh()
+assert(math.abs(previewSection.Frame.points[1][5] + 230) < 0.000001,
+    "the section must move down if an unusually narrow preview would overlap it")
+real:SetSize(180, 60)
+editor:Refresh()
 assert(editor.MockFrame.healthBar.texture == "Interface\\Buttons\\WHITE8X8",
     "preview must use the live health bar texture rather than the fallback gradient")
 assert(editor.MockFrame.powerBarUsedHeight == 9 and editor.MockFrame.powerBar.height == 8,
