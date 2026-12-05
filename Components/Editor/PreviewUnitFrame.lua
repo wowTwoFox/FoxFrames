@@ -47,7 +47,7 @@ local function CreateBar(parent, r, g, b, value, texture)
     bar:SetValue(value)
     bar.Background = bar:CreateTexture(nil, "BACKGROUND")
     bar.Background:SetAllPoints(bar)
-    bar.Background:SetColorTexture(r * 0.25, g * 0.25, b * 0.25, 1)
+    bar.Background:SetColorTexture(0.1, 0.1, 0.1, 1)
     return bar
 end
 

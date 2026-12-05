@@ -399,6 +399,11 @@ editor.Frame.Inset:SetWidth(380)
 editor.Canvas.scripts.OnSizeChanged(editor.Canvas)
 assert(editor.MockFrame.healthBar.value == 0.82 and editor.MockFrame.powerBar.value == 0.64,
     "preview bars must use the FoxAuras sample values")
+for _, bar in ipairs({ editor.MockFrame.healthBar, editor.MockFrame.powerBar }) do
+    local color = bar.Background.color
+    assert(color[1] > 0 and color[1] < 0.25 and color[1] == color[2] and color[2] == color[3]
+        and color[4] == 1, "preview bars must have opaque dark grey backgrounds")
+end
 assert(editor.MockFrame.powerBar.texture == "Interface\\Buttons\\WHITE8X8",
     "the preview power bar must use a flat color")
 assert(editor.MockFrame.powerBarUsedHeight == 6, "the preview must use the default before discovering a live height")
