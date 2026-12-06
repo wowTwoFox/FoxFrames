@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- Add bundled health-bar texture collections with class-based texture choices.
+- Add resource-bar settings to the editor and move raid settings into it.
+- Refine the position editor, preview controls, and preview bar backgrounds.
+
 ## 1.4.2
 
 - Stable release.

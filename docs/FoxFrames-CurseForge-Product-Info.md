@@ -6,11 +6,14 @@ FoxFrames customizes Blizzard's party and raid frames while keeping their famili
 
 - Show the party frame while playing solo
 - Re-center the party frame and choose its anchor point
-- Customize health bar textures, class colors, and role icons
+- Customize health bar textures, including bundled and class-based textures, class colors, and role icons
+- Configure resource bar visibility and raid settings in the editor
 - Use settings profiles that switch with your Edit Mode layout
 - Configure player, party, and raid frame settings
 
-Choose between Raid and Flat health-bar textures.
+The health-bar texture selector includes the built-in Raid and Flat textures,
+bundled gradient, astral, nature, and class-themed textures, and a class-based
+texture mode. The editor also provides a scrollable custom texture picker.
 
 ## Getting Started
 
