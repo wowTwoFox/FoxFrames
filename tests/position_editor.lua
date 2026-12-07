@@ -283,6 +283,8 @@ rawset(_G, "HideUIPanel", function(panel)
 end)
 editor:Open("name")
 assert(editor.Frame:IsShown() and editor.Frame.raised)
+assert(editor.MockFrame.name.text == "Sample Character",
+    "the position editor preview uses a fictional character name")
 assert(not settingsPanel:IsShown() and settingsCloses == 1, "opening must close Blizzard Settings")
 assert(editor.Frame.title == "Fox Frames" and editor.activeTab == "positions")
 assert(editor.SettingsPanel.portraitHidden and editor.SettingsPanel.atticHidden

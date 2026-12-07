@@ -10,6 +10,7 @@ local DEFAULT_POWER_HEIGHT = 6
 local BORDER_OUTSET = PreviewUnitFrame.BORDER_OUTSET
 local DEFAULT_BAR_TEXTURE = "Interface\\TargetingFrame\\UI-StatusBar"
 local ROLE_TEXTURE = "Interface\\LFGFrame\\UI-LFG-ICON-ROLES"
+local PREVIEW_NAME = "Sample Character"
 
 local function IsUsableSize(value)
     return not (issecretvalue and issecretvalue(value)) and type(value) == "number" and value > 0
@@ -25,18 +26,6 @@ local function GetPlayerClassColor()
         color = RAID_CLASS_COLORS[classToken]
     end
     return assert(color, "FoxFrames: player class color unavailable")
-end
-
-local function GetPlayerName()
-    if addon.ClientFlavor.isForever then
-        local firstName, lastName = UnitNameUnmodified("player")
-        assert(firstName, "FoxFrames: player name unavailable")
-        if lastName and lastName ~= "" then
-            return firstName .. " " .. lastName
-        end
-        return firstName
-    end
-    return assert(UnitName("player"), "FoxFrames: player name unavailable")
 end
 
 local function CreateBar(parent, r, g, b, value, texture)
@@ -63,7 +52,7 @@ function PreviewUnitFrame:Create(parent)
     frame.healthBar = CreateBar(frame, classColor.r, classColor.g, classColor.b, 0.82, DEFAULT_BAR_TEXTURE)
     frame.powerBar = CreateBar(frame, 0, 0, 0.75, 0.64, "Interface\\Buttons\\WHITE8X8")
     frame.name = frame.healthBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    frame.name:SetText(GetPlayerName())
+    frame.name:SetText(PREVIEW_NAME)
 
     -- Use Blizzard's group border artwork with compact, symmetric padding for a single unit.
     frame.Border = CreateFrame("Frame", nil, frame)
