@@ -219,6 +219,15 @@ function FF:OnEnable()
     SafeHook("CompactUnitFrame_UpdateRoleIcon", nil, function(frame)
         self:UpdateRoleIcon(frame)
     end)
+    local function RefreshClassTexture(frame)
+        if self:IsEnabled() and DB:GetHealthBarTextureMode() == DB.HEALTH_BAR_TEXTURE_MODES.CLASS
+            and Blizzard:IsManagedFrame(frame) then
+            self:UpdateTextures(frame)
+        end
+    end
+    SafeHook("CompactUnitFrame_UpdateAll", nil, RefreshClassTexture)
+    -- Blizzard refreshes the health color when a unit's class becomes available.
+    SafeHook("CompactUnitFrame_UpdateHealthColor", nil, RefreshClassTexture)
     SafeHook("CompactUnitFrame_UpdateName", nil, function(frame)
         if IsManagedTextFrame(frame) then
             self:UpdateTextElement(frame, "name", "profile.partyFrame.name")

@@ -49,8 +49,8 @@ function PreviewUnitFrame:Create(parent)
     frame.Background:SetColorTexture(0, 0, 0, 1)
 
     local classColor = GetPlayerClassColor()
-    frame.healthBar = CreateBar(frame, classColor.r, classColor.g, classColor.b, 0.82, DEFAULT_BAR_TEXTURE)
-    frame.powerBar = CreateBar(frame, 0, 0, 0.75, 0.64, "Interface\\Buttons\\WHITE8X8")
+    frame.healthBar = CreateBar(frame, classColor.r, classColor.g, classColor.b, 1, DEFAULT_BAR_TEXTURE)
+    frame.powerBar = CreateBar(frame, 0, 0, 0.75, 1, "Interface\\Buttons\\WHITE8X8")
     frame.name = frame.healthBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     frame.name:SetText(PREVIEW_NAME)
 

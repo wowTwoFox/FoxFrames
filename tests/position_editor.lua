@@ -91,6 +91,7 @@ local function Widget(parent)
     function w:SetJustifyV(value) self.justifyV = value end
     function w:GetJustifyV() return self.justifyV or "MIDDLE" end
     function w:GetStringWidth() return #(self.text or "") * self.size * 0.5 end
+    function w:GetUnboundedStringWidth() return #(self.text or "") * self.size * 0.5 end
     function w:GetStringHeight() return self.size end
     function w:GetFont() return self.font or "font", self.size, self.flags or "" end
     function w:SetFont(font, size, flags) self.font, self.size, self.flags = font, size, flags; return true end
@@ -399,8 +400,8 @@ assert(math.abs(editor.MockFrame.scale - 316 / 116) < 0.000001,
     "the preview must scale down when it cannot fit at 3x")
 editor.Frame.Inset:SetWidth(380)
 editor.Canvas.scripts.OnSizeChanged(editor.Canvas)
-assert(editor.MockFrame.healthBar.value == 0.82 and editor.MockFrame.powerBar.value == 0.64,
-    "preview bars must use the FoxAuras sample values")
+assert(editor.MockFrame.healthBar.value == 1 and editor.MockFrame.powerBar.value == 1,
+    "preview health and resource bars must be full")
 for _, bar in ipairs({ editor.MockFrame.healthBar, editor.MockFrame.powerBar }) do
     local color = bar.Background.color
     assert(color[1] > 0 and color[1] < 0.25 and color[1] == color[2] and color[2] == color[3]
@@ -789,6 +790,37 @@ assert(editor.MockFrame.name.points[1][1] == "TOPLEFT"
 assert(editor.MockFrame.name:GetWidth() == 160 and editor.MockFrame.name:GetJustifyH() == "LEFT",
     "Follow Edit Mode must preserve readable text width and justification")
 assert(editor.MockFrame.name.font == "live-name" and editor.MockFrame.name.size == 19.5)
+real.name:SetWidth(1)
+for _, mode in ipairs({ "BLIZZARD", "CUSTOM" }) do
+    name.placementMode = mode
+    for _, text in ipairs({ "Fox", "A Much Longer Fictional Character Name" }) do
+        editor.MockFrame.name:SetText(text)
+        editor:Refresh()
+        assert(editor.MockFrame.name:GetWidth() >= editor.MockFrame.name:GetUnboundedStringWidth(),
+            "the fictional name must fit even when the live name region is narrow")
+    end
+end
+editor.MockFrame.name:SetText("Sample Character")
+real.name:ClearAllPoints()
+real.name:SetPoint("TOPLEFT", real, "TOPLEFT", 3, -1)
+real.name:SetPoint("TOPRIGHT", real, "TOPRIGHT", -3, -1)
+name.placementMode = "BLIZZARD"
+local getNameWidth = editor.MockFrame.name.GetWidth
+editor.MockFrame.name.GetWidth = function(self)
+    if self:GetNumPoints() > 1 then return 1 end
+    return getNameWidth(self)
+end
+editor:Refresh()
+assert(editor.MockFrame.name:GetWidth() >= editor.MockFrame.name:GetUnboundedStringWidth()
+    and editor.MockFrame.name.points[1][2] == editor.MockFrame.nameLayoutAnchor
+    and editor.MockFrame.nameLayoutAnchor:GetNumPoints() == 2,
+    "opposing live anchors must not truncate the preview name")
+editor.MockFrame.name.GetWidth = getNameWidth
+real.name:SetWidth(160)
+real.name:ClearAllPoints()
+real.name:SetPoint("TOPLEFT", real.roleIcon, "TOPRIGHT", 3, -1)
+name.placementMode = "BLIZZARD"
+editor:Refresh()
 local setNameTextColor = editor.MockFrame.name.SetTextColor
 editor.MockFrame.name.SetTextColor = function(self, r, g, b, a)
     setNameTextColor(self, r, g, b, a)

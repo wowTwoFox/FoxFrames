@@ -1155,7 +1155,26 @@ function Editor:Refresh()
         end
         local opacity = Utils:SanitizeOpacity(Settings(element).opacity, 1)
         region:SetAlpha(opacity == 1 and region._ffPreviewDefaultAlpha or opacity)
-        if not width then region:SetWidth(math.max(1, region:GetStringWidth())) end
+        if element == "name" then
+            local textWidth = region:GetUnboundedStringWidth()
+            if region:GetWidth() < textWidth and region:GetNumPoints() > 1 then
+                -- Preserve the live layout's alignment without constraining the sample text.
+                local anchor = mock.nameLayoutAnchor or CreateFrame("Frame", nil, mock)
+                mock.nameLayoutAnchor = anchor
+                anchor:ClearAllPoints()
+                anchor:SetSize(region:GetWidth(), region:GetHeight())
+                for index = 1, region:GetNumPoints() do
+                    anchor:SetPoint(region:GetPoint(index))
+                end
+                local justify = region:GetJustifyH()
+                local point = justify == "LEFT" and "LEFT" or justify == "RIGHT" and "RIGHT" or "CENTER"
+                region:ClearAllPoints()
+                region:SetPoint(point, anchor, point)
+            end
+            region:SetWidth(math.max(width or 0, textWidth, 1))
+        elseif not width then
+            region:SetWidth(math.max(1, region:GetStringWidth()))
+        end
         if not height then region:SetHeight(math.max(1, region:GetStringHeight())) end
         local bounds = element == "name" and self.NameBounds or self.StatusBounds
         bounds:ClearAllPoints()

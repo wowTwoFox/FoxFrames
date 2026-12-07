@@ -184,12 +184,16 @@ FoxFrames:SetAllowAnyAnchoring()
 assert(PartyFrame.alwaysUseTopLeftAnchor == false
     and CompactRaidFrameContainer.alwaysUseTopLeftAnchor == false,
     "anchoring flags change without changing frame points")
-local setupHook, nameHook
+local setupHook, nameHook, updateAllHook, healthColorHook
 rawset(_G, "DefaultCompactUnitFrameSetup", function() end)
 rawset(_G, "CompactUnitFrame_UpdateName", function() end)
+rawset(_G, "CompactUnitFrame_UpdateAll", function() end)
+rawset(_G, "CompactUnitFrame_UpdateHealthColor", function() end)
 rawset(_G, "hooksecurefunc", function(target, callback)
     if target == "DefaultCompactUnitFrameSetup" then setupHook = callback end
     if target == "CompactUnitFrame_UpdateName" then nameHook = callback end
+    if target == "CompactUnitFrame_UpdateAll" then updateAllHook = callback end
+    if target == "CompactUnitFrame_UpdateHealthColor" then healthColorHook = callback end
 end)
 assert(loadfile("Core.lua"))("FoxFrames", addon)
 FoxFrames.EDIT_MODE_LAYOUTS_UPDATED = function() end
@@ -216,6 +220,43 @@ refreshed = {}
 nameHook({})
 assert(#refreshed == 0, "unmanaged name updates must not update status text")
 FoxFrames.UpdateTextElement = originalUpdateText
+
+local managedFrame = { healthBar = bar, unit = "party1" }
+addon.Blizzard.IsManagedFrame = function(_, frame) return frame == managedFrame end
+local memberClass = "DRUID"
+addon.Blizzard.GetClassTokenForUnit = function(_, unit)
+    assert(unit == "party1")
+    return memberClass
+end
+addon.DB.GetHealthBarTexture = function(_, classToken)
+    return classToken or "grain"
+end
+textureMode = "CLASS"
+assert(updateAllHook and healthColorHook, "class textures must follow Blizzard unit and class updates")
+updateAllHook(managedFrame)
+assert(region.path == "DRUID", "the current member's class texture must be applied")
+memberClass = "SHAMAN"
+updateAllHook(managedFrame)
+assert(region.path == "SHAMAN", "a reused unit token must select the new member's class texture")
+memberClass = nil
+updateAllHook(managedFrame)
+assert(region.path == "grain", "an unresolved class must not retain the previous member's texture")
+memberClass = "SHAMAN"
+healthColorHook(managedFrame)
+assert(region.path == "SHAMAN", "late class information must replace the fallback texture")
+memberClass = "DRUID"
+updateAllHook({ healthBar = bar, unit = "party1" })
+assert(region.path == "SHAMAN", "unmanaged frames must not be customized")
+textureMode = "CUSTOM"
+healthColorHook(managedFrame)
+assert(region.path == "SHAMAN", "class refresh hooks must not change custom textures")
+textureMode = "CLASS"
+FoxFrames.IsEnabled = function() return false end
+updateAllHook(managedFrame)
+assert(region.path == "SHAMAN", "disabled FoxFrames must not refresh class textures")
+FoxFrames.IsEnabled = function() return true end
+textureMode = "BLIZZARD"
+addon.DB.GetHealthBarTexture = function() return nil end
 
 events.GROUP_ROSTER_UPDATE(FoxFrames, "GROUP_ROSTER_UPDATE")
 assert(#timers == 1 and timers[1].delay == 0.1, "expected one delayed party-frame visibility correction")

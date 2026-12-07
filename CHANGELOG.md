@@ -2,6 +2,7 @@
 
 ## 1.5.0
 
+- Fix class textures on reused group frames and when class information arrives late.
 - Add bundled health-bar texture collections with class-based texture choices.
 - Add resource-bar settings to the editor and move raid settings into it.
 - Refine the position editor, preview controls, and preview bar backgrounds.
