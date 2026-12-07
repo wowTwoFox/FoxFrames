@@ -2,8 +2,12 @@
 
 ## Unreleased
 
+## 1.5.1
+
 - Fix class textures on reused group frames and when class information arrives late.
 - Use a sample character name and improve text and bar rendering in editor previews.
+- Keep FoxBar action indicators synchronized with position editor visibility,
+  and refresh addon artwork.
 
 ## 1.5.0
 
