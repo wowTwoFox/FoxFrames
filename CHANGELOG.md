@@ -1,8 +1,12 @@
 # Changelog
 
-## 1.5.0
+## Unreleased
 
 - Fix class textures on reused group frames and when class information arrives late.
+- Use a sample character name and improve text and bar rendering in editor previews.
+
+## 1.5.0
+
 - Add bundled health-bar texture collections with class-based texture choices.
 - Add resource-bar settings to the editor and move raid settings into it.
 - Refine the position editor, preview controls, and preview bar backgrounds.
