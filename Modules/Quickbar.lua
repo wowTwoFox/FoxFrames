@@ -7,8 +7,15 @@ addon.Quickbar = Quickbar
 
 function Quickbar:IsAvailable()
     local api = _G.FoxBarAPI
-    return type(api) == "table" and api.version == 1
-        and type(api.RegisterAction) == "function"
+    return type(api) == "table" and api.version == 2
+        and type(api.RegisterAction) == "function" and type(api.SetActionActive) == "function"
+end
+
+function Quickbar:UpdateActive()
+    if not registered then return end
+    local editor = addon.PositionEditor
+    local active = editor and editor.Frame and editor.Frame:IsVisible() and editor.activeTab == "positions"
+    _G.FoxBarAPI:SetActionActive(addonName, "editPositions", not not active)
 end
 
 function Quickbar:TogglePositionEditor()
@@ -34,10 +41,6 @@ local actionNames = {
         icon = "Interface\\AddOns\\" .. addonName .. "\\Assets\\foxframes-health-mana-bars.png",
         onClick = function() Quickbar:TogglePositionEditor() end,
         isAvailable = function() return not InCombatLockdown() end,
-        isActive = function()
-            return addon.PositionEditor and addon.PositionEditor.Frame
-                and addon.PositionEditor.Frame:IsVisible() and addon.PositionEditor.activeTab == "positions"
-        end,
     },
 }
 
@@ -58,10 +61,10 @@ local function RegisterActions()
             icon = definition.icon,
             onClick = definition.onClick,
             isAvailable = definition.isAvailable,
-            isActive = definition.isActive,
         })
     end
     registered = true
+    Quickbar:UpdateActive()
     return true
 end
 

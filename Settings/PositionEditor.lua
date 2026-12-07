@@ -756,12 +756,16 @@ function Editor:Create()
     canvas:HookScript("OnSizeChanged", function()
         if frame:IsShown() then self:Refresh() end
     end)
-    frame:SetScript("OnShow", function() self:Refresh() end)
+    frame:SetScript("OnShow", function()
+        if addon.Quickbar then addon.Quickbar:UpdateActive() end
+        self:Refresh()
+    end)
     frame:SetScript("OnUpdate", function()
         if self.movingWindow then self:UpdateSettingsPosition() end
         self:UpdateDrag()
     end)
     frame:SetScript("OnHide", function()
+        if addon.Quickbar then addon.Quickbar:UpdateActive() end
         if self.movingWindow then
             frame:StopMovingOrSizing()
             self.movingWindow = nil
@@ -787,6 +791,7 @@ function Editor:SelectTab(tab)
     if tab ~= "settings" and tab ~= "positions" then return end
     if tab ~= self.activeTab then self:RestoreDrag() end
     self.activeTab = tab
+    if addon.Quickbar then addon.Quickbar:UpdateActive() end
     if tab ~= "positions" then self.SettingsPanel:Hide() end
     self.GeneralSettingsPage:SetShown(tab == "settings")
     self.PositionPage:SetShown(tab == "positions")

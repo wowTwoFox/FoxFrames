@@ -254,6 +254,12 @@ assert(loadfile("Components/Editor/ScrollContent.lua"))("FoxFrames", addon)
 assert(loadfile("Components/Editor/PreviewUnitFrame.lua"))("FoxFrames", addon)
 assert(loadfile("Settings/PositionEditor.lua"))("FoxFrames", addon)
 local editor = addon.PositionEditor
+local activeUpdates = {}
+addon.Quickbar = {
+    UpdateActive = function()
+        activeUpdates[#activeUpdates + 1] = editor.Frame:IsShown() and editor.activeTab == "positions"
+    end,
+}
 local messages = {}
 FoxFrames.Print = function(_, message) messages[#messages + 1] = message end
 
@@ -284,6 +290,14 @@ rawset(_G, "HideUIPanel", function(panel)
 end)
 editor:Open("name")
 assert(editor.Frame:IsShown() and editor.Frame.raised)
+assert(activeUpdates[#activeUpdates], "opening the positions tab must notify FoxBar")
+editor:SelectTab("settings")
+assert(not activeUpdates[#activeUpdates], "switching away from positions must notify FoxBar")
+editor:SelectTab("positions")
+assert(activeUpdates[#activeUpdates], "switching back to positions must notify FoxBar")
+editor.Frame:Hide()
+assert(not activeUpdates[#activeUpdates], "hiding the editor must notify FoxBar")
+editor:Open("name")
 assert(editor.MockFrame.name.text == "Sample Character",
     "the position editor preview uses a fictional character name")
 assert(not settingsPanel:IsShown() and settingsCloses == 1, "opening must close Blizzard Settings")

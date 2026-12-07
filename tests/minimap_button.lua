@@ -92,7 +92,7 @@ assert(not icon.visible)
 enabled = true
 minimap:UpdateVisibility()
 assert(icon.visible)
-rawset(_G, "FoxBarAPI", { version = 1, RegisterAction = function() end })
+rawset(_G, "FoxBarAPI", { version = 2, RegisterAction = function() end, SetActionActive = function() end })
 minimap:UpdateVisibility()
 assert(icon.visible and global.showMinimapButton, "FoxBar must not overwrite the user's preference")
 rawset(_G, "FoxBarAPI", { version = 2 })
@@ -101,7 +101,7 @@ assert(icon.visible, "an unsupported FoxBar API must not hide the button")
 minimap:Hide()
 assert(not icon.visible)
 
-rawset(_G, "FoxBarAPI", { version = 1, RegisterAction = function() end })
+rawset(_G, "FoxBarAPI", { version = 2, RegisterAction = function() end, SetActionActive = function() end })
 local withBarGlobal = { minimap = { hide = false, minimapPos = 45 } }
 local withBar = {
     GlobalsDB = { db = { global = withBarGlobal } },
@@ -127,7 +127,7 @@ assert(loadfile("Modules/MinimapButton.lua"))("FoxFramesDev", lateAddon)
 lateAddon.MinimapButton:Initialize()
 assert(icon.visible and rawget(lateGlobal, "showMinimapButton") == nil,
     "without FoxBar, an unset minimap preference should use the shown default")
-rawset(_G, "FoxBarAPI", { version = 1, RegisterAction = function() end })
+rawset(_G, "FoxBarAPI", { version = 2, RegisterAction = function() end, SetActionActive = function() end })
 lateAddon.MinimapButton:Initialize()
 lateAddon.MinimapButton:UpdateVisibility()
 assert(not icon.visible and rawget(lateGlobal, "showMinimapButton") == nil
