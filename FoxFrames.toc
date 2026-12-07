@@ -4,7 +4,7 @@
 ## Author: Fantastifox
 ## Version: 1.5.0
 ## X-License: GPL-2.0-or-later
-## IconTexture: Interface\AddOns\FoxFrames\Assets\foxframes-blue-gold-fox.png
+## IconTexture: Interface\AddOns\FoxFrames\Assets\addon-icon.png
 ## SavedVariables: FoxFramesDB, FoxFramesGlobalsDB
 ## OptionalDeps: Ace3, Blizzard_CooldownViewer, FoxBar
 ## X-Embeds: Ace3, CallbackHandler-1.0, LibDataBroker-1.1, LibDBIcon-1.0
