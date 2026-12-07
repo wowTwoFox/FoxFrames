@@ -13,3 +13,7 @@ FoxFrames bundles these minimap libraries:
 - **CallbackHandler-1.0** is part of Ace3, licensed under the BSD license in
   [Libs/Ace3/LICENSE.txt](Libs/Ace3/LICENSE.txt). Source:
   [WoWAddonMirrors/LibDBIcon-1.0](https://github.com/WoWAddonMirrors/LibDBIcon-1.0/tree/e91823484cc3a23a47e2b6a85022486370679d6f).
+- **LibStub** is public domain, as stated in its source file.
+- **Ace3** modules AceAddon-3.0, AceConsole-3.0, AceDB-3.0, and AceEvent-3.0
+  are licensed under the BSD license included in
+  [Libs/Ace3/LICENSE.txt](Libs/Ace3/LICENSE.txt).

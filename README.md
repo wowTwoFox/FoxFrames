@@ -14,6 +14,18 @@ FoxAuras is also enabled, it shows one reminder for both addons instead.
 **Don't Ask Again** dismisses the startup reminder for both when they are
 enabled together; it does not hide the warning in the Party Frames settings section.
 
+## Libraries
+
+FoxFrames embeds the following libraries:
+
+- **Ace3**: AceAddon-3.0, AceConsole-3.0, AceDB-3.0, and AceEvent-3.0 provide
+  addon lifecycle, commands, saved variables, and events.
+- **CallbackHandler-1.0** provides callback registration used by the embedded
+  broker libraries.
+- **LibStub** provides shared library registration.
+- **LibDataBroker-1.1** supplies the minimap and DataBroker integration API.
+- **LibDBIcon-1.0** renders and positions the minimap button.
+
 FoxFrames is licensed under GPLv2 or later. See [LICENSE](LICENSE).
 Bundled libraries retain their own licenses and attribution; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
