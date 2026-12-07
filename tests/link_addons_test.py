@@ -43,7 +43,7 @@ class LinkDevTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         dev_toc = self.project / f"{ADDON}Dev.toc"
         self.assertEqual(dev_toc.read_text(encoding="utf-8"),
-                         f"## Title: {ADDON} Dev\n## Version: 1.0-dev\n"
+                         f"## Title: {ADDON} |cffff5555[Dev]|r\n## Version: 1.0-dev\n"
                          f"## IconTexture: Interface\\AddOns\\{ADDON}Dev\\icon.png\n"
                          "## OptionalDeps: Ace3, FoxBar, FoxBarDev\n\nCore.lua\n")
         for client in ("_retail_", "_forever_"):

@@ -16,7 +16,7 @@ FOX_ADDONS = {"FoxFrames", "FoxBar", "FoxAuras"}
 
 def dev_toc(manifest):
     source = manifest.read_text(encoding="utf-8")
-    source, titles = re.subn(r"(?m)^(##\s*Title:\s*)([^\r\n]+)", r"\g<1>\g<2> Dev", source)
+    source, titles = re.subn(r"(?m)^(##\s*Title:\s*)([^\r\n]+)", r"\g<1>\g<2> |cffff5555[Dev]|r", source)
     source, versions = re.subn(r"(?m)^(##\s*Version:\s*)([^\r\n]+)", r"\g<1>\g<2>-dev", source)
     if titles != 1 or versions != 1:
         raise ValueError(f"{manifest} must have exactly one title and version")
