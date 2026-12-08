@@ -329,8 +329,12 @@ assert(editor.Tabs.settings.template == "LargeSideTabButtonTemplate"
     and editor.Tabs.settings.tooltipText == "Settings" and editor.Tabs.positions.tooltipText == "Editor")
 assert(editor.Tabs.settings.Icon.texture == "Interface\\AddOns\\FoxFrames\\Assets\\settings-tab.png"
     and editor.Tabs.positions.Icon.texture == "Interface\\AddOns\\FoxFrames\\Assets\\positions-tab.png")
-assert(editor.Frame.clampInsets[2] == 43 and editor.Tabs.settings.points[1][1] == "TOPLEFT"
-    and editor.Tabs.settings.points[1][2] == editor.Frame)
+assert(editor.Frame.clampInsets[2] == 43 and editor.Tabs.positions.points[1][1] == "TOPLEFT"
+    and editor.Tabs.positions.points[1][2] == editor.Frame
+    and editor.Tabs.settings.points[1][1] == "TOP"
+    and editor.Tabs.settings.points[1][2] == editor.Tabs.positions
+    and editor.Tabs.settings.points[1][3] == "BOTTOM",
+    "Settings must be the last tab, below the Editor")
 editor.Tabs.settings.mouseUp(nil, "RightButton", true)
 assert(editor.activeTab == "positions")
 editor.Tabs.settings.mouseUp(nil, "LeftButton", true)

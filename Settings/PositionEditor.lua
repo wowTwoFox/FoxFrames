@@ -601,8 +601,8 @@ function Editor:Create()
     self.Tabs = {}
     local previous
     for _, info in ipairs({
-        { "settings", "Settings", "Interface\\AddOns\\" .. addonName .. "\\Assets\\settings-tab.png" },
         { "positions", "Editor", "Interface\\AddOns\\" .. addonName .. "\\Assets\\positions-tab.png" },
+        { "settings", "Settings", "Interface\\AddOns\\" .. addonName .. "\\Assets\\settings-tab.png" },
     }) do
         local id, label, texture = info[1], info[2], info[3]
         local tab = CreateFrame("Frame", nil, frame, "LargeSideTabButtonTemplate")
