@@ -154,14 +154,14 @@ function Object:GetShowPartyFrameTitle()
     return value == true
 end
 
-function Object:GetShowRoleIcon(role)
-    local keyMap = {
-        TANK = "showTankRoleIcon",
-        HEALER = "showHealerRoleIcon",
-        DAMAGER = "showDPSRoleIcon",
-    }
+local roleIconKeys = {
+    TANK = "showTankRoleIcon",
+    HEALER = "showHealerRoleIcon",
+    DAMAGER = "showDPSRoleIcon",
+}
 
-    local key = keyMap[role]
+function Object:GetShowRoleIcon(role)
+    local key = roleIconKeys[role]
     if not key then
         return false
     end

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reduce repeated work during unit-frame text and role-icon updates.
+
 ## 1.5.1
 
 - Fix class textures on reused group frames and when class information arrives late.

@@ -28,10 +28,14 @@ local statusSettings = {
     inside = { position = "BOTTOM", align = "END", verticalPadding = 4, horizontalPadding = 5 },
     fontScale = 1, opacity = 1, colorMode = "DEFAULT",
 }
+local statusSettingsReads = 0
 addon.DB.storage = {
     GetValuesTableAtPath = function(_, path)
         if path == "profile.partyFrame.name" then return nameSettings end
-        if path == "profile.partyFrame.statusText" then return statusSettings end
+        if path == "profile.partyFrame.statusText" then
+            statusSettingsReads = statusSettingsReads + 1
+            return statusSettings
+        end
         error("unexpected path: " .. path)
     end,
     SetValue = function(_, path, value)
@@ -107,6 +111,13 @@ Update("statusText")
 assert(statusSettings.previewBaseFontSize == 17, "save the unscaled Blizzard status font size")
 assert(frame.name.mutations == nameMutations and frame.statusText.mutations == statusMutations,
     "following Edit Mode must not touch Blizzard's text")
+
+statusSettingsReads = 0
+Update("statusText")
+assert(statusSettingsReads == 1, "unchanged status font size must not trigger a second settings lookup")
+statusSettings.previewBaseFontSize = 12
+Update("statusText")
+assert(statusSettings.previewBaseFontSize == 17, "a changed preview font size must still be refreshed")
 
 nameSettings.placementMode = "CUSTOM"
 statusSettings.placementMode = "CUSTOM"

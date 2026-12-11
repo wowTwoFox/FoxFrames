@@ -502,7 +502,8 @@ local function UpdateTextAppearance(frame, element, elementName, settings)
             if element._ffLastFontSize == nil or size ~= element._ffLastFontSize then
                 element._ffBaseFontSize = size
             end
-            if elementName == "statusText" and not frame._ffPositionEditorPreview then
+            if elementName == "statusText" and not frame._ffPositionEditorPreview
+                and settings.previewBaseFontSize ~= element._ffBaseFontSize then
                 DB:RememberStatusTextFontSize(element._ffBaseFontSize)
             end
             local newSize = element._ffBaseFontSize * scale
@@ -610,6 +611,9 @@ local function RestoreTextLayout(frame, element, elementName)
     end
 end
 
+local textPositions = { TOP = "TOP", MIDDLE = "MIDDLE", BOTTOM = "BOTTOM" }
+local textAlignments = { START = "START", MIDDLE = "MIDDLE", END = "END" }
+
 function FF:UpdateTextElement(frame, elementName, settingsPath)
     if not (frame and type(elementName) == "string")
         or frame._ffRestoringTextLayout or frame._ffRestoringTextColor then
@@ -650,7 +654,7 @@ function FF:UpdateTextElement(frame, elementName, settingsPath)
     end
 
     local inside = type(settings.inside) == "table" and settings.inside or {}
-    local position = ({ TOP = "TOP", MIDDLE = "MIDDLE", BOTTOM = "BOTTOM" })[inside.position] or "MIDDLE"
+    local position = textPositions[inside.position] or "MIDDLE"
     local verticalPadding = Utils:ClampInteger(inside.verticalPadding, -10, 40, 2)
     local horizontalPadding = Utils:ClampInteger(inside.horizontalPadding, -10, 40, 2)
     if elementName == "statusText" then
@@ -679,7 +683,7 @@ function FF:UpdateTextElement(frame, elementName, settingsPath)
 
     local anchorTarget = Utils:SanitizeOption(settings.anchorTarget, DB.FRAME_ANCHOR_TARGETS)
         or DB.FRAME_ANCHOR_TARGETS.FRAME
-    local align = ({ START = "START", MIDDLE = "MIDDLE", END = "END" })[inside.align] or "MIDDLE"
+    local align = textAlignments[inside.align] or "MIDDLE"
     local anchor = anchorTarget == DB.FRAME_ANCHOR_TARGETS.HEALTHBAR and frame.healthBar or frame
     if not (anchor and type(anchor.SetPoint) == "function") then
         anchor = frame
