@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.2
+
+- Reduce repeated work when refreshing unit-frame text and role icons.
+- Refresh editor and settings artwork.
+
 ## 1.5.1
 
 - Fix class textures on reused group frames and when class information arrives late.

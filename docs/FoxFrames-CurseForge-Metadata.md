@@ -48,5 +48,5 @@ None required separately; the addon embeds its libraries.
 
 ## Release
 
-- Version: 1.5.1
+- Version: 1.5.2
 - Release type: Release
